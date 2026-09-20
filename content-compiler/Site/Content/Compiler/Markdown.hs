@@ -10,7 +10,7 @@ module Site.Content.Compiler.Markdown
   ) where
 
 import Control.Monad.State.Strict (State, evalState, get, modify)
-import Data.Char (isDigit, toLower)
+import Data.Char (toLower)
 import Data.List (isSuffixOf)
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -162,6 +162,7 @@ listBlock listType _ items = case listType of
 
 data NormalizeState = NormalizeState
   { headingCounts :: [(Text, Int)]
+  , headingIds :: [Text]
   , referenceIds :: [(Int, [Text])]
   }
 
@@ -173,7 +174,7 @@ parseMarkdown sourceName source =
       case unsupportedBlock blocks of
         Just errorMessage -> Left (sourceName <> ": " <> errorMessage)
         Nothing ->
-          let (normalized, _state) = normalizeBlocks blocks `runWith` NormalizeState [] []
+          let (normalized, _state) = normalizeBlocks blocks `runWith` NormalizeState [] [] []
               toc = collectToc normalized
           in Right (ParsedDocument normalized toc)
   where
@@ -326,11 +327,27 @@ plainText = T.concat . map inlineText
 freshHeading :: Text -> State NormalizeState Text
 freshHeading label = do
   state <- get
-  let base = slugify label
+  let base = nonEmptyOr "heading" (slugify label)
       seen = lookupCount base (headingCounts state)
-      anchor = if seen == 0 then base else base <> "-" <> T.pack (show (seen + 1))
-  modify (\current -> current { headingCounts = setCount base (seen + 1) (headingCounts current) })
+      (anchor, nextCount) = firstUnused base seen (headingIds state)
+  modify (\current -> current
+    { headingCounts = setCount base nextCount (headingCounts current)
+    , headingIds = anchor : headingIds current
+    })
   pure anchor
+
+-- | Pick the first unused anchor for a base. Checking the complete set matters
+-- when a later heading is already named like an earlier duplicate suffix:
+-- @Foo@, @Foo@, @Foo-2@ must become @foo@, @foo-2@, @foo-2-2@.
+firstUnused :: Text -> Int -> [Text] -> (Text, Int)
+firstUnused base count used =
+  let candidate = if count == 0 then base else base <> "-" <> T.pack (show (count + 1))
+  in if candidate `elem` used
+       then firstUnused base (count + 1) used
+       else (candidate, count + 1)
+
+nonEmptyOr :: Text -> Text -> Text
+nonEmptyOr fallback value = if T.null value then fallback else value
 
 lookupCount :: Eq a => a -> [(a, Int)] -> Int
 lookupCount key values = maybe 0 id (lookup key values)
@@ -355,7 +372,7 @@ slugify :: Text -> Text
 slugify = T.dropAround (== '-') . collapse . T.map normalize . T.toLower
   where
     normalize character
-      | isDigit character || character >= 'a' && character <= 'z' = character
+      | character >= '0' && character <= '9' || character >= 'a' && character <= 'z' = character
       | otherwise = '-'
     collapse value = T.intercalate "-" (filter (not . T.null) (T.split (== '-') value))
 

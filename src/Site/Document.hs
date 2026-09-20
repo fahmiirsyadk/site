@@ -19,7 +19,7 @@ import           Miso (View, text)
 import qualified Miso.Html.Element as H
 import qualified Miso.Html.Property as P
 import           Miso.Property (textProp)
-import           Miso.String (MisoString)
+import           Miso.String (MisoString, ms)
 -----------------------------------------------------------------------------
 import           Site.Action (Action)
 import qualified Site.Config as Config
@@ -59,20 +59,27 @@ headNodes version route meta =
   , H.meta_ [ P.name_ "viewport", P.content_ "width=device-width, initial-scale=1" ]
   , H.title_ [] [ text (metaTitle meta) ]
   , H.meta_ [ P.name_ "description", P.content_ (metaDescription meta) ]
+  , H.meta_ [ P.name_ "author", P.content_ (metaAuthor meta) ]
     -- Open Graph
   , H.meta_ [ textProp "property" "og:site_name", P.content_ Config.siteName ]
   , H.meta_ [ textProp "property" "og:type", P.content_ (metaType meta) ]
-  , H.meta_ [ textProp "property" "og:title", P.content_ (metaTitle meta) ]
+  , H.meta_ [ textProp "property" "og:title", P.content_ (metaSocialTitle meta) ]
   , H.meta_ [ textProp "property" "og:description", P.content_ (metaDescription meta) ]
   , H.meta_ [ textProp "property" "og:image", P.content_ (metaImage meta) ]
   , H.meta_ [ textProp "property" "og:url", P.content_ canonical ]
+  ] <> imageMeta meta <> articleMeta meta <>
+  [ -- Article metadata is absent rather than empty on non-post pages.
     -- Twitter
-  , H.meta_ [ P.name_ "twitter:card", P.content_ "summary_large_image" ]
-  , H.meta_ [ P.name_ "twitter:title", P.content_ (metaTitle meta) ]
+    H.meta_ [ P.name_ "twitter:card", P.content_ "summary_large_image" ]
+  , H.meta_ [ P.name_ "twitter:title", P.content_ (metaSocialTitle meta) ]
   , H.meta_ [ P.name_ "twitter:description", P.content_ (metaDescription meta) ]
   , H.meta_ [ P.name_ "twitter:image", P.content_ (metaImage meta) ]
     -- Identity and fonts
   , H.link_ [ P.rel_ "canonical", P.href_ canonical ]
+  , H.link_ [ P.rel_ "alternate", P.type_ "application/rss+xml"
+            , textProp "title" (Config.siteName <> " feed")
+            , P.href_ Meta.feedPath
+            ]
   , H.link_ [ P.rel_ "icon", P.type_ "image/svg+xml", P.href_ "/favicon.svg" ]
   , H.link_ [ P.rel_ "preload", P.href_ "/fonts/InterVariable.woff2"
             , textProp "as" "font", P.type_ "font/woff2", textProp "crossorigin" "" ]
@@ -81,12 +88,53 @@ headNodes version route meta =
   , H.link_ [ P.rel_ "preload", P.href_ "/fonts/InstrumentSerif-Italic.ttf"
             , textProp "as" "font", P.type_ "font/ttf", textProp "crossorigin" "" ]
   , H.link_ [ P.rel_ "stylesheet", P.href_ ("/styles.css" <> stamp version) ]
+  , H.script_
+      [ P.type_ "application/ld+json"
+      , P.data_ "site-jsonld" ""
+      ]
+      (Meta.jsonLdScript route meta)
     -- Theme before first paint, then the WASM loader.
   , H.script_ [] antiFlashScript
   , H.script_ [ P.src_ ("/index.js" <> stamp version), P.type_ "module", P.defer_ True ] ""
   ]
   where
     canonical = Meta.canonicalForRoute route
+
+imageMeta :: Meta -> [View () Model Action]
+imageMeta meta
+  | metaImageWidth meta <= 0 || metaImageHeight meta <= 0 = []
+  | otherwise =
+      [ H.meta_ [ textProp "property" "og:image:width"
+                , P.content_ (ms (metaImageWidth meta))
+                ]
+      , H.meta_ [ textProp "property" "og:image:height"
+                , P.content_ (ms (metaImageHeight meta))
+                ]
+      ] <> optionalImageTags
+  where
+    optionalImageTags =
+      [ H.meta_ [ textProp "property" "og:image:type"
+                , P.content_ (metaImageType meta)
+                ]
+      | metaImageType meta /= ""
+      ] <>
+      if metaImageAlt meta == ""
+        then []
+        else [ H.meta_ [ textProp "property" "og:image:alt"
+                       , P.content_ (metaImageAlt meta)
+                       ]
+             , H.meta_ [ P.name_ "twitter:image:alt"
+                       , P.content_ (metaImageAlt meta)
+                       ]
+             ]
+
+articleMeta :: Meta -> [View () Model Action]
+articleMeta meta = case metaPublishedAt meta of
+  Nothing -> []
+  Just published ->
+    [ H.meta_ [ textProp "property" "article:published_time", P.content_ published ]
+    , H.meta_ [ textProp "property" "article:author", P.content_ Config.githubProfileUrl ]
+    ]
 
 stamp :: MisoString -> MisoString
 stamp version = "?v=" <> version

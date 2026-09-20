@@ -2,9 +2,11 @@
 
 module Site.Content.Compiler.Frontmatter
   ( compilePost
+  , validateSlug
   ) where
 
 import Data.Aeson (FromJSON (..), (.:), (.:?), (.!=), withObject)
+import qualified Data.Aeson.KeyMap as KeyMap
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Data.Time (ZonedTime, defaultTimeLocale, formatTime, parseTimeM)
@@ -30,18 +32,33 @@ data Frontmatter = Frontmatter
   }
 
 instance FromJSON Frontmatter where
-  parseJSON = withObject "frontmatter" $ \object -> Frontmatter
-    <$> object .: "title"
-    <*> object .:? "date" .!= ""
-    <*> object .:? "slug"
-    <*> object .:? "section" .!= "thought"
-    <*> object .:? "status" .!= "draft"
-    <*> object .:? "tags" .!= []
-    <*> object .:? "excerpt" .!= ""
-    <*> object .:? "banner" .!= ""
-    <*> object .:? "ogTitle" .!= ""
-    <*> object .:? "ogDescription" .!= ""
-    <*> object .:? "ogImage" .!= ""
+  parseJSON = withObject "frontmatter" $ \object -> do
+    title <- object .: "title"
+    date <- object .:? "date" .!= ""
+    slug <- if KeyMap.member "slug" object
+      then Just <$> object .: "slug"
+      else pure Nothing
+    section <- object .:? "section" .!= "thought"
+    status <- object .:? "status" .!= "draft"
+    tags <- object .:? "tags" .!= []
+    excerpt <- object .:? "excerpt" .!= ""
+    banner <- object .:? "banner" .!= ""
+    ogTitle <- object .:? "ogTitle" .!= ""
+    ogDescription <- object .:? "ogDescription" .!= ""
+    ogImage <- object .:? "ogImage" .!= ""
+    pure Frontmatter
+      { frontTitle = title
+      , frontDate = date
+      , frontSlug = slug
+      , frontSection = section
+      , frontStatus = status
+      , frontTags = tags
+      , frontExcerpt = excerpt
+      , frontBanner = banner
+      , frontOgTitle = ogTitle
+      , frontOgDescription = ogDescription
+      , frontOgImage = ogImage
+      }
 
 compilePost :: FilePath -> T.Text -> Either String Post
 compilePost path source = do
@@ -50,13 +67,14 @@ compilePost path source = do
   section <- maybe (Left (path <> ": unknown section " <> T.unpack (frontSection front))) Right
     (parseSection (frontSection front))
   status <- parseStatus path (frontStatus front)
+  slug <- validateSlug path (maybe (fallbackSlug path) id (frontSlug front))
   document <- parseMarkdown path body
   dateLabel <- dateLabelFor path (frontDate front)
   pure Post
     { postTitle = frontTitle front
     , postDate = frontDate front
     , postDateLabel = dateLabel
-    , postSlug = maybe (fallbackSlug path) id (frontSlug front)
+    , postSlug = slug
     , postSection = section
     , postStatus = status
     , postTags = frontTags front
@@ -95,3 +113,30 @@ dateLabelFor path value = case (parseTimeM True defaultTimeLocale "%Y-%m-%dT%H:%
 
 fallbackSlug :: FilePath -> T.Text
 fallbackSlug = T.pack . dropExtension . takeFileName
+
+-- | Validate the single URL segment used below a section route.
+--
+-- Slugs intentionally use a small ASCII grammar rather than URL escaping:
+-- one or more lowercase ASCII letters/digits separated by single hyphens.
+-- This rejects empty values, traversal segments, path separators, query/hash
+-- delimiters, percent-encoded separators, and Unicode confusables before a
+-- slug can reach route generation or a filesystem path. Route names such as
+-- @index@ remain valid because they are still beneath their section path.
+validateSlug :: FilePath -> T.Text -> Either String T.Text
+validateSlug path slug
+  | T.null slug = invalid "must not be empty"
+  | not (validSegment slug) = invalid "must match [a-z0-9]+(?:-[a-z0-9]+)*"
+  | otherwise = Right slug
+  where
+    invalid reason = Left (path <> ": invalid slug " <> showText slug <> "; " <> reason)
+    showText value = "\"" <> T.unpack value <> "\""
+
+    validSegment value =
+      not (T.null value)
+        && T.all validCharacter value
+        && all (not . T.null) (T.splitOn "-" value)
+
+    validCharacter character =
+      (character >= 'a' && character <= 'z')
+        || (character >= '0' && character <= '9')
+        || character == '-'

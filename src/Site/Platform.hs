@@ -24,6 +24,8 @@ module Site.Platform
   , applyTheme
   , storeTheme
   , readStoredTheme
+    -- * Document metadata
+  , syncPageMetadata
     -- * Scroll
   , resetContentScroll
     -- * Link interception
@@ -49,9 +51,11 @@ import           Miso.DSL
                  , (!)
                  , (#)
                  )
-import           Miso.String (MisoString)
+import           Miso.String (MisoString, ms)
 -----------------------------------------------------------------------------
 import qualified Site.Config as Config
+import qualified Site.Meta as Meta
+import           Site.Route (Route)
 import           Site.Theme (Theme (..))
 import qualified Site.Theme as Theme
 -----------------------------------------------------------------------------
@@ -115,6 +119,131 @@ readStoredTheme :: IO (Maybe Theme)
 readStoredTheme = do
   stored <- safeStorageGet Config.themeStorageKey
   pure (stored >>= Theme.parseStorageName)
+-----------------------------------------------------------------------------
+-- | Synchronise the browser document head with the route that the model now
+-- shows.  The values come from the pure 'Site.Meta' catalog; this function
+-- only performs DOM writes.  The update layer should call it for 'AppMounted'
+-- and after every 'ChangedURI'.
+--
+-- The exact integration contract is:
+--
+-- @
+-- syncPageMetadata :: Route -> IO ()
+-- @
+--
+-- It is deliberately route-shaped rather than model-shaped, so a stale page
+-- model cannot accidentally update the head for a different URI.
+syncPageMetadata :: Route -> IO ()
+syncPageMetadata route = do
+  let meta = Meta.metaForRoute route
+  document <- jsg "document"
+  headElement <- document ! "head"
+  setProp "title" (Meta.metaTitle meta) (Object document)
+  syncMeta document headElement "name" "description" (Meta.metaDescription meta)
+  syncMeta document headElement "name" "author" (Meta.metaAuthor meta)
+  syncMeta document headElement "property" "og:site_name" Config.siteName
+  syncMeta document headElement "property" "og:type" (Meta.metaType meta)
+  syncMeta document headElement "property" "og:title" (Meta.metaSocialTitle meta)
+  syncMeta document headElement "property" "og:description" (Meta.metaDescription meta)
+  syncMeta document headElement "property" "og:image" (Meta.metaImage meta)
+  syncOptionalMeta document headElement "og:image:width"
+    (positiveNumber (Meta.metaImageWidth meta))
+  syncOptionalMeta document headElement "og:image:height"
+    (positiveNumber (Meta.metaImageHeight meta))
+  syncOptionalMeta document headElement "og:image:type"
+    (nonEmpty (Meta.metaImageType meta))
+  syncOptionalMeta document headElement "og:image:alt"
+    (nonEmpty (Meta.metaImageAlt meta))
+  syncMeta document headElement "property" "og:url" (Meta.canonicalForRoute route)
+  syncMeta document headElement "name" "twitter:card" "summary_large_image"
+  syncMeta document headElement "name" "twitter:title" (Meta.metaSocialTitle meta)
+  syncMeta document headElement "name" "twitter:description" (Meta.metaDescription meta)
+  syncMeta document headElement "name" "twitter:image" (Meta.metaImage meta)
+  syncOptionalName document headElement "twitter:image:alt"
+    (nonEmpty (Meta.metaImageAlt meta))
+  syncOptionalMeta document headElement "article:published_time" (Meta.metaPublishedAt meta)
+  syncOptionalMeta document headElement "article:author"
+    (if Meta.metaType meta == "article" then Just Config.githubProfileUrl else Nothing)
+  syncCanonical document headElement (Meta.canonicalForRoute route)
+  syncJsonLd document headElement (Meta.jsonLdScript route meta)
+-----------------------------------------------------------------------------
+-- | Update or create a metadata element.  Selectors contain only fixed
+-- property names, while all route data crosses the DOM boundary as a value.
+syncMeta :: JSVal -> JSVal -> MisoString -> MisoString -> MisoString -> IO ()
+syncMeta document headElement key valueName value = do
+  node <- document # "querySelector" $ [selector]
+  absent <- isAbsent node
+  if absent
+    then do
+      created <- document # "createElement" $ ["meta" :: MisoString]
+      setAttribute created key valueName
+      void $ Object headElement # "appendChild" $ [created]
+      setAttribute created "content" value
+    else setAttribute node "content" value
+  where
+    selector = "meta[" <> key <> "='" <> valueName <> "']"
+-----------------------------------------------------------------------------
+syncOptionalMeta :: JSVal -> JSVal -> MisoString -> Maybe MisoString -> IO ()
+syncOptionalMeta = syncOptionalNamedMeta "property"
+
+syncOptionalName :: JSVal -> JSVal -> MisoString -> Maybe MisoString -> IO ()
+syncOptionalName = syncOptionalNamedMeta "name"
+
+syncOptionalNamedMeta :: MisoString -> JSVal -> JSVal -> MisoString -> Maybe MisoString -> IO ()
+syncOptionalNamedMeta key document headElement property value = do
+  node <- document # "querySelector" $ [selector]
+  absent <- isAbsent node
+  case value of
+    Nothing -> when (not absent) (void $ Object node # "remove" $ ())
+    Just content ->
+      if absent
+        then do
+          created <- document # "createElement" $ ["meta" :: MisoString]
+          setAttribute created key property
+          setAttribute created "content" content
+          void $ Object headElement # "appendChild" $ [created]
+        else setAttribute node "content" content
+  where
+    selector = "meta[" <> key <> "='" <> property <> "']"
+
+positiveNumber :: Int -> Maybe MisoString
+positiveNumber value
+  | value > 0 = Just (ms value)
+  | otherwise = Nothing
+
+nonEmpty :: MisoString -> Maybe MisoString
+nonEmpty value
+  | value == "" = Nothing
+  | otherwise = Just value
+-----------------------------------------------------------------------------
+syncCanonical :: JSVal -> JSVal -> MisoString -> IO ()
+syncCanonical document headElement canonical = do
+  node <- document # "querySelector" $ ["link[rel='canonical']" :: MisoString]
+  absent <- isAbsent node
+  if absent
+    then do
+      created <- document # "createElement" $ ["link" :: MisoString]
+      setAttribute created "rel" "canonical"
+      setAttribute created "href" canonical
+      void $ Object headElement # "appendChild" $ [created]
+    else setAttribute node "href" canonical
+-----------------------------------------------------------------------------
+syncJsonLd :: JSVal -> JSVal -> MisoString -> IO ()
+syncJsonLd document headElement source = do
+  node <- document # "querySelector" $ ["script[data-site-jsonld]" :: MisoString]
+  absent <- isAbsent node
+  target <- if absent
+    then do
+      created <- document # "createElement" $ ["script" :: MisoString]
+      setAttribute created "type" "application/ld+json"
+      setAttribute created "data-site-jsonld" ""
+      void $ Object headElement # "appendChild" $ [created]
+      pure created
+    else pure node
+  setProp "textContent" source (Object target)
+-----------------------------------------------------------------------------
+setAttribute :: JSVal -> MisoString -> MisoString -> IO ()
+setAttribute node name value = void $ Object node # "setAttribute" $ (name, value)
 -----------------------------------------------------------------------------
 -- Miso's resolved WASM DSL does not turn exceptions from synchronous unsafe
 -- JavaScript imports into catchable Haskell 'JSException' values. Keep these

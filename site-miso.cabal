@@ -130,6 +130,7 @@ library
     Site.Widgets.Runtime
   other-modules:
     Site.Content.Generated
+    Site.Social.Generated
     Site.Widgets.Browser
     Site.Widgets.Dither
     Site.Widgets.Gl
@@ -198,9 +199,47 @@ executable content-compiler
   default-language:
     Haskell2010
 
+-- Native-only social-card generator. It reads the same frontmatter as the
+-- content compiler, validates local media with ImageMagick, and emits the
+-- generated social module and PNG assets. Like the content compiler it must
+-- run before the application library is built.
+executable social
+  import:
+    warnings
+  if arch(wasm32) || arch(javascript)
+    buildable:
+      False
+  main-is:
+    Generate.hs
+  hs-source-dirs:
+    scripts/social
+    content-compiler
+  other-modules:
+    Site.Social.Cards
+    Site.Content.Compiler.Frontmatter
+    Site.Content.Compiler.Markdown
+  build-depends:
+    base < 5,
+    aeson,
+    bytestring,
+    commonmark,
+    commonmark-extensions,
+    containers,
+    directory,
+    filepath,
+    mtl,
+    process,
+    site-miso:content-core,
+    text,
+    time,
+    yaml
+  default-language:
+    Haskell2010
+
 -- Native only. Renders every route in 'Site.Meta.prerenderRoutes' to
 -- public/<path>/index.html with Miso's ssr flag, then writes sitemap.xml,
--- robots.txt and 404.html. Run after `make build`, which replaces public/.
+-- robots.txt, 404.html and feed.xml. Run after `make build`, which replaces
+-- public/.
 executable prerender
   import:
     warnings
@@ -211,8 +250,86 @@ executable prerender
     Main.hs
   hs-source-dirs:
     prerender
+  other-modules:
+    AssetVersion
+    Feed
   build-depends:
-    base < 5, bytestring, directory, filepath, miso >= 1.13, site-miso
+    base < 5, bytestring, directory, filepath, miso >= 1.13, site-miso,
+    site-miso:content-core,
+    text, time, xhtml
+  default-language:
+    Haskell2010
+
+-- Native-only SEO and prerender regression tests.  The suite parses the
+-- generated RSS/JSON with the host Python standard library and checks the
+-- cache stamp against staged output, without modifying the shared Spec.hs.
+test-suite seo-spec
+  type:
+    exitcode-stdio-1.0
+  if arch(wasm32) || arch(javascript)
+    buildable:
+      False
+  main-is:
+    SeoSpec.hs
+  hs-source-dirs:
+    test
+    prerender
+  other-modules:
+    AssetVersion
+    Feed
+  build-depends:
+    base < 5,
+    bytestring,
+    directory,
+    filepath,
+    miso >= 1.13,
+    process,
+    site-miso,
+    site-miso:content-core,
+    text,
+    time,
+    xhtml
+  ghc-options:
+    -Wall
+  default-language:
+    Haskell2010
+
+-- Native-only social asset safety rules.  Renders local ImageMagick fixtures
+-- and asserts the animated, symlink, and non-video rejections without touching
+-- the checked-in cards.
+test-suite social-spec
+  type:
+    exitcode-stdio-1.0
+  if arch(wasm32) || arch(javascript)
+    buildable:
+      False
+  main-is:
+    SocialSpec.hs
+  hs-source-dirs:
+    test
+    scripts/social
+    content-compiler
+  other-modules:
+    Site.Social.Cards
+    Site.Content.Compiler.Frontmatter
+    Site.Content.Compiler.Markdown
+  build-depends:
+    base < 5,
+    aeson,
+    bytestring,
+    commonmark,
+    commonmark-extensions,
+    containers,
+    directory,
+    filepath,
+    mtl,
+    process,
+    site-miso:content-core,
+    text,
+    time,
+    yaml
+  ghc-options:
+    -Wall
   default-language:
     Haskell2010
 

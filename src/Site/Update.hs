@@ -102,6 +102,7 @@ updateModel widgets = \case
           page .= Model.pageForRoute version target
           navigation .= EnteringPage
           labHover .= False
+          sync_ (Platform.syncPageMetadata target)
           io $ do
             Platform.resetContentScroll
             Platform.delayMs Config.routeEntryMs
@@ -127,6 +128,8 @@ updateModel widgets = \case
   -- differ -- a dark-mode reader gets the dark toggle label -- and not at
   -- all otherwise.
   AppMounted -> do
+    current <- Model.routeForPage <$> use page
+    sync_ (Platform.syncPageMetadata current)
     io $ do
       chosen <- Platform.bootTheme
       Platform.applyTheme chosen
@@ -201,7 +204,10 @@ updateModel widgets = \case
     withPost $ \section slug state -> do
       let version = postCopyVersion state + 1
           request = PostRequest (postGeneration state) version
-      page .= PostPage section slug state { postCopyVersion = version }
+      page .= PostPage section slug state
+        { postCopyVersion = version
+        , postCopyStatus = NotCopied
+        }
       copyClipboard url (CopiedLink request) (const (FailedCopyLink request))
 
   CopiedLink request ->
@@ -211,8 +217,9 @@ updateModel widgets = \case
         Platform.delayMs 2000
         pure (CopyStatusExpired request)
 
-  FailedCopyLink _ ->
-    pure ()
+  FailedCopyLink request ->
+    withCopyRequest request $ \section slug state ->
+      page .= PostPage section slug state { postCopyStatus = NotCopied }
 
   CopyStatusExpired request ->
     withCopyRequest request $ \section slug state ->

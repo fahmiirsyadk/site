@@ -234,7 +234,7 @@ updateSpec widgets check checkEq = do
   let (entering, enteringEffects) = step leaving (ChangedURI (Route.routeURI thought))
   checkEq "ChangedURI swaps the page" (SectionPage Config.thoughtSection) (_page entering)
   checkEq "ChangedURI sets Entering" Entering (_motion entering)
-  checkEq "ChangedURI schedules one effect" 1 enteringEffects
+  checkEq "ChangedURI schedules metadata and entry effects" 2 enteringEffects
 
   -- A previous entry cannot reveal the page during a newer exit animation.
   let (leavingAgain, _) = step entering (FollowedLink lab)
@@ -319,13 +319,24 @@ updateSpec widgets check checkEq = do
 
   let (requestedAgain, _) = step copied (ClickedCopyLink "url")
       (copiedAgain, _) = step requestedAgain (CopiedLink (PostRequest 0 2))
+      retryRequest = PostRequest 0 2
+      (failedRetry, failedRetryEffects) = step requestedAgain (FailedCopyLink retryRequest)
+  checkEq "a pending retry clears the old copy confirmation" NotCopied
+    (_copyStatus requestedAgain)
+  checkEq "a matching copy failure clears the confirmation" NotCopied
+    (_copyStatus failedRetry)
+  checkEq "a matching copy failure schedules nothing" 0 failedRetryEffects
   checkEq "old expiry cannot clear a newer copy confirmation" copiedAgain
     (fst (step copiedAgain (CopyStatusExpired request)))
   checkEq "old clipboard completion cannot overwrite a newer request" requestedAgain
     (fst (step requestedAgain (CopiedLink request)))
+  checkEq "old clipboard failure cannot overwrite a newer request" copiedAgain
+    (fst (step copiedAgain (FailedCopyLink request)))
   let (otherPost, _) = step copied (ChangedURI (Route.routeURI (Post Section.Lab "reconstruct")))
   checkEq "clipboard completion belongs to its mounted post" otherPost
     (fst (step otherPost (CopiedLink request)))
+  checkEq "clipboard failure belongs to its mounted post" otherPost
+    (fst (step otherPost (FailedCopyLink request)))
   checkEq "copy completion on home is ignored" home (fst (step home (CopiedLink request)))
 
   -- Measurements replace the rail state; rail actions schedule one scroll.
@@ -438,8 +449,10 @@ contentSpec check checkEq = do
   -- Post metadata: the Open Graph title wins, the type is article, and the
   -- social image becomes absolute.
   let postMeta = Meta.metaForRoute (Post Config.thoughtSection "chaotic-pendulum")
-  checkEq "post meta title" "Chaotic Pendulum: Compassion, Judgment, and the Room That Won't Sit Still"
+  checkEq "post document title" "Chaotic pendulum"
           (metaTitle postMeta)
+  checkEq "post social title" "Chaotic Pendulum: Compassion, Judgment, and the Room That Won't Sit Still"
+          (metaSocialTitle postMeta)
   checkEq "post meta type" "article" (metaType postMeta)
   checkEq "post meta image is absolute"
           "https://faah.me/assets/banners/pendulum.png" (metaImage postMeta)

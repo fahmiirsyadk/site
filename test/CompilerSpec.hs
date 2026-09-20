@@ -4,6 +4,7 @@
 module Main (main) where
 
 import Control.Monad (unless)
+import Data.List (nub)
 import qualified Data.Text as T
 import Site.Content.Compiler.Frontmatter (compilePost)
 import Site.Content.Compiler.Highlight (highlightPosts)
@@ -15,10 +16,25 @@ main = do
   post <- case compilePost "fixture.md" fixture of
     Left errorMessage -> fail errorMessage
     Right value -> pure value
-  check "titled link and image" (hasTitledMedia (postBody post))
+  check "titled link, image, and video" (hasTitledMedia (postBody post))
   check "ordered-list start" (hasBlock matchesOrdered (postBody post))
   check "table alignment" (hasBlock matchesTable (postBody post))
-  check "heading collision" (map tocId (postToc post) == ["same", "same-2"])
+  check "heading collision" (map tocId (postToc post) == ["same", "same-2", "same-2-2", "heading", "heading-2"])
+  check "heading ids are nonempty and globally unique"
+    (let ids = map tocId (postToc post) in all (not . T.null) ids && length ids == length (nub ids))
+  check "safe slug grammar" (case compilePost "slug.md" (replaceSlug fixture "a-safe-slug") of
+    Right value -> postSlug value == "a-safe-slug"
+    Left _ -> False)
+  check "unsafe slug rejection" (all rejects ["", ".", "..", "../escape", "foo/bar", "foo?bar", "foo#bar", "foo\\bar", "%2f", "Foo", "你好"])
+  check "unsafe fallback slug rejection" (case compilePost "unsafe name.md" (T.replace "slug: fixture\n" "" fixture) of
+    Left _ -> True
+    Right _ -> False)
+  yamlPost <- case compilePost "yaml.md" yamlFixture of
+    Left errorMessage -> fail errorMessage
+    Right value -> pure value
+  check "quoted hash survives native YAML" (postTitle yamlPost == "Quoted # title")
+  check "multiline YAML survives native YAML"
+    (postOgDescription yamlPost == "first line\nsecond line\n")
   check "raw HTML rejection" (case compilePost "raw.md" (frontmatter <> "<span>raw</span>") of
     Left _ -> True
     Right _ -> False)
@@ -35,6 +51,9 @@ main = do
     matchesOrdered _ = False
     matchesTable (Table [AlignLeft, AlignCenter, AlignRight] _ _) = True
     matchesTable _ = False
+    rejects slug = case compilePost "slug.md" (replaceSlug fixture slug) of
+      Left _ -> True
+      Right _ -> False
 
 check :: String -> Bool -> IO ()
 check label condition = unless condition (fail (label <> " failed"))
@@ -55,6 +74,7 @@ hasTitledMedia = any (hasInline . blockInlines)
       Link _ (Just "link title") _ -> True
       Image _ _ (Just "image title") -> True
       PlainImage _ _ (Just "gif title") -> True
+      Video _ _ (Just "video title") -> True
       _ -> False
     blockInlines (Paragraph inlines) = inlines
     blockInlines (Plain inlines) = inlines
@@ -90,10 +110,30 @@ fixture :: T.Text
 fixture = frontmatter
   <> "## Same\n\n"
   <> "## Same\n\n"
-  <> "[link](https://example.com \"link title\") ![image](/image.png \"image title\") ![gif](/image.gif \"gif title\")\n\n"
+  <> "## Same-2\n\n"
+  <> "## 你好\n\n"
+  <> "## !!!\n\n"
+  <> "[link](https://example.com \"link title\") ![image](/image.png \"image title\") ![gif](/image.gif \"gif title\") ![video](/animation.mp4 \"video title\")\n\n"
   <> "3. starts later\n\n"
   <> "| Left | Center | Right |\n| :--- | :---: | ---: |\n| one | two | three |\n\n"
   <> "```javascript\nconst answer = 42\n```\n"
 
 replaceDate :: T.Text -> T.Text
 replaceDate = T.replace "2026-09-14" "not-a-date"
+
+yamlFixture :: T.Text
+yamlFixture = "---\n"
+  <> "title: \"Quoted # title\"\n"
+  <> "slug: yaml-fixture\n"
+  <> "section: thought\n"
+  <> "status: draft\n"
+  <> "ogDescription: |\n"
+  <> "  first line\n"
+  <> "  second line\n"
+  <> "---\n"
+  <> "Body\n"
+
+replaceSlug :: T.Text -> T.Text -> T.Text
+replaceSlug source value = T.replace "slug: fixture" ("slug: \"" <> escape value <> "\"") source
+  where
+    escape = T.replace "\\" "\\\\" . T.replace "\"" "\\\""

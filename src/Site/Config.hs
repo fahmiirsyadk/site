@@ -90,7 +90,7 @@ siteDescription :: MisoString
 siteDescription = "Notes on systems, software, and the long arc of building things that last."
 -----------------------------------------------------------------------------
 defaultSocialImage :: MisoString
-defaultSocialImage = "/assets/banners/pendulum.png"
+defaultSocialImage = "/assets/social/default.png"
 -----------------------------------------------------------------------------
 -- | The GitHub identity on the home card. The API URLs live in 'Site.GitHub'.
 githubUsername :: MisoString
