@@ -3,7 +3,7 @@
 -- | Browser resources with explicit, idempotent ownership. Register cleanup
 -- immediately after acquisition, so partial initialization rolls back too.
 module Site.Widgets.Browser
-  ( Scope, newScope, own, disposeScope, listen, observe, frameLoop
+  ( Scope, newScope, own, disposeScope, listen, observe, frameLoop, actionFrameLoop
   , capturePointer, sameNode
   , Mount, newMount, mountElement, mountSelector, disposeElement, disposeMount
   ) where
@@ -66,13 +66,25 @@ observe scope@(Scope ref) constructor target options handler = do
       pure observer
 
 frameLoop :: Scope -> Bool -> (Double -> IO ()) -> IO Frame.FrameLoop
-frameLoop scope reduced draw = do
-  loop <- Frame.newFrameLoop (if reduced then Frame.OnDemand else Frame.Continuous) install draw
+frameLoop scope reduced =
+  scopedFrameLoop syncCallback1 scope (if reduced then Frame.OnDemand else Frame.Continuous)
+
+-- | A frame that dispatches Miso actions must enter the asynchronous runtime:
+-- a synchronous WASM callback can enqueue work without resuming the scheduler
+-- until another browser event arrives. Direct canvas drawing stays synchronous.
+actionFrameLoop :: Scope -> (Double -> IO ()) -> IO Frame.FrameLoop
+actionFrameLoop scope = scopedFrameLoop asyncCallback1 scope Frame.OnDemand
+
+scopedFrameLoop
+  :: ((JSVal -> IO ()) -> IO JSVal)
+  -> Scope -> Frame.FrameMode -> (Double -> IO ()) -> IO Frame.FrameLoop
+scopedFrameLoop callbackFor scope mode draw = do
+  loop <- Frame.newFrameLoop mode install draw
   own scope (Frame.dispose loop)
   pure loop
   where
     install tick = do
-      callback <- syncCallback1 (fromJSValUnchecked >=> tick)
+      callback <- callbackFor (fromJSValUnchecked >=> tick)
       own scope (freeFunction (Function callback))
       pure Frame.FrameDriver
         { Frame.requestFrame = do

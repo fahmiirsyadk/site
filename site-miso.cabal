@@ -117,6 +117,7 @@ library
     Site.Prose
     Site.Route
     Site.Scroll
+    Site.ReadingRail
     Site.Scribble
     Site.Sea
     Site.Theme

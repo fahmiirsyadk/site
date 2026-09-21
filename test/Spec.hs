@@ -51,6 +51,7 @@ import           Site.Model
                  )
 import           Site.Prose (Block (..))
 import           Site.Route (Route (..))
+import qualified Site.ReadingRail as Rail
 import qualified Site.Route as Route
 import qualified Site.Section as Section
 import           Site.Scroll
@@ -339,21 +340,21 @@ updateSpec widgets check checkEq = do
     (fst (step otherPost (FailedCopyLink request)))
   checkEq "copy completion on home is ignored" home (fst (step home (CopiedLink request)))
 
-  -- Measurements replace the rail state; rail actions schedule one scroll.
+  -- The rail is an independent component: progress actions cannot rebuild
+  -- the article, and selecting a position leaves its measured state alone.
   let measured = ReadingProgress 42 [HeadingPosition "a" 2 10]
-      (measuredModel, measuredEffects) = step post (MeasuredReadingProgress 0 measured)
-      (setModel, setEffects) = step post (SelectedReadingProgress 50)
-      (scrolledHome, scrolledEffects) = step home ScrolledContent
-  checkEq "MeasuredReadingProgress stores the rail" measured (_reading measuredModel)
-  checkEq "MeasuredReadingProgress schedules nothing" 0 measuredEffects
-  checkEq "SelectedReadingProgress schedules one scroll" 1 setEffects
-  checkEq "SelectedReadingProgress leaves the model alone" post setModel
-  checkEq "measurement from an old post is ignored" otherPost
-    (fst (step otherPost (MeasuredReadingProgress 0 measured)))
-  checkEq "rail selection on home is ignored" (home, 0)
-    (step home (SelectedReadingProgress 50))
-  checkEq "scrolling away from a post schedules nothing" 0 scrolledEffects
-  checkEq "scrolling away from a post changes nothing" home scrolledHome
+      railStep current action =
+        let (next, effects) = runEffect (Rail.update "test-rail" action)
+              (mkComponentInfo 1 0 jsNull () ()) current
+        in (next, length effects)
+  checkEq "rail receives measurements locally" (measured, 0)
+    (railStep Scroll.emptyReadingProgress (Rail.Measured measured))
+  checkEq "rail selection schedules a scroll without changing progress" (measured, 1)
+    (railStep measured (Rail.SelectedReadingProgress 50))
+  checkEq "rail adjustment schedules a scroll without changing progress" (measured, 1)
+    (railStep measured (Rail.AdjustedReadingProgress (-5)))
+  checkEq "unbound rail keys do nothing" (measured, 0)
+    (railStep measured Rail.IgnoredKey)
 
   -- GitHub responses merge; ready needs both, failure is sticky.
   let activity = GitHubActivity
@@ -559,6 +560,18 @@ scrollSpec _ checkEq = do
           (maybe 0 Scroll.posProgress (listToMaybe (Scroll.readingHeadings progress)))
   checkEq "empty range reports zero" 0
           (Scroll.readingPercent (Scroll.readingProgress (geometry { geometryScrollHeight = 500 })))
+  let moved = geometry
+        { geometryScrollTop = geometryScrollTop geometry + 250
+        , geometryHeadings = map (\heading -> heading { geomTop = geomTop heading - 250 })
+            (geometryHeadings geometry)
+        }
+  checkEq "scrolling preserves cached heading percentages"
+    (readingHeadings progress) (readingHeadings (Scroll.readingProgress moved))
+  checkEq "cached range computes the same percentage as full geometry"
+    (readingPercent (Scroll.readingProgress moved))
+    (Scroll.scrollPercentage 750 2000)
+  checkEq "non-scrollable cached range reports zero" 0 (Scroll.scrollPercentage 10 0)
+  checkEq "overscroll is clamped" 100 (Scroll.scrollPercentage 2100 2000)
   checkEq "percent clamps low" 0 (Scroll.clampPercent (-10))
   checkEq "percent clamps high" 100 (Scroll.clampPercent 120)
   checkEq "halves round up like JS" 3 (Scroll.clampPercent 2.5)
@@ -833,11 +846,6 @@ _copyStatus :: Model -> CopyStatus
 _copyStatus model = case _page model of
   PostPage _ _ state -> postCopyStatus state
   _ -> NotCopied
-
-_reading :: Model -> ReadingProgress
-_reading model = case _page model of
-  PostPage _ _ state -> postReading state
-  _ -> Scroll.emptyReadingProgress
 
 contains :: String -> String -> Bool
 contains needle = not . null . dropUntil needle

@@ -16,7 +16,6 @@ import           Miso.String (MisoString)
 import           Site.GitHub (Contributions, Profile)
 import           Site.Model (PostRequest)
 import           Site.Route (Route)
-import           Site.Scroll (ReadingProgress)
 import           Site.Theme (Theme)
 
 -- | Opaque DOM identity retained by lifecycle actions.
@@ -60,25 +59,11 @@ data Action
   -- when both have arrived.
   | LoadedGitHubContributions Contributions
   | FailedGitHub
-  | ScrolledContent
-  -- ^ The post's scroll container moved. Captured, because scroll events do
-  -- not bubble.
-   | MeasuredReadingProgress Int ReadingProgress
-  -- ^ A fresh measurement of the reading rail's geometry.
-  | SelectedReadingProgress Int
-  -- ^ The reader picked an exact position on the rail, by click or by
-  -- @Home@/@End@.
-  | AdjustedReadingProgress Int
-  -- ^ The reader stepped the rail by a delta, with the arrow or page keys.
-  | ReadingSliderMounted Element
-  | ReadingSliderDisposed Element
   | ClickedCopyLink MisoString
    | CopiedLink PostRequest
    | FailedCopyLink PostRequest
    | CopyStatusExpired PostRequest
   -- ^ The copy confirmation's reset timer elapsed.
-  | IgnoredKey
-  -- ^ A key on the reading slider that has no binding.
   | ScribbleMounted Element
   | ScribbleDisposed Element
   -- ^ The home page's scribble span; the widget loops its animation.

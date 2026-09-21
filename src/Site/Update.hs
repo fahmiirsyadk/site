@@ -52,13 +52,10 @@ import qualified Site.Model as Model
 import qualified Site.Platform as Platform
 import qualified Site.Route as Route
 import qualified Site.Section as Section
-import qualified Site.Scroll as Scroll
-import           Site.Scroll (ReadingProgress (..))
 import qualified Site.Theme as Theme
 import qualified Site.Widgets.Dither as Dither
 import qualified Site.Widgets.Browser as Browser
 import qualified Site.Widgets.Runtime as Widgets
-import qualified Site.Widgets.Scroll as ScrollWidget
 -----------------------------------------------------------------------------
 updateModel :: Widgets.Runtime -> Action -> Effect context props Model Action
 updateModel widgets = \case
@@ -113,7 +110,6 @@ updateModel widgets = \case
     currentNavigation <- use navigation
     when (version == currentVersion && currentNavigation == EnteringPage) $ do
       navigation .= Settled
-      measureIfPost
 
   ToggledTheme -> do
     next <- Theme.toggle <$> use theme
@@ -145,7 +141,6 @@ updateModel widgets = \case
     -- roots appearing and leaving as Miso patches page content, so one
     -- attach per app lifetime is enough.
     io_ (Dither.attach (Widgets.dither widgets))
-    measureIfPost
     -- The home card's data loads once per app lifetime, like the source's
     -- init command. A failed start is not retried.
     profile <- use gitHubProfile
@@ -184,22 +179,6 @@ updateModel widgets = \case
   FailedGitHub ->
     gitHubFailed .= True
 
-  ScrolledContent ->
-    measureIfPost
-
-  MeasuredReadingProgress generation progress ->
-    withPost $ \section slug state ->
-      when (generation == postGeneration state && progress /= postReading state) $
-        page .= PostPage section slug state { postReading = progress }
-
-  SelectedReadingProgress percent ->
-    withPost $ \_ _ _ ->
-      io_ (ScrollWidget.scrollToProgress (Scroll.clampProgress percent))
-
-  AdjustedReadingProgress delta ->
-    withPost $ \_ _ state ->
-      io_ (ScrollWidget.scrollToProgress (Scroll.clampProgress (readingPercent (postReading state) + delta)))
-
   ClickedCopyLink url ->
     withPost $ \section slug state -> do
       let version = postCopyVersion state + 1
@@ -225,15 +204,6 @@ updateModel widgets = \case
     withCopyRequest request $ \section slug state ->
       page .= PostPage section slug state { postCopyStatus = NotCopied }
 
-  IgnoredKey ->
-    pure ()
-
-  ReadingSliderMounted (Element element) ->
-    io_ (Browser.mountElement (Widgets.readingSlider widgets) element)
-
-  ReadingSliderDisposed (Element element) ->
-    io_ (Browser.disposeElement (Widgets.readingSlider widgets) element)
-
   ScribbleMounted (Element element) ->
     io_ (Browser.mountElement (Widgets.scribble widgets) element)
 
@@ -246,14 +216,6 @@ updateModel widgets = \case
   HollowDisposed (Element element) ->
     io_ (Browser.disposeElement (Widgets.hollow widgets) element)
 -----------------------------------------------------------------------------
--- | A reading measurement only makes sense while a post is the mounted page,
--- and only after the post's DOM has been drawn: 'EnteredRoute' fires after
--- the entry delay, and every captured scroll event fires after a paint.
-measureIfPost :: Effect context props Model Action
-measureIfPost = do
-   withPost $ \_ _ state ->
-     io (MeasuredReadingProgress (postGeneration state) <$> ScrollWidget.measureReadingProgress)
-
 withPost
   :: (Section.Section -> MisoString -> PostState -> Effect context props Model Action)
   -> Effect context props Model Action

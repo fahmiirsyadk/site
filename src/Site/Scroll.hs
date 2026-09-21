@@ -17,6 +17,7 @@ module Site.Scroll
   , clampPercent
   , clampProgress
   , readingProgress
+  , scrollPercentage
   , progressScrollTarget
   , headingScrollTarget
   , progressCommand
@@ -99,9 +100,7 @@ readingProgress geometry = ReadingProgress
   where
     range = max 0.0 (geometryScrollHeight geometry - geometryClientHeight geometry)
     markerLine = geometryClientHeight geometry * headingAnchorRatio
-    percentage offset
-      | range == 0.0 = 0
-      | otherwise = clampPercent ((offset / range) * 100.0)
+    percentage offset = scrollPercentage offset range
     positionOf heading = HeadingPosition
       { posId = geomId heading
       , posLevel = geomLevel heading
@@ -119,6 +118,12 @@ readingProgress geometry = ReadingProgress
                   * 100.0
               )
       }
+-----------------------------------------------------------------------------
+-- | The hot scroll path needs only the offset and cached scroll range.
+scrollPercentage :: Double -> Double -> Int
+scrollPercentage offset range
+  | range <= 0 = 0
+  | otherwise = clampPercent ((offset / range) * 100)
 -----------------------------------------------------------------------------
 -- | Where the container should scroll to land on a percentage.
 progressScrollTarget :: Double -> Int -> Double

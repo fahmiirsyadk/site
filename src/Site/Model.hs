@@ -56,7 +56,6 @@ import qualified Site.Config as Config
 import           Site.GitHub (Contributions, Profile)
 import           Site.Route (Route (..))
 import qualified Site.Route as Route
-import           Site.Scroll (ReadingProgress, emptyReadingProgress)
 import           Site.Theme (Theme (..))
 import qualified Site.Section as Section
 -----------------------------------------------------------------------------
@@ -111,7 +110,7 @@ pageForRoute generation = \case
   Home              -> HomePage
   Section section   -> SectionPage section
   Post section slug -> PostPage section slug
-    (PostState generation 0 NotCopied emptyReadingProgress)
+    (PostState generation 0 NotCopied)
   NotFound path     -> NotFoundPage path
 -----------------------------------------------------------------------------
 -- | Recover the URL a page is showing. Needed by the view (to mark the active
@@ -132,7 +131,6 @@ data PostState = PostState
   { postGeneration :: Int
   , postCopyVersion :: Int
   , postCopyStatus :: CopyStatus
-  , postReading :: ReadingProgress
   } deriving (Show, Eq)
 
 -- | Identity of replaceable work within one mounted post.

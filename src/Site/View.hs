@@ -19,12 +19,8 @@ module Site.View
 -----------------------------------------------------------------------------
 import           Miso (text)
 import           Miso.Event
-  ( Phase (CAPTURE)
-  , defaultOptions
-  , emptyDecoder
-  , onBeforeDestroyedWith
+  ( onBeforeDestroyedWith
   , onCreatedWith
-  , onWithOptions
   )
 import           Miso.Html.Element as H
 import           Miso.Html.Event as E
@@ -49,12 +45,12 @@ import           Site.View.Link (Node, internalLink)
 import           Site.View.Post (postView)
 import           Site.View.Section (sectionView)
 -----------------------------------------------------------------------------
-viewModel :: context -> props -> Model -> Node context
+viewModel :: Eq context => context -> props -> Model -> Node context
 viewModel _ _ model = applicationBody model
 -----------------------------------------------------------------------------
 -- | A missing page takes over the whole viewport rather than appearing inside
 -- the usual column. The 404 is deliberately plain: no canvas, no world.
-applicationBody :: Model -> Node context
+applicationBody :: Eq context => Model -> Node context
 applicationBody model =
   case _page model of
     NotFoundPage path -> notFoundBody path
@@ -63,7 +59,7 @@ applicationBody model =
       Just _  -> standardBody model
     _ -> standardBody model
 -----------------------------------------------------------------------------
-standardBody :: Model -> Node context
+standardBody :: Eq context => Model -> Node context
 standardBody model =
   H.div_
     [ P.class_ "h-dvh max-h-dvh overflow-hidden bg-paper text-ink antialiased dark:bg-neutral-950 dark:text-neutral-100" ]
@@ -74,10 +70,6 @@ standardBody model =
             [ H.div_
                 [ P.id_ Config.contentScrollId
                 , P.class_ "flex h-full min-h-0 w-full flex-1 flex-col items-center justify-start overflow-y-auto bg-white px-8 pb-0 pt-4 dark:bg-neutral-900 md:pt-14"
-                -- Scroll does not bubble, so the reading rail's listener is
-                -- registered in the capture phase.
-                , onWithOptions CAPTURE defaultOptions "scroll" emptyDecoder
-                    (\() _ _ -> ScrolledContent)
                 ]
                 [ H.div_
                     [ P.class_ "w-full max-w-lg shrink-0 text-left" ]
@@ -103,7 +95,7 @@ notFoundBody path =
 -----------------------------------------------------------------------------
 -- | The animated region. @data-route-motion@ is the entire mechanism: the
 -- model names a phase, @styles.css@ decides what that phase looks like.
-routeContent :: Model -> Node context
+routeContent :: Eq context => Model -> Node context
 routeContent model =
   H.div_
     [ P.id_ Config.pageViewId
@@ -217,7 +209,7 @@ seaFooter model =
     ]
 -----------------------------------------------------------------------------
 -- | One page per route, each in its own module.
-pageContent :: Model -> Node context
+pageContent :: Eq context => Model -> Node context
 pageContent model =
   case _page model of
     HomePage ->
@@ -231,6 +223,6 @@ pageContent model =
     PostPage section slug state ->
       case Content.findPost section slug of
         Nothing   -> notFoundBody (Route.routePath (Post section slug))
-        Just post -> postView post (postCopyStatus state) (postReading state)
+        Just post -> postView post (postCopyStatus state) (postGeneration state)
     NotFoundPage path ->
       notFoundBody path

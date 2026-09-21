@@ -2,22 +2,28 @@
 {-# LANGUAGE OverloadedStrings #-}
 -----------------------------------------------------------------------------
 -- | DOM measurement for the reading rail, ported from the source's
--- @Platform.Browser.Scroll.ts@. The scroll listener itself is a Miso
--- @on "scroll"@ attribute on the content container; this module only reads
--- the geometry and performs track clicks.
+-- @Platform.Browser.Scroll.ts@. The rail component owns the subscription,
+-- which coalesces scroll events and caches heading positions between layout
+-- changes. Only the rail receives measurement actions.
 --
 -- Like the other widget modules it is written against "Miso.DSL" and never
 -- runs on the native targets.
 module Site.Widgets.Scroll
-  ( measureReadingProgress
+  ( watchReadingProgress
+  , measureReadingProgress
   , scrollToProgress
   ) where
 -----------------------------------------------------------------------------
-import           Control.Monad (forM, unless, void)
+import           Control.Concurrent (threadDelay)
+import           Control.Exception (bracket)
+import           Control.Monad (forM, forever, unless, void, when)
+import           Data.IORef
+import           Data.Maybe (isJust)
 import           Data.Char (digitToInt)
 import           Prelude hiding ((!!))
 import           Miso.DSL
   ( create
+  , fromJSVal
   , fromJSValUnchecked
   , jsg
   , setField
@@ -29,8 +35,58 @@ import           Miso.String (MisoString, unpack)
 -----------------------------------------------------------------------------
 import qualified Site.Config as Config
 import           Site.Platform (prefersReducedMotion)
+import qualified Site.FrameLoop as Frame
+import qualified Site.Widgets.Browser as Browser
 import           Site.Scroll
 import           Site.Widgets.Gl (int, isAbsent, number)
+-----------------------------------------------------------------------------
+-- | Kept alive by Miso's subscription thread. Unmount kills that thread;
+-- bracket removes listeners/observers and cancels the pending frame.
+watchReadingProgress :: MisoString -> (ReadingProgress -> IO ()) -> IO ()
+watchReadingProgress identifier sink = bracket Browser.newScope Browser.disposeScope $ \scope -> do
+  document <- jsg "document"
+  root <- document # "querySelector" $ Config.contentScrollSelector
+  rail <- document # "getElementById" $ identifier
+  missing <- (||) <$> isAbsent root <*> isAbsent rail
+  unless missing $ do
+    slider <- rail # "querySelector" $ ("[role=slider]" :: MisoString)
+    layout <- rail # "closest" $ ("[data-post-layout]" :: MisoString)
+    cached <- newIORef Nothing
+    previous <- newIORef Nothing
+    loop <- Browser.actionFrameLoop scope $ \_ -> do
+      offset <- number root "scrollTop"
+      height <- number root "scrollHeight"
+      viewport <- number root "clientHeight"
+      let range = max 0 (height - viewport)
+      saved <- readIORef cached
+      geometry <- case saved of
+        Just (oldRange, progress) | oldRange == range -> pure progress
+        _ -> do
+          progress <- measureReadingProgress
+          writeIORef cached (Just (range, progress))
+          pure progress
+      let progress = geometry { readingPercent = scrollPercentage offset range }
+      lastProgress <- readIORef previous
+      when (lastProgress /= Just progress) $ do
+        writeIORef previous (Just progress)
+        sink progress
+    let invalidateLayout = writeIORef cached Nothing >> Frame.invalidate loop
+    Browser.listen scope root "scroll" False (\_ -> Frame.invalidate loop)
+    -- Image/font sizing, viewport changes, and route-entry transforms may
+    -- move headings. They invalidate geometry; ordinary scrolling does not.
+    options <- create
+    void $ Browser.observe scope "ResizeObserver" (Just root) options (\_ -> invalidateLayout)
+    void $ Browser.observe scope "ResizeObserver" (Just layout) options (\_ -> invalidateLayout)
+    Browser.listen scope root "load" True (\_ -> invalidateLayout)
+    Browser.listen scope root "transitionend" False (\_ -> invalidateLayout)
+    window <- jsg "window"
+    Browser.listen scope window "resize" False (\_ -> invalidateLayout)
+    Browser.listen scope slider "keydown" False $ \event -> do
+      key <- (fromJSVal =<< event ! "key") :: IO (Maybe MisoString)
+      when (isJust (progressCommand =<< key)) $
+        void $ event # "preventDefault" $ ()
+    Frame.setVisible loop True
+    forever (threadDelay 1000000000)
 -----------------------------------------------------------------------------
 -- | Measure the scroll container, its content, and every anchored heading,
 -- then resolve the rail percentages. Returns an empty progress when the post

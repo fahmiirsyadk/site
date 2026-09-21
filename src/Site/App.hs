@@ -8,7 +8,6 @@ module Site.App
   , siteEvents
   ) where
 -----------------------------------------------------------------------------
-import qualified Data.Map as M
 import           Miso
                  ( App
                  , Component (..)
@@ -20,7 +19,6 @@ import           Miso
                  , mouseEvents
                  , uriSub
                  )
-import           Miso.Event (Phase (CAPTURE))
 -----------------------------------------------------------------------------
 import           Site.Action (Action (..))
 import           Site.Model (Model, modelFor)
@@ -37,15 +35,11 @@ import qualified Site.Widgets.Runtime as Widgets
 -- 'mouseEvents' brings the lab link's @mouseenter@\/@mouseleave@ and
 -- 'keyboardEvents' the reading rail's key handling.
 --
--- @scroll@ is added by hand, in the capture phase: scroll events do not
--- bubble, so a body-level bubble listener would never see the inner content
--- container scroll. Capture reaches it.
 siteEvents :: Events
 siteEvents =
   defaultEvents
     <> mouseEvents
     <> keyboardEvents
-    <> M.fromList [("scroll", CAPTURE)]
 -----------------------------------------------------------------------------
 -- | Read the starting state out of the browser. 'Main.main' calls this for
 -- the static @model@ field, which is what a remount draws from.
