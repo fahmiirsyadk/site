@@ -39,7 +39,10 @@ import           Data.IORef
 import           Data.Maybe (listToMaybe)
 import           Prelude hiding ((!!))
 import           Miso.DSL
-  ( JSVal
+  ( Function (..)
+  , JSVal
+  , freeFunction
+  , syncCallback1
   , create
   , fromJSValUnchecked
   , jsg
@@ -71,20 +74,22 @@ data Resources = Resources
   , resBayerTexture   :: JSVal
   , resPositionBuffer :: JSVal
   , resTextureBuffer  :: JSVal
-  , resPositionAt     :: Int
   , resTexCoordAt     :: Int
   , resResolution     :: JSVal
   , resTime           :: JSVal
+  , resReveal         :: JSVal
   , resInk            :: JSVal
   }
 -----------------------------------------------------------------------------
 data DitherState = DitherState
-  { dsLastFrame :: Double
-  , dsDisposed  :: Bool
-  , dsLost      :: Bool
-  , dsUploaded  :: Bool
-  , dsVisible   :: Bool
-  , dsReady     :: Bool
+  { dsLastFrame   :: Double
+  , dsRevealStart :: Maybe Double
+  , dsDisposed    :: Bool
+  , dsLost        :: Bool
+  , dsNeedsUpload :: Bool
+  , dsUploaded    :: Bool
+  , dsVisible     :: Bool
+  , dsReady       :: Bool
   }
 -----------------------------------------------------------------------------
 -- | One mounted root: the element and everything acquired for it. 'Nothing'
@@ -105,6 +110,7 @@ data Live = Live
   , liveInk          :: IORef Rgb
   , liveScope        :: Browser.Scope
   , liveLoop         :: Frame.FrameLoop
+  , liveRequestWork  :: IO ()
   }
 -----------------------------------------------------------------------------
 -- The live roots and the one body observer. The registry is owned by the
@@ -115,6 +121,7 @@ data Registry = Registry
   , visibilityObserverRef :: IORef (Maybe JSVal)
   , pendingRef :: IORef [JSVal]
   , attachedRef :: IORef Bool
+  , workSchedulerRef :: IORef (IO ())
   }
 
 newRegistry :: IO Registry
@@ -122,31 +129,63 @@ newRegistry = do
   scope <- Browser.newScope
   Registry <$> newIORef [] <*> pure scope
     <*> newIORef Nothing <*> newIORef [] <*> newIORef False
+    <*> newIORef (pure ())
 
--- A root below the fold is kept as an ordinary image until it is close to
--- the viewport. This avoids compiling a shader and allocating a WebGL context
--- for every image in a long post during startup.
---
--- The observer can only report what is inside the scroll container: the
--- container clips its content, so neither the viewport root nor the container
--- root can use a margin to see further down. 'mountNearby' is what mounts a
--- root one screen before it could be seen.
+requestWork :: Registry -> IO ()
+requestWork registry = readIORef (workSchedulerRef registry) >>= id
 
--- The capture-phase scroll listener that feeds 'mountNearby'.
+-- Allocate browser callbacks only at attach time; native prerendering also
+-- constructs the registry, but never attaches it.
+installWorkTimer :: Registry -> IO ()
+installWorkTimer registry@Registry {..} = do
+  timer <- newIORef Nothing
+  window <- jsg "window"
+  callback <- syncCallback1 $ \_ -> do
+    writeIORef timer Nothing
+    runWork registry
+  let cancel = do
+        handle <- readIORef timer
+        forM_ handle $ \value -> void $ window # "clearTimeout" $ [value]
+        writeIORef timer Nothing
+  writeIORef workSchedulerRef $ do
+    cancel
+    handle <- window # "setTimeout" $ (callback, 180 :: Int)
+    writeIORef timer (Just handle)
+  Browser.own registryScope $ do
+    writeIORef workSchedulerRef (pure ())
+    cancel
+    freeFunction (Function callback)
+
+-- Each quiet period processes one upload or mount. Scroll events reset the
+-- same timer, so shader setup and image uploads start after scrolling
+-- settles. The canvas draws noise while the image upload is pending.
+runWork :: Registry -> IO ()
+runWork registry@Registry {..} = do
+  entries <- readIORef registryRef
+  uploads <- filterM (fmap dsNeedsUpload . readIORef . liveState)
+    [live | Entry _ (Just live) <- entries]
+  case uploads of
+    live : _ -> do
+      current <- isDitherRoot (liveRoot live)
+      modifyIORef' (liveState live) (\state -> state { dsNeedsUpload = False })
+      when current (loadImage live)
+      requestWork registry
+    [] -> mountNearby registry
 
 -- IntersectionObserver retains every target passed to 'observe'. A target is
--- pending until its callback promotes it into 'registryRef'; keep that set
--- explicitly so a route swap can unobserve roots that never became live.
+-- pending until the quiet-period worker promotes it into 'registryRef'.
+-- Keep that set explicitly so route swaps can unobserve roots never mounted.
 -----------------------------------------------------------------------------
 -- | Discover uninitialized roots and set up the body observer that keeps the
 -- registry in step with client-side navigation. Roots near the viewport are
--- mounted immediately; below-fold roots remain pending. Idempotent.
+-- queued for the next quiet period; below-fold roots remain pending. Idempotent.
 attach :: Registry -> IO ()
 attach registry@Registry {..} = do
   attached <- readIORef attachedRef
   if attached
     then syncRegistry registry
     else do
+      installWorkTimer registry
       document <- jsg "document"
       body <- document ! "body"
       options <- create
@@ -155,7 +194,7 @@ attach registry@Registry {..} = do
       void $ Browser.observe registryScope "MutationObserver" (Just body) options
         (\_ -> syncRegistry registry)
       void $ Browser.listen registryScope document "scroll" True
-        (\_ -> mountNearby registry)
+        (\_ -> requestWork registry)
       writeIORef attachedRef True
       ensureVisibilityObserver registry
       syncRegistry registry
@@ -194,28 +233,18 @@ syncRegistry registry@Registry {..} = do
   document <- jsg "document"
   roots <- document # "querySelectorAll" $ Config.ditheredImageSelector
   count <- int roots "length"
-  case visibilityObserver of
-    Just observer ->
-      forM_ [0 .. count - 1] $ \index -> do
-        root <- roots !! index
-        initialized <- readInitialized root
-        if initialized
-          then do
-            -- Keep live roots observed. A recreated observer has to learn
-            -- about roots that were already mounted.
-            observeRoot observer root
-            forgetPending registry root
-          else trackPending registry observer root
-    Nothing ->
-      -- Older browsers without IntersectionObserver still get the original
-      -- eager behavior; keeping the source image visible makes this safe.
-      forM_ [0 .. count - 1] $ \index -> do
-        root <- roots !! index
-        initialized <- readInitialized root
-        unless initialized (mountOne registry root)
-  mountNearby registry
+  forM_ [0 .. count - 1] $ \index -> do
+    root <- roots !! index
+    forM_ visibilityObserver $ \observer -> observeRoot observer root
+    initialized <- readInitialized root
+    if initialized
+      then forgetPending registry root
+      else do
+        alreadyPending <- pendingMember registry root
+        unless alreadyPending (modifyIORef' pendingRef (root :))
+  requestWork registry
 
--- Pending roots are not in the registry until their intersection callback
+-- Pending roots are not in the registry until the quiet-period worker
 -- mounts them. Reconcile that separate set as well: a route patch can remove
 -- a below-fold root without ever producing a registry entry for it.
 reconcilePending :: Registry -> JSVal -> IO ()
@@ -238,14 +267,6 @@ pendingMember :: Registry -> JSVal -> IO Bool
 pendingMember Registry {..} root = do
   pending <- readIORef pendingRef
   or <$> mapM (Browser.sameNode root) pending
-
-trackPending :: Registry -> JSVal -> JSVal -> IO ()
-trackPending registry@Registry {..} observer root = do
-  initialized <- readInitialized root
-  alreadyPending <- pendingMember registry root
-  unless (initialized || alreadyPending) $ do
-    void $ observer # "observe" $ [root]
-    modifyIORef' pendingRef (root :)
 
 unobservePending :: Registry -> JSVal -> JSVal -> IO ()
 unobservePending registry observer root = do
@@ -271,9 +292,7 @@ entryForRoot Registry {..} root = do
   entries <- readIORef registryRef
   listToMaybe <$> filterM (\entry -> Browser.sameNode root (entryRoot entry)) entries
 
--- | Pause the ~20fps loop while a root is off screen and resume it on the way
--- back. Rendering the first frame here also raises @data-dither-ready@ before
--- the image is visible, because the observer margin is a full viewport.
+-- | Pause the ~20fps loop while a root is off screen and resume it on return.
 setVisible :: Registry -> JSVal -> Bool -> IO ()
 setVisible registry root visible = do
   entry <- entryForRoot registry root
@@ -286,10 +305,8 @@ setVisible registry root visible = do
         when visible (redrawNow live)
 
 -- | One observer for all dither roots. Its intersection callback drives the
--- visible/invisible pause and its margin raises @data-dither-ready@ before a
--- root can be seen; mounting happens in 'mountNearby' because the scroll
--- container clips everything outside its box and a root margin has nothing to
--- expand.
+-- visible/invisible pause. The quiet-period worker checks nearby roots
+-- separately because the scroll container clips off-screen intersections.
 ensureVisibilityObserver :: Registry -> IO ()
 ensureVisibilityObserver registry@Registry {..} = do
   existing <- readIORef visibilityObserverRef
@@ -308,28 +325,33 @@ ensureVisibilityObserver registry@Registry {..} = do
             intersecting <- fromJSValUnchecked =<< entry ! "isIntersecting"
             current <- isDitherRoot target
             when current (setVisible registry target intersecting)
-        -- A closed scope yields null; leaving the ref empty keeps the
-        -- registry on the eager-mount fallback instead of observing via null.
+        -- A closed scope yields null; leave the ref empty rather than
+        -- retaining a disconnected observer.
         absent <- isAbsent observer
         unless absent (writeIORef visibilityObserverRef (Just observer))
 
--- | Mount every pending root within one screen of the scroll container, and
--- do it again on every scroll event. This is the only way to prepare a root
--- that the container is still clipping.
+-- | Prepare one nearby root after scrolling settles. Recheck its identity
+-- here because a route change may have removed it while the timer waited.
 mountNearby :: Registry -> IO ()
 mountNearby registry@Registry {..} = do
   pending <- readIORef pendingRef
-  forM_ pending $ \root -> do
-    reachable <- withinReach root
-    when reachable $ do
+  mountNext pending
+  where
+    mountNext [] = pure ()
+    mountNext (root : rest) = do
       current <- isDitherRoot root
-      when current $ do
-        forgetPending registry root
-        mountOne registry root
-        -- The observer only reports changes. A root mounted while it is
-        -- already off screen would otherwise never receive a pause.
-        onScreen <- isOnScreen root
-        setVisible registry root onScreen
+      if not current
+        then forgetPending registry root >> mountNext rest
+        else do
+          reachable <- withinReach root
+          if reachable
+            then do
+              forgetPending registry root
+              mountOne registry root
+              onScreen <- isOnScreen root
+              setVisible registry root onScreen
+              requestWork registry
+            else mountNext rest
 
 -- | Whether the root is within the visible box plus one box of slack, in the
 -- page's scroll container (or the viewport when the page has none).
@@ -372,7 +394,7 @@ visibleBox = do
 -- concurrent sync cannot double-mount; a failed preparation leaves it in
 -- place with the fallback image visible.
 mountOne :: Registry -> JSVal -> IO ()
-mountOne Registry {..} root = do
+mountOne registry@Registry {..} root = do
   void $ root # "setAttribute" $ ("data-" <> Config.ditherInitializedKey, "true" :: MisoString)
   image <- root # "querySelector" $ Config.ditheredSourceSelector
   canvas <- root # "querySelector" $ Config.ditheredCanvasSelector
@@ -386,7 +408,7 @@ mountOne Registry {..} root = do
         Nothing -> do
           void $ root # "setAttribute" $ ("data-" <> Config.ditherFallbackKey, "true" :: MisoString)
           pure Nothing
-        Just resources -> Just <$> createLive root image canvas resources
+        Just resources -> Just <$> createLive (requestWork registry) root image canvas resources
   modifyIORef' registryRef (Entry root live :)
 -----------------------------------------------------------------------------
 disposeEntry :: Entry -> IO ()
@@ -445,6 +467,7 @@ prepareDitherImage canvas = do
                     imageTexture bayerTexture positionBuffer textureBuffer
                   resolution <- uniformLocation rawGl compiled "u_resolution"
                   time <- uniformLocation rawGl compiled "u_time"
+                  reveal <- uniformLocation rawGl compiled "u_reveal"
                   ink <- uniformLocation rawGl compiled "u_ink"
                   pure (Just Resources
                     { resGl = rawGl
@@ -453,10 +476,10 @@ prepareDitherImage canvas = do
                     , resBayerTexture = bayerTexture
                     , resPositionBuffer = positionBuffer
                     , resTextureBuffer = textureBuffer
-                    , resPositionAt = position
                     , resTexCoordAt = texCoord
                     , resResolution = resolution
                     , resTime = time
+                    , resReveal = reveal
                     , resInk = ink
                     })
 -----------------------------------------------------------------------------
@@ -489,12 +512,15 @@ setupState gl program position texCoord imageTexture bayerTexture positionBuffer
   void $ gl # "texParameteri" $ (glTexture2D, glTextureWrapT, glClampToEdge)
   void $ gl # "texParameteri" $ (glTexture2D, glTextureMinFilter, glLinear)
   void $ gl # "texParameteri" $ (glTexture2D, glTextureMagFilter, glLinear)
+  -- Keep the sampler complete while the canvas draws loading noise.
+  texImage2DNull gl glTexture2D 0 glRgba 1 1 0 glRgba glUnsignedByte
   uniform1i gl program "u_image" 0
 -----------------------------------------------------------------------------
-createLive :: JSVal -> JSVal -> JSVal -> Resources -> IO Live
-createLive root image canvas resources = mdo
+createLive :: IO () -> JSVal -> JSVal -> JSVal -> Resources -> IO Live
+createLive schedule root image canvas resources = mdo
   reduceMotion <- prefersReducedMotion
-  state <- newIORef (DitherState 0.0 False False False True False)
+  -- FrameLoop starts hidden too; the first visibility update must arm it.
+  state <- newIORef (DitherState 0.0 Nothing False False False False False False)
   resourcesRef <- newIORef (Just resources)
   ink <- newIORef fallbackColor
   scope <- Browser.newScope
@@ -509,6 +535,7 @@ createLive root image canvas resources = mdo
         , liveInk = ink
         , liveScope = scope
         , liveLoop = loop
+        , liveRequestWork = schedule
         }
   Browser.own scope $ do
     current <- readIORef state
@@ -519,8 +546,11 @@ createLive root image canvas resources = mdo
   registerImageLoad live
   registerContextLost live
   refreshInk live
+  resizeCanvas live
+  redrawNow live
+  unless reduceMotion (startLoop live)
   complete <- imageComplete image
-  when complete (loadImage live)
+  when complete (queueImage live)
   pure live
 
 -- | Delete the GL objects of one acquisition. Separate from the context,
@@ -563,7 +593,7 @@ registerTheme live = do
 registerImageLoad :: Live -> IO ()
 registerImageLoad live =
   Browser.listen (liveScope live) (liveImage live) "load" False
-    (\_ -> loadImage live)
+    (\_ -> queueImage live)
 -----------------------------------------------------------------------------
 -- | Other canvases hold contexts too, and browsers cap how many can be live.
 -- If this one is dropped, show the plain image rather than an empty box.
@@ -583,6 +613,7 @@ handleContextLost live event = do
     void $ event # "preventDefault" $ ()
     writeIORef (liveState live) state
       { dsLastFrame = 0.0
+      , dsRevealStart = Nothing
       , dsLost = True
       , dsUploaded = False
       , dsReady = False
@@ -614,7 +645,12 @@ handleContextRestored live = do
         void $ liveRoot live # "removeAttribute" $ ("data-" <> Config.ditherFallbackKey)
         refreshInk live
         complete <- imageComplete (liveImage live)
-        when complete (loadImage live)
+        when complete (queueImage live)
+-----------------------------------------------------------------------------
+queueImage :: Live -> IO ()
+queueImage live = do
+  modifyIORef' (liveState live) (\state -> state { dsNeedsUpload = True })
+  liveRequestWork live
 -----------------------------------------------------------------------------
 loadImage :: Live -> IO ()
 loadImage live = do
@@ -626,9 +662,7 @@ loadImage live = do
     setAspectRatio (liveCanvas live) width height
     uploadImage live
     resizeCanvas live
-    -- Draw the first frame immediately after the image upload. The source
-    -- image remains visible until this succeeds, but it no longer waits for a
-    -- second animation-frame turn before the canvas can take over.
+    -- The same canvas resolves its noise into the uploaded image.
     redrawNow live
     unless (liveReduceMotion live) (startLoop live)
 -----------------------------------------------------------------------------
@@ -650,37 +684,28 @@ resizeCanvas :: Live -> IO ()
 resizeCanvas live = do
   (width, height) <- elementBounds (liveRoot live)
   (sourceWidth, sourceHeight) <- imageNaturalSize (liveImage live)
-  when (width > 0 && height > 0 && sourceWidth > 0 && sourceHeight > 0) $ do
+  when (width > 0 && height > 0) $ do
     ratio <- devicePixelRatio
     let layout = ditherLayout DitherLayoutInput
           { dliWidth = width
           , dliHeight = height
           , dliDevicePixelRatio = ratio
-          , dliSourceWidth = sourceWidth
-          , dliSourceHeight = sourceHeight
+          , dliSourceWidth = if sourceWidth > 0 then sourceWidth else width
+          , dliSourceHeight = if sourceHeight > 0 then sourceHeight else height
           }
     applyResize live layout
 -----------------------------------------------------------------------------
 applyResize :: Live -> DitherLayout -> IO ()
 applyResize live layout = do
-  state <- readIORef (liveState live)
   resources <- readIORef (liveResources live)
   forM_ resources $ \Resources {..} -> do
     let canvas = liveCanvas live
         canvasWidth = dlCanvasWidth layout
         canvasHeight = dlCanvasHeight layout
-    setField canvas "width" canvasWidth
-    setField canvas "height" canvasHeight
-    -- Assigning either dimension clears the drawing buffer and can reset
-    -- vertex/program bindings. Re-establish the complete static GL state,
-    -- including the Bayer texture, before applying the new coordinates.
-    void $ resGl # "pixelStorei" $ (glUnpackFlipY, 0 :: Int)
-    setupState resGl resProgram resPositionAt resTexCoordAt
-      resImageTexture resBayerTexture resPositionBuffer resTextureBuffer
-    -- The image texture normally survives a canvas resize, but re-upload it
-    -- when it was valid so a browser that clears texture state cannot produce
-    -- a ready marker for an empty framebuffer.
-    when (dsUploaded state) (uploadImage live)
+    width <- int canvas "width"
+    height <- int canvas "height"
+    when (width /= canvasWidth) (setField canvas "width" canvasWidth)
+    when (height /= canvasHeight) (setField canvas "height" canvasHeight)
     style <- canvas ! "style"
     setField style "width" (ms (show (dlCssWidth layout)) <> "px")
     setField style "height" (ms (show (dlCssHeight layout)) <> "px")
@@ -694,32 +719,29 @@ applyResize live layout = do
     void $ resGl # "vertexAttribPointer" $
       (resTexCoordAt, 2 :: Int, glFloat, False, 0 :: Int, 0 :: Int)
 -----------------------------------------------------------------------------
--- | ResizeObserver delivery writes a new canvas backing store, which clears
--- the previous pixels. Redraw unconditionally after that write, but only once
--- the image texture has actually been uploaded; a ready marker must never be
--- the sole evidence that a valid frame exists.
+-- | Draw noise before upload and the resolving image afterward. Resizing
+-- clears the backing store, so both phases use the same redraw path.
 redrawNow :: Live -> IO ()
 redrawNow live = do
   state <- readIORef (liveState live)
   (width, height) <- elementBounds (liveRoot live)
-  (sourceWidth, sourceHeight) <- imageNaturalSize (liveImage live)
   when ( not (dsDisposed state)
       && not (dsLost state)
-      && dsUploaded state
       && width > 0
       && height > 0
-      && sourceWidth > 0
-      && sourceHeight > 0
       ) $ do
     timestamp <- performanceNow
     ink <- readIORef (liveInk live)
     resources <- readIORef (liveResources live)
     forM_ resources $ \value -> do
-      drawFrame value (timestamp / 1000.0) ink
-      writeIORef (liveState live)
-        state { dsLastFrame = timestamp, dsReady = True }
-      -- One attribute write per mounted image, not one per frame: the CSS
-      -- crossfade and the pre-dither placeholder both key off this.
+      let started = case dsRevealStart state of
+            Nothing | dsUploaded state && dsVisible state -> Just timestamp
+            previous -> previous
+          next = state { dsLastFrame = timestamp, dsReady = True, dsRevealStart = started }
+      let time = if liveReduceMotion live then 0.0 else timestamp / 1000.0
+      drawFrame value time (revealProgress live next timestamp) ink
+      writeIORef (liveState live) next
+      -- Reveal the canvas on its first successful noise or image draw.
       unless (dsReady state) $
         void $ liveRoot live # "setAttribute" $
           ("data-" <> Config.ditherReadyKey, "true" :: MisoString)
@@ -729,18 +751,27 @@ redrawNow live = do
 renderAt :: Live -> Double -> IO ()
 renderAt live timestamp = do
   state <- readIORef (liveState live)
-  (sourceWidth, _) <- imageNaturalSize (liveImage live)
-  when (not (dsDisposed state) && not (dsLost state) && dsUploaded state && sourceWidth > 0) $
+  when (not (dsDisposed state) && not (dsLost state) && dsReady state) $
     when (shouldDrawFrame (liveReduceMotion live) timestamp (dsLastFrame state)) $ do
       writeIORef (liveState live) state { dsLastFrame = timestamp }
       ink <- readIORef (liveInk live)
       resources <- readIORef (liveResources live)
-      forM_ resources $ \value -> drawFrame value (timestamp / 1000.0) ink
+      let time = if liveReduceMotion live then 0.0 else timestamp / 1000.0
+      forM_ resources $ \value ->
+        drawFrame value time (revealProgress live state timestamp) ink
 -----------------------------------------------------------------------------
-drawFrame :: Resources -> Double -> Rgb -> IO ()
-drawFrame Resources {..} time ink = do
+-- Off-screen initialization keeps the noise intact until the image is seen.
+revealProgress :: Live -> DitherState -> Double -> Double
+revealProgress live state timestamp
+  | not (dsUploaded state) = 0.0
+  | liveReduceMotion live = 1.0
+  | otherwise = maybe 0.0 (\started -> min 1.0 ((timestamp - started) / 900.0)) (dsRevealStart state)
+-----------------------------------------------------------------------------
+drawFrame :: Resources -> Double -> Double -> Rgb -> IO ()
+drawFrame Resources {..} time reveal ink = do
   void $ resGl # "useProgram" $ [glProgram resProgram]
   void $ resGl # "uniform1f" $ (resTime, time)
+  void $ resGl # "uniform1f" $ (resReveal, reveal)
   void $ resGl # "uniform3f" $ (resInk, rgbRed ink, rgbGreen ink, rgbBlue ink)
   void $ resGl # "drawArrays" $ (glTriangleStrip, 0 :: Int, 4 :: Int)
 -----------------------------------------------------------------------------

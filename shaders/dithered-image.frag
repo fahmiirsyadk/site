@@ -3,6 +3,7 @@ uniform sampler2D u_image;
 uniform sampler2D u_bayer;
 uniform vec2 u_resolution;
 uniform float u_time;
+uniform float u_reveal;
 uniform vec3 u_ink;
 varying vec2 v_texCoord;
 
@@ -32,5 +33,11 @@ void main() {
   float threshold = clamp(texture2D(u_bayer, mod(gl_FragCoord.xy, 4.0) / 4.0).r - 0.1 + (noise * 0.1 + flicker) * smoothstep(0.05, 0.3, gray), 0.001, 0.999);
   float dithered = step(threshold, gray);
   float inkAlpha = (1.0 - dithered) * source.a;
-  gl_FragColor = vec4(u_ink, inkAlpha);
+  // Loading and image dither share the same framebuffer-pixel grid.
+  vec2 cell = floor(gl_FragCoord.xy);
+  float rank = hash(cell);
+  float loadingGray = hash(cell + vec2(floor(u_time * 20.0) * 37.0));
+  float loadingInk = 1.0 - step(threshold, loadingGray);
+  float resolved = smoothstep(rank * 0.75, rank * 0.75 + 0.25, u_reveal);
+  gl_FragColor = vec4(u_ink, mix(loadingInk, inkAlpha, resolved));
 }

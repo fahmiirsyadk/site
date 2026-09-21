@@ -15,7 +15,7 @@ import           Miso (text, (+>))
 import           Miso.Html.Element as H
 import           Miso.Html.Event as E
 import           Miso.Html.Property as P
-import           Miso.Property (textProp)
+import           Miso.Property (key_, textProp)
 import           Miso.String (MisoString, fromMisoString, ms)
 -----------------------------------------------------------------------------
 import           Site.Action (Action (..))
@@ -108,11 +108,13 @@ nativeCover post banner =
 -----------------------------------------------------------------------------
 -- | The dithered cover markup. The widget raises @data-dither-fallback@
 -- itself when WebGL is missing, which is what keeps the source image
--- visible; a mounted canvas replaces the plain image.
+-- visible. Key the root by post and source so navigation replaces the canvas
+-- and its texture instead of retaining the previous cover during upload.
 ditheredCover :: Post -> MisoString -> Node context
 ditheredCover post banner =
   H.div_
-    [ P.class_ "dithered-image relative overflow-hidden post-cover rounded-lg"
+    [ key_ ("post-cover-" <> ms (Content.postSlug post) <> "-" <> banner)
+    , P.class_ "dithered-image relative overflow-hidden post-cover rounded-lg"
     , P.data_ Config.ditheredImageKey ""
     ]
     [ H.img_
