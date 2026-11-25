@@ -1,6 +1,7 @@
 import { existsSync, realpathSync, statSync } from 'node:fs'
 import { extname, resolve, sep } from 'node:path'
 
+import { socialDirectory } from '../src/config.ts'
 import { identifyFrames, runProgram } from './imageMagick.ts'
 
 export type AssetField = 'banner' | 'ogImage'
@@ -129,6 +130,11 @@ export const resolveSocialAsset = (
   }
   if (!path.startsWith('/assets/') || /[?#]/.test(path)) {
     throw describe('must be a local /assets/ path or an https URL')
+  }
+  if (path.startsWith(`${socialDirectory}/`)) {
+    throw describe(
+      `cannot be under ${socialDirectory}/, which is never published`,
+    )
   }
   const file = resolveFile(staticDirectory, path, describe)
   const extension = extname(file).slice(1).toLowerCase()

@@ -1,4 +1,4 @@
-import { socialCardHeight, socialCardWidth } from '../src/config.ts'
+import { siteName, socialCardHeight, socialCardWidth } from '../src/config.ts'
 import { escapeMarkup } from '../src/markup.ts'
 import { identifyFrames, runMagick } from './imageMagick.ts'
 import type { SocialAsset } from './socialAsset.ts'
@@ -108,7 +108,8 @@ const truncateLine = (line: string): string =>
   `${[...line].slice(0, MAX_TRUNCATED_LENGTH).join('').trimEnd()}…`
 
 export const wrapTitle = (title: string): ReadonlyArray<string> => {
-  const lines = wrapWords(title.split(/\s+/).filter(word => word !== ''))
+  const words = title.split(/\s+/).filter(word => word !== '')
+  const lines = wrapWords(words.length === 0 ? [siteName] : words)
   return lines.length <= MAX_LINES
     ? lines
     : [

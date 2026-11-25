@@ -185,6 +185,10 @@ describe('title', () => {
       'abcdefghijklmnopqrs…',
     )
   })
+
+  test('is the site name when the title has no words', () => {
+    expect(wrapTitle(' \t ')).toEqual(['Faah'])
+  })
 })
 
 describe('cover', () => {
@@ -241,12 +245,14 @@ describe('asset validation', () => {
     ['symlinked out', '/assets/link.png', 'through a symlink'],
     ['of another type', '/assets/a.svg', 'unsupported type'],
     ['misnamed', '/assets/gif.png', 'invalid type or dimensions'],
+    ['among the generated cards', '/assets/social/a.png', 'never published'],
   ]
 
   beforeEach(() => {
     write('outside.png', png())
     symlinkSync(inRoot('outside.png'), inRoot('static/assets/link.png'))
     write('static/assets/a.png', png())
+    write('static/assets/social/a.png', png())
     write('static/assets/a.svg', '<svg/>')
     write('static/assets/gif.png', animatedGif())
     write('static/assets/moving.gif', animatedGif())
@@ -295,7 +301,7 @@ describe('asset validation', () => {
 })
 
 describe('manifest', () => {
-  test('describes each published card and the still ogImage it yields to', () => {
+  test('describes each published card and its still ogImage', () => {
     write('static/assets/a.png', png())
     writePost('swing', { title: 'Swing', ogImage: '/assets/a.png' })
     writePost('unfinished', { status: 'draft' })
@@ -327,6 +333,19 @@ describe('manifest', () => {
       ],
       localImages: [image],
     })
+  })
+
+  test('lists posts by section and slug', () => {
+    writePost('swing-two')
+    writePost('swing')
+    const manifest: { posts: ReadonlyArray<{ slug: string }> } = JSON.parse(
+      bytesOf(generate(), '/assets/social/manifest.json').toString(),
+    )
+
+    expect(manifest.posts.map(({ slug }) => slug)).toEqual([
+      'swing',
+      'swing-two',
+    ])
   })
 })
 

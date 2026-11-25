@@ -146,7 +146,7 @@ export const generateSocialCards = ({
   }))
   const published = sources
     .filter(({ entry }) => entry.status === 'published')
-    .sort(byText(({ entry }) => socialCardPath(entry.post)))
+    .sort(byText(({ entry: { post } }) => `${post.section}/${post.slug}`))
   return new Map<string, string | Uint8Array>([
     [defaultSocialImage, renderCard(template, siteName, undefined)],
     ...published.map(({ entry: { post }, banner }): [string, Uint8Array] => [
