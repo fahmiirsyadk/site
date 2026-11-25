@@ -1,12 +1,4 @@
-import { Option } from 'effect'
-
-import {
-  type MetaTag,
-  type PageHead,
-  headTagSelectors,
-  presentMetaTags,
-  structuredDataJson,
-} from './head'
+import { type MetaTag, type PageHead, headTagSelectors } from './head'
 
 const metaElement = (tag: MetaTag): HTMLMetaElement => {
   const element = document.createElement('meta')
@@ -28,13 +20,8 @@ export const syncDocumentHead = (head: PageHead): void => {
       element.remove()
     })
   })
-  presentMetaTags(head).forEach(tag => {
+  head.meta.forEach(tag => {
     document.head.append(metaElement(tag))
   })
-  Option.match(head.structuredData, {
-    onNone: () => undefined,
-    onSome: data => {
-      document.head.append(structuredDataElement(structuredDataJson(data)))
-    },
-  })
+  document.head.append(structuredDataElement(head.structuredData))
 }

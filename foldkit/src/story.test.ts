@@ -6,37 +6,33 @@ import { beforeAll, describe, expect, test } from 'vitest'
 
 import { loadPost } from './content'
 import {
+  ApplyTheme,
   LoadPost,
-  Message,
-  Model,
   NavigateInternal,
   ScrollTarget,
   ScrollToTarget,
   SyncHead,
+  documentOf,
+  initialModel,
   update,
 } from './main'
+import { Message } from './message'
 import { AppRoute } from './route'
 
 const urlFor = (path: string) =>
   Option.getOrThrow(parseUrl(`https://faah.me${path}`))
 
-const homeModel = Model.make({
-  route: AppRoute.Home(),
-  failedPostSlug: Option.none(),
-  pendingScroll: Option.none(),
-})
+const homeModel = initialModel(AppRoute.Home())
 
 const chaoticRoute = AppRoute.Post({
   section: 'thought',
   slug: 'chaotic-pendulum',
 })
 
-const chaoticModel = (pendingScroll = Option.none<ScrollTarget>()) =>
-  Model.make({
-    route: chaoticRoute,
-    failedPostSlug: Option.none(),
-    pendingScroll,
-  })
+const chaoticModel = (pendingScroll = Option.none<ScrollTarget>()) => ({
+  ...initialModel(chaoticRoute),
+  pendingScroll,
+})
 
 const resolvedHead = (route: AppRoute) =>
   Command.resolve(SyncHead({ route }), Message.CompletedSyncHead())
@@ -220,6 +216,92 @@ describe('back and forward', () => {
       resolvedHead(AppRoute.Home()),
       model(current => {
         expect(current.pendingScroll).toEqual(Option.none())
+      }),
+    )
+  })
+})
+
+describe('document after navigating', () => {
+  test.each([
+    ['/', '/', 'Faah'],
+    ['/thought/', '/thought/', 'thought - Faah'],
+    [
+      '/thought/chaotic-pendulum/',
+      '/thought/chaotic-pendulum/',
+      'Chaotic pendulum',
+    ],
+    [
+      '/thought/everyone-is-narcissistic-today/',
+      '/thought/everyone-is-narcissistic-today/',
+      'Not found - Faah',
+    ],
+    ['/about/', '/about', 'Not found - Faah'],
+  ])(
+    'from a post, %s names its own title, canonical and og:url',
+    (path, canonicalPath, title) => {
+      const { model: next } = update(
+        chaoticModel(),
+        Message.ChangedUrl({ url: urlFor(path) }),
+      )
+      const document = documentOf(next)
+
+      expect(document.title).toBe(title)
+      expect(document.canonical).toBe(`https://faah.me${canonicalPath}`)
+      expect(document.ogUrl).toBe(`https://faah.me${canonicalPath}`)
+    },
+  )
+})
+
+describe('theme', () => {
+  test('switches the theme and stores the one it switched to', () => {
+    story(
+      update,
+      given(homeModel),
+      message(Message.ToggledTheme()),
+      Command.expectHas(ApplyTheme({ theme: 'dark' })),
+      Command.resolve(
+        ApplyTheme({ theme: 'dark' }),
+        Message.CompletedApplyTheme(),
+      ),
+      model(current => {
+        expect(current.theme).toBe('dark')
+      }),
+    )
+  })
+
+  test('adopts the theme the reader chose before the page was shown', () => {
+    story(
+      update,
+      given(homeModel),
+      message(Message.CompletedBootTheme({ theme: 'dark' })),
+      model(current => {
+        expect(current.theme).toBe('dark')
+      }),
+    )
+  })
+})
+
+describe('GitHub card data', () => {
+  test('keeps the profile once it has loaded', () => {
+    story(
+      update,
+      given(homeModel),
+      message(
+        Message.SucceededLoadGitHubProfile({ profile: { followers: 7 } }),
+      ),
+      model(current => {
+        expect(current.gitHubProfile).toEqual(Option.some({ followers: 7 }))
+      }),
+    )
+  })
+
+  test('records a failed load so the card can say so', () => {
+    story(
+      update,
+      given(homeModel),
+      message(Message.FailedLoadGitHubContributions()),
+      model(current => {
+        expect(current.gitHubFailed).toBe(true)
       }),
     )
   })

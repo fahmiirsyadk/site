@@ -3,25 +3,21 @@ import { Mount, expect, given, role, scene, text } from 'foldkit/scene'
 import { beforeAll, describe, test } from 'vitest'
 
 import { loadPost } from './content'
-import { DitherImages, Message, Model, update, view } from './main'
+import { initialModel, update, view } from './main'
+import { Message } from './message'
 import { AppRoute } from './route'
+import { DitherImages } from './view/post'
 
-const homeModel = Model.make({
-  route: AppRoute.Home(),
-  failedPostSlug: Option.none(),
-  pendingScroll: Option.none(),
-})
+const homeModel = initialModel(AppRoute.Home())
 
 const postModel = (
   section: 'thought' | 'lab',
   slug: string,
   failedPostSlug = Option.none<string>(),
-) =>
-  Model.make({
-    route: AppRoute.Post({ section, slug }),
-    failedPostSlug,
-    pendingScroll: Option.none(),
-  })
+) => ({
+  ...initialModel(AppRoute.Post({ section, slug })),
+  failedPostSlug,
+})
 
 describe('home page', () => {
   test('lists published posts and leaves out drafts', () => {
@@ -33,6 +29,69 @@ describe('home page', () => {
       expect(
         text('Everyone Is Narcissistic Today', { exact: false }),
       ).toBeAbsent(),
+    )
+  })
+
+  test('says so once GitHub activity could not be loaded', () => {
+    scene(
+      { update, view },
+      given({ ...homeModel, gitHubFailed: true }),
+      expect(text('GitHub activity is unavailable.')).toExist(),
+    )
+  })
+})
+
+describe('section page', () => {
+  test('lists the published posts of thought and not those of lab', () => {
+    scene(
+      { update, view },
+      given(initialModel(AppRoute.Section({ section: 'thought' }))),
+      expect(role('heading', { name: 'thought', level: 1 })).toExist(),
+      expect(text('Chaotic pendulum', { exact: false })).toExist(),
+      expect(text('Reconstruct', { exact: false })).toBeAbsent(),
+      expect(
+        text('Everyone Is Narcissistic Today', { exact: false }),
+      ).toBeAbsent(),
+    )
+  })
+
+  test('lists the lab posts under lab', () => {
+    scene(
+      { update, view },
+      given(initialModel(AppRoute.Section({ section: 'lab' }))),
+      expect(role('heading', { name: 'lab', level: 1 })).toExist(),
+      expect(text('Reconstruct', { exact: false })).toExist(),
+      expect(text('Chaotic pendulum', { exact: false })).toBeAbsent(),
+    )
+  })
+
+  test('marks the navigation link of its own section as the current page', () => {
+    scene(
+      { update, view },
+      given(initialModel(AppRoute.Section({ section: 'lab' }))),
+      expect(role('link', { name: 'lab' })).toHaveAttr('aria-current', 'page'),
+      expect(role('link', { name: 'thought' })).toHaveAttr(
+        'aria-current',
+        'false',
+      ),
+    )
+  })
+})
+
+describe('header', () => {
+  test('offers the theme that the toggle switches to', () => {
+    scene(
+      { update, view },
+      given(homeModel),
+      expect(role('button', { name: 'Use dark theme' })).toExist(),
+    )
+  })
+
+  test('offers the light theme once the dark theme is shown', () => {
+    scene(
+      { update, view },
+      given({ ...homeModel, theme: 'dark' }),
+      expect(role('button', { name: 'Use light theme' })).toExist(),
     )
   })
 })
@@ -74,24 +133,31 @@ describe('post page', () => {
       { update, view },
       given(postModel('lab', 'chaotic-pendulum')),
       expect(text('Not found')).toExist(),
-      expect(text('No page exists at /lab/chaotic-pendulum/.')).toExist(),
+      expect(text('/lab/chaotic-pendulum/')).toExist(),
+    )
+  })
+
+  test('shows the not-found view for a draft, which has no address of its own', () => {
+    scene(
+      { update, view },
+      given(postModel('thought', 'everyone-is-narcissistic-today')),
+      expect(text('Not found')).toExist(),
+      expect(text('/thought/everyone-is-narcissistic-today/')).toExist(),
     )
   })
 })
 
 describe('unknown paths', () => {
-  test('show the not-found view with the path', () => {
+  test('show the not-found view with the path and a way back', () => {
     scene(
       { update, view },
-      given(
-        Model.make({
-          route: AppRoute.NotFound({ path: '/about/' }),
-          failedPostSlug: Option.none(),
-          pendingScroll: Option.none(),
-        }),
-      ),
+      given(initialModel(AppRoute.NotFound({ path: '/about' }))),
       expect(text('Not found')).toExist(),
-      expect(text('No page exists at /about/.')).toExist(),
+      expect(text('/about')).toExist(),
+      expect(role('link', { name: 'Back to the start' })).toHaveAttr(
+        'href',
+        '/',
+      ),
     )
   })
 })

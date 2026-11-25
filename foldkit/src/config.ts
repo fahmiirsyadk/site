@@ -2,4 +2,29 @@ export const siteName = 'Faah'
 export const siteUrl = 'https://faah.me'
 export const siteDescription =
   'Notes on systems, software, and the long arc of building things that last.'
+export const defaultSocialImage = '/assets/social/default.png'
 export const brandMark = 'Fa—h'
+export const emailAddress = 'hello@faah.me'
+
+export const githubUsername = 'fahmiirsyadk'
+export const githubProfileUrl = `https://github.com/${githubUsername}`
+export const githubAvatarUrl =
+  'https://avatars.githubusercontent.com/u/17546686?v=4'
+export const githubDisplayName = 'fa-h'
+export const githubLocation = 'Indonesia'
+
+export const contentScrollId = 'content-scroll'
+export const contentScrollSelector = `#${contentScrollId}`
+export const pageViewId = 'page-view'
+export const seaFooterId = 'sea-footer'
+export const seaCanvasId = 'sea-canvas'
+export const routeMotionKey = 'route-motion'
+export const routeMotionIdle = 'idle'
+export const hollowMarkClass = 'hollow-mark'
+export const labInteractionKey = 'lab-interaction'
+export const labInteractionIdle = 'idle'
+export const internalLinkKey = 'internal-link'
+
+export const darkClassName = 'dark'
+export const prefersDarkQuery = '(prefers-color-scheme: dark)'
+export const themeStorageKey = 'theme'

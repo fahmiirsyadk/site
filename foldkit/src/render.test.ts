@@ -29,7 +29,7 @@ describe('rendered post page', () => {
     expect(page.html).toContain(
       '<h2 id="the-walk-back-down-the-mountain" tabindex="-1">',
     )
-    expect(page.title).toBe('Chaotic pendulum | Faah')
+    expect(page.title).toBe('Chaotic pendulum')
     expect(page.canonical).toBe('https://faah.me/thought/chaotic-pendulum/')
   })
 })

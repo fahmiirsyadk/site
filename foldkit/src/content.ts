@@ -18,6 +18,9 @@ export const publishedPosts: ReadonlyArray<PostSummary> = [...summaries].sort(
   (left, right) => oldestFirst(right, left),
 )
 
+export const postsInSection = (section: Section): ReadonlyArray<PostSummary> =>
+  publishedPosts.filter(summary => summary.section === section)
+
 export const findPost = (
   section: Section,
   slug: string,

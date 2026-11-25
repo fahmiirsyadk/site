@@ -1,25 +1,34 @@
-import { Effect, Option, Schema } from 'effect'
-import { Command, Dom, Mount, Render, Runtime, type Update } from 'foldkit'
+import { Data, Effect, Option, Schema } from 'effect'
+import { Command, Dom, Render, Runtime, type Update } from 'foldkit'
 import { type Document, type Html, type HtmlBuilder } from 'foldkit/html'
-import { defineMessageUnion } from 'foldkit/message'
 import { UrlRequest, load } from 'foldkit/navigation'
 import { defineTaggedUnion } from 'foldkit/schema'
 import { modifyFields } from 'foldkit/struct'
 import { Url, toString as urlToString } from 'foldkit/url'
 
-import { brandMark, siteName, siteUrl } from './config'
 import {
-  findLoadedPost,
-  findPost,
-  loadPost,
-  neighboringPosts,
-  publishedPosts,
-} from './content'
-import { attachDitheredImages } from './dither/article'
+  contentScrollSelector,
+  darkClassName,
+  prefersDarkQuery,
+  themeStorageKey,
+} from './config'
+import { findLoadedPost, findPost, loadPost } from './content'
 import { syncDocumentHead } from './documentHead'
+import {
+  GitHubContributions,
+  GitHubProfile,
+  contributionsUrl,
+  profileUrl,
+} from './github'
 import { pageHeadOf } from './head'
-import { type Post, type PostSummary } from './post'
+import { Message } from './message'
+import { canonicalForRoute, metaForRoute } from './meta'
 import { AppRoute, routePath, urlToAppRoute } from './route'
+import { Theme, decodeTheme, toggleTheme } from './theme'
+import { homeView } from './view/home'
+import { postView } from './view/post'
+import { sectionView } from './view/section'
+import { notFoundBody, standardBody } from './view/shell'
 
 // MODEL
 
@@ -33,33 +42,29 @@ export const Model = Schema.Struct({
   route: AppRoute,
   failedPostSlug: Schema.Option(Schema.String),
   pendingScroll: Schema.Option(ScrollTarget),
+  theme: Theme,
+  gitHubProfile: Schema.Option(GitHubProfile),
+  gitHubContributions: Schema.Option(GitHubContributions),
+  gitHubFailed: Schema.Boolean,
 })
 export type Model = typeof Model.Type
 
-// MESSAGE
-
-export const Message = defineMessageUnion({
-  ClickedLink: { request: UrlRequest },
-  ChangedUrl: { url: Url },
-  CompletedNavigateInternal: { url: Url },
-  CompletedLoadExternal: {},
-  CompletedDitherImages: {},
-  CompletedScrollToTarget: {},
-  CompletedSyncHead: {},
-  SucceededLoadPost: { slug: Schema.String },
-  FailedLoadPost: { slug: Schema.String },
-})
-
-export type Message = typeof Message.Type
-
 // INIT
 
-export const init: Runtime.RoutingApplicationInit<Model, Message> = url => ({
-  model: Model.make({
-    route: urlToAppRoute(url),
+export const initialModel = (route: AppRoute): Model =>
+  Model.make({
+    route,
     failedPostSlug: Option.none(),
     pendingScroll: Option.none(),
-  }),
+    theme: 'light',
+    gitHubProfile: Option.none(),
+    gitHubContributions: Option.none(),
+    gitHubFailed: false,
+  })
+
+export const init: Runtime.RoutingApplicationInit<Model, Message> = url => ({
+  model: initialModel(urlToAppRoute(url)),
+  commands: [BootTheme(), LoadGitHubProfile(), LoadGitHubContributions()],
 })
 
 // COMMAND
@@ -92,16 +97,15 @@ export const LoadPost = Command.define('LoadPost', {
 
 const fragmentSelector = (id: string): string => `#${CSS.escape(id)}`
 
+const resetContentScroll = Effect.sync(() => {
+  document
+    .querySelector<HTMLElement>(contentScrollSelector)
+    ?.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+})
+
 const scrollToTarget = (target: ScrollTarget): Effect.Effect<void> =>
   ScrollTarget.match<Effect.Effect<void>>(target, {
-    Top: () =>
-      Render.afterPaint.pipe(
-        Effect.andThen(
-          Effect.sync(() => {
-            window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
-          }),
-        ),
-      ),
+    Top: () => Render.afterPaint.pipe(Effect.andThen(resetContentScroll)),
     Fragment: ({ id }) =>
       Dom.scrollIntoViewAfterPaint(fragmentSelector(id), {
         block: 'start',
@@ -129,14 +133,95 @@ export const SyncHead = Command.define('SyncHead', {
     }).pipe(Effect.as(Message.CompletedSyncHead())),
 })
 
-// MOUNT
-export const DitherImages = Mount.define('DitherImages', {
-  messages: [Message.CompletedDitherImages],
-  execute: ({ element }) =>
-    attachDitheredImages(element).pipe(
-      Effect.as(Message.CompletedDitherImages()),
+const storedTheme: Effect.Effect<Option.Option<Theme>> = Effect.try(() =>
+  localStorage.getItem(themeStorageKey),
+).pipe(
+  Effect.map(value => Option.flatMap(Option.fromNullishOr(value), decodeTheme)),
+  Effect.catch(() => Effect.succeed(Option.none<Theme>())),
+)
+
+const systemPrefersDark: Effect.Effect<boolean> = Effect.try(
+  () => window.matchMedia(prefersDarkQuery).matches,
+).pipe(Effect.catch(() => Effect.succeed(false)))
+
+export const BootTheme = Command.define('BootTheme', {
+  messages: [Message.CompletedBootTheme],
+  execute: storedTheme.pipe(
+    Effect.flatMap(stored =>
+      Option.match(stored, {
+        onSome: theme => Effect.succeed(theme),
+        onNone: () =>
+          systemPrefersDark.pipe(
+            Effect.map((dark): Theme => (dark ? 'dark' : 'light')),
+          ),
+      }),
+    ),
+    Effect.map(theme => Message.CompletedBootTheme({ theme })),
+  ),
+})
+
+export const ApplyTheme = Command.define('ApplyTheme', {
+  args: { theme: Theme },
+  messages: [Message.CompletedApplyTheme],
+  execute: ({ theme }) =>
+    Effect.sync(() => {
+      document.documentElement.classList.toggle(darkClassName, theme === 'dark')
+    }).pipe(
+      Effect.andThen(
+        Effect.try(() => localStorage.setItem(themeStorageKey, theme)).pipe(
+          Effect.catch(() => Effect.void),
+        ),
+      ),
+      Effect.as(Message.CompletedApplyTheme()),
     ),
 })
+
+class GitHubRequestFailed extends Data.TaggedError('GitHubRequestFailed')<{
+  readonly url: string
+  readonly cause: unknown
+}> {}
+
+const fetchGitHubJson = <A, I>(url: string, schema: Schema.Codec<A, I>) =>
+  Effect.tryPromise({
+    try: async () => {
+      const response = await fetch(url)
+      if (!response.ok) {
+        throw new Error(`${url} responded with ${response.status}`)
+      }
+      const body: unknown = await response.json()
+      return body
+    },
+    catch: cause => new GitHubRequestFailed({ url, cause }),
+  }).pipe(Effect.flatMap(Schema.decodeUnknownEffect(schema)))
+
+export const LoadGitHubProfile = Command.define('LoadGitHubProfile', {
+  messages: [
+    Message.SucceededLoadGitHubProfile,
+    Message.FailedLoadGitHubProfile,
+  ],
+  execute: fetchGitHubJson(profileUrl, GitHubProfile).pipe(
+    Effect.map(profile => Message.SucceededLoadGitHubProfile({ profile })),
+    Effect.catch(() => Effect.succeed(Message.FailedLoadGitHubProfile())),
+  ),
+})
+
+export const LoadGitHubContributions = Command.define(
+  'LoadGitHubContributions',
+  {
+    messages: [
+      Message.SucceededLoadGitHubContributions,
+      Message.FailedLoadGitHubContributions,
+    ],
+    execute: fetchGitHubJson(contributionsUrl, GitHubContributions).pipe(
+      Effect.map(contributions =>
+        Message.SucceededLoadGitHubContributions({ contributions }),
+      ),
+      Effect.catch(() =>
+        Effect.succeed(Message.FailedLoadGitHubContributions()),
+      ),
+    ),
+  },
+)
 
 // UPDATE
 
@@ -145,6 +230,7 @@ type UpdateReturn = Update.Return<Model, Message>
 const isRouteRendered = (route: AppRoute): boolean =>
   AppRoute.match(route, {
     Home: () => true,
+    Section: () => true,
     NotFound: () => true,
     Post: ({ section, slug }) =>
       Option.isNone(findPost(section, slug)) ||
@@ -156,6 +242,7 @@ const routeUpdate = (model: Model, route: AppRoute): UpdateReturn => {
   const headCommand = SyncHead({ route })
   return AppRoute.match<UpdateReturn>(route, {
     Home: () => ({ model: routed, commands: [headCommand] }),
+    Section: () => ({ model: routed, commands: [headCommand] }),
     NotFound: () => ({ model: routed, commands: [headCommand] }),
     Post: ({ section, slug }) =>
       Option.match(findPost(section, slug), {
@@ -249,6 +336,31 @@ export const update = (model: Model, message: Message) =>
     FailedLoadPost: ({ slug }) => ({
       model: modifyFields(model, { failedPostSlug: () => Option.some(slug) }),
     }),
+    ToggledTheme: () => {
+      const theme = toggleTheme(model.theme)
+      return {
+        model: modifyFields(model, { theme: () => theme }),
+        commands: [ApplyTheme({ theme })],
+      }
+    },
+    CompletedBootTheme: ({ theme }) => ({
+      model: modifyFields(model, { theme: () => theme }),
+    }),
+    CompletedApplyTheme: () => ({ model }),
+    SucceededLoadGitHubProfile: ({ profile }) => ({
+      model: modifyFields(model, { gitHubProfile: () => Option.some(profile) }),
+    }),
+    FailedLoadGitHubProfile: () => ({
+      model: modifyFields(model, { gitHubFailed: () => true }),
+    }),
+    SucceededLoadGitHubContributions: ({ contributions }) => ({
+      model: modifyFields(model, {
+        gitHubContributions: () => Option.some(contributions),
+      }),
+    }),
+    FailedLoadGitHubContributions: () => ({
+      model: modifyFields(model, { gitHubFailed: () => true }),
+    }),
   })
 
 // PRELOAD
@@ -256,6 +368,7 @@ export const update = (model: Model, message: Message) =>
 export const preloadRoute = (route: AppRoute): Promise<void> =>
   AppRoute.match(route, {
     Home: () => Promise.resolve(),
+    Section: () => Promise.resolve(),
     NotFound: () => Promise.resolve(),
     Post: ({ section, slug }) =>
       Option.match(findPost(section, slug), {
@@ -266,309 +379,29 @@ export const preloadRoute = (route: AppRoute): Promise<void> =>
 
 // VIEW
 
-const absoluteUrl = (path: string): string => `${siteUrl}${path}`
-
-const documentTitle = (pageTitle: string): string =>
-  `${pageTitle} | ${siteName}`
-
-const postPath = (summary: PostSummary): string =>
-  routePath(AppRoute.Post({ section: summary.section, slug: summary.slug }))
-
-const headerView = (h: HtmlBuilder<Message>): Html =>
-  h.header(
-    [h.Class('flex items-center justify-between')],
-    [
-      h.a(
-        [
-          h.Href(routePath(AppRoute.Home())),
-          h.Class('font-instrument text-2xl text-ink'),
-        ],
-        [brandMark],
-      ),
-    ],
-  )
-
-const pageShell = (h: HtmlBuilder<Message>, content: Html): Html =>
-  h.main(
-    [h.Class('mx-auto grid min-h-screen max-w-3xl content-start gap-10 p-8')],
-    [headerView(h), content],
-  )
-
-const listedPostView = (post: PostSummary, h: HtmlBuilder<Message>): Html =>
-  h.keyed('li')(
-    post.slug,
-    [h.Class('border-b border-hairline pb-4 dark:border-neutral-800')],
-    [
-      h.a(
-        [
-          h.Href(postPath(post)),
-          h.Class('group flex items-baseline gap-3 no-underline'),
-        ],
-        [
-          h.span(
-            [
-              h.Class(
-                'shrink-0 text-[12px] text-neutral-600 dark:text-neutral-400',
-              ),
-            ],
-            [post.dateLabel],
-          ),
-          h.span(
-            [
-              h.Class(
-                'font-instrument text-xl text-ink group-hover:text-coral dark:text-neutral-200',
-              ),
-            ],
-            [post.title],
-          ),
-        ],
-      ),
-    ],
-  )
-
-const homeView = (h: HtmlBuilder<Message>): Html =>
-  h.section(
-    [h.Class('grid gap-6')],
-    [
-      h.ul(
-        [h.Class('grid gap-4')],
-        publishedPosts.map(post => listedPostView(post, h)),
-      ),
-    ],
-  )
-
-const coverView = (
-  post: Post,
-  banner: string,
-  h: HtmlBuilder<Message>,
-): Html => {
-  const mediaPath = banner.split(/[?#]/, 1)[0]?.toLowerCase() ?? ''
-  if (mediaPath.endsWith('.mp4')) {
-    return h.div(
-      [h.Class('post-cover overflow-hidden rounded-lg')],
-      [
-        h.video([
-          h.Src(banner),
-          h.Autoplay(true),
-          h.Muted(true),
-          h.Loop(true),
-          h.Playsinline(true),
-          h.Preload('metadata'),
-          h.AriaLabel(post.title),
-          h.Class('post-cover-media'),
-        ]),
-      ],
-    )
-  }
-  if (mediaPath.endsWith('.gif')) {
-    return h.div(
-      [h.Class('post-cover overflow-hidden rounded-lg')],
-      [
-        h.img([
-          h.Src(banner),
-          h.Alt(post.title),
-          h.Loading('eager'),
-          h.Class('post-cover-media'),
-        ]),
-      ],
-    )
-  }
-  return h.div(
-    [
-      h.DataAttribute('dithered-image', ''),
-      h.Class('dithered-image relative overflow-hidden post-cover rounded-lg'),
-    ],
-    [
-      h.img([
-        h.Src(banner),
-        h.Alt(post.title),
-        h.DataAttribute('dithered-source', ''),
-        h.Loading('eager'),
-        h.Class(
-          'dithered-image-source absolute inset-0 h-full w-full object-cover',
-        ),
-      ]),
-      h.canvas([
-        h.AriaHidden(true),
-        h.DataAttribute('dithered-canvas', ''),
-        h.Class('cover-canvas block h-full w-full'),
-      ]),
-    ],
-  )
-}
-
-const titleRowView = (post: Post, h: HtmlBuilder<Message>): Html =>
-  h.div(
-    [
-      h.Class(
-        'flex w-full min-w-0 items-center gap-3 text-[12px] leading-[1.7]',
-      ),
-    ],
-    [
-      h.h1(
-        [
-          h.Class(
-            'min-w-0 font-instrument text-2xl leading-tight text-balance text-ink dark:text-neutral-100',
-          ),
-        ],
-        [post.title],
-      ),
-      h.span([
-        h.Class(
-          'min-h-px min-w-6 flex-1 border-b border-neutral-300 dark:border-neutral-600',
-        ),
-      ]),
-      h.span(
-        [h.Class('shrink-0 text-right text-neutral-600 dark:text-neutral-400')],
-        [post.dateLabel],
-      ),
-    ],
-  )
-
-const neighborLinkView = (
-  neighbor: PostSummary,
-  isNewer: boolean,
-  h: HtmlBuilder<Message>,
-): Html =>
-  h.a(
-    [
-      h.Href(postPath(neighbor)),
-      h.Class(
-        `group flex flex-col gap-1 rounded-md border border-hairline px-4 py-3 no-underline transition-colors hover:border-coral dark:border-neutral-800 ${isNewer ? 'items-end text-right' : 'items-start text-left'}`,
-      ),
-    ],
-    [
-      h.span(
-        [
-          h.Class(
-            'text-[10px] uppercase tracking-[0.07em] text-neutral-600 dark:text-neutral-400',
-          ),
-        ],
-        [isNewer ? 'Newer' : 'Older'],
-      ),
-      h.span(
-        [
-          h.Class(
-            'font-instrument text-[15px] leading-snug text-ink group-hover:text-coral dark:text-neutral-200 dark:group-hover:text-coral-bright',
-          ),
-        ],
-        [neighbor.title],
-      ),
-    ],
-  )
-
-const postNavigationView = (
-  summary: PostSummary,
-  h: HtmlBuilder<Message>,
-): Html => {
-  const { older, newer } = neighboringPosts(summary)
-  return h.nav(
-    [
-      h.AriaLabel('Post navigation'),
-      h.Class(
-        'mt-12 grid grid-cols-2 gap-3 border-t border-hairline pt-6 dark:border-neutral-800',
-      ),
-    ],
-    [
-      Option.match(older, {
-        onNone: () => h.empty,
-        onSome: neighbor => neighborLinkView(neighbor, false, h),
-      }),
-      Option.match(newer, {
-        onNone: () => h.empty,
-        onSome: neighbor => neighborLinkView(neighbor, true, h),
-      }),
-    ],
-  )
-}
-
-const articleView = (post: Post, h: HtmlBuilder<Message>): Html =>
-  h.div(
-    [
-      h.DataAttribute('post-layout', 'true'),
-      h.Class('post-layout relative w-full'),
-    ],
-    [
-      h.article(
-        [h.Class('min-w-0 space-y-6'), h.OnMount(DitherImages())],
-        [
-          Option.match(post.banner, {
-            onNone: () => h.empty,
-            onSome: banner => coverView(post, banner, h),
-          }),
-          titleRowView(post, h),
-          h.div([
-            h.Class(
-              'post-prose prose prose-neutral dark:prose-invert max-w-none prose-headings:font-instrument',
-            ),
-            h.DataAttribute('post-body', post.slug),
-            h.InnerHTML(post.html),
-          ]),
-          postNavigationView(post, h),
-        ],
-      ),
-    ],
-  )
-
-const postPageView = (
-  model: Model,
-  summary: PostSummary,
-  h: HtmlBuilder<Message>,
-): Html => {
-  const loadFailed = Option.exists(
-    model.failedPostSlug,
-    slug => slug === summary.slug,
-  )
-  return Option.match(findLoadedPost(summary.slug), {
-    onNone: () =>
-      loadFailed
-        ? h.p([h.Class('text-neutral-600')], ['This post could not be loaded.'])
-        : h.p([h.Class('text-neutral-600')], ['Loading post…']),
-    onSome: post => articleView(post, h),
-  })
-}
-
-const notFoundView = (path: string, h: HtmlBuilder<Message>): Html =>
-  h.section(
-    [h.Class('grid gap-4')],
-    [
-      h.h1(
-        [h.Id('page-title'), h.Class('text-4xl font-bold text-ink')],
-        ['Not found'],
-      ),
-      h.p([], [`No page exists at ${path}.`]),
-    ],
-  )
-
-const routeDocument = (model: Model, h: HtmlBuilder<Message>): Document =>
-  AppRoute.match<Document>(model.route, {
-    Home: () => ({
-      title: siteName,
-      canonical: absoluteUrl(routePath(AppRoute.Home())),
-      body: pageShell(h, homeView(h)),
-    }),
+const bodyOf = (model: Model, h: HtmlBuilder<Message>): Html =>
+  AppRoute.match<Html>(model.route, {
+    Home: () => standardBody(model, homeView(model, h), h),
+    Section: ({ section }) => standardBody(model, sectionView(section, h), h),
     Post: ({ section, slug }) =>
       Option.match(findPost(section, slug), {
-        onNone: () => notFoundDocument(routePath(model.route), h),
-        onSome: summary => postDocument(model, summary, h),
+        onNone: () => notFoundBody(routePath(model.route), h),
+        onSome: summary => standardBody(model, postView(model, summary, h), h),
       }),
-    NotFound: ({ path }) => notFoundDocument(path, h),
+    NotFound: ({ path }) => notFoundBody(path, h),
   })
 
-const postDocument = (
-  model: Model,
-  summary: PostSummary,
-  h: HtmlBuilder<Message>,
-): Document => ({
-  title: documentTitle(summary.title),
-  canonical: absoluteUrl(postPath(summary)),
-  body: pageShell(h, postPageView(model, summary, h)),
-})
+export const documentOf = (model: Model): Omit<Document, 'body'> => {
+  const canonical = canonicalForRoute(model.route)
+  return {
+    title: metaForRoute(model.route).title,
+    lang: 'en',
+    canonical,
+    ogUrl: canonical,
+  }
+}
 
-const notFoundDocument = (path: string, h: HtmlBuilder<Message>): Document => ({
-  title: documentTitle('Not found'),
-  body: pageShell(h, notFoundView(path, h)),
+export const view = (model: Model, h: HtmlBuilder<Message>): Document => ({
+  ...documentOf(model),
+  body: bodyOf(model, h),
 })
-
-export const view = (model: Model, h: HtmlBuilder<Message>): Document =>
-  routeDocument(model, h)

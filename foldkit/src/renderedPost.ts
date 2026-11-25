@@ -17,6 +17,7 @@ const renderedBody = (slug: string): Option.Option<string> =>
 export const adoptRenderedPost = (route: AppRoute): Option.Option<Post> =>
   AppRoute.match<Option.Option<Post>>(route, {
     Home: () => Option.none(),
+    Section: () => Option.none(),
     NotFound: () => Option.none(),
     Post: ({ section, slug }) =>
       Option.flatMap(findPost(section, slug), summary =>

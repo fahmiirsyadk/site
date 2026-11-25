@@ -6,25 +6,24 @@ import type {
 } from 'foldkit/experimental/server'
 import { fromString as parseUrl } from 'foldkit/url'
 
-import { publishedPosts } from './content'
-import { headMarkup, pageHeadOfCanonical } from './head'
+import { headMarkup } from './head'
 import { init, preloadRoute, view } from './main'
-import { AppRoute, routePath, urlToAppRoute } from './route'
+import { urlToAppRoute } from './route'
+
+export { prerenderPaths } from './prerender'
 
 export const renderDocument = (
   application: RenderedApplication,
   assets: DocumentAssets,
-): string =>
-  Server.renderDocument(application, assets, {
-    head: headMarkup(pageHeadOfCanonical(application.canonical)),
+): string => {
+  const canonical = Option.getOrThrow(
+    Option.fromUndefinedOr(application.canonical),
+  )
+  const route = urlToAppRoute(Option.getOrThrow(parseUrl(canonical)))
+  return Server.renderDocument(application, assets, {
+    head: headMarkup(route),
   })
-
-export const prerenderPaths: ReadonlyArray<string> = [
-  routePath(AppRoute.Home()),
-  ...publishedPosts.map(post =>
-    routePath(AppRoute.Post({ section: post.section, slug: post.slug })),
-  ),
-]
+}
 
 export const renderPage = async (
   request: Request,

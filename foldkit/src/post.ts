@@ -3,6 +3,8 @@ import { Schema } from 'effect'
 export const Section = Schema.Literals(['thought', 'lab'])
 export type Section = typeof Section.Type
 
+export const allSections: ReadonlyArray<Section> = Section.literals
+
 const postFields = {
   slug: Schema.String,
   title: Schema.String,

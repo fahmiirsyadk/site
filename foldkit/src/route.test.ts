@@ -10,6 +10,8 @@ const urlFor = (path: string) =>
 describe('routes', () => {
   test.each([
     AppRoute.Home(),
+    AppRoute.Section({ section: 'thought' }),
+    AppRoute.Section({ section: 'lab' }),
     AppRoute.Post({ section: 'thought', slug: 'chaotic-pendulum' }),
     AppRoute.Post({ section: 'lab', slug: 'reconstruct' }),
   ])('parses the path that %o prints back to the same route', route => {
@@ -22,12 +24,20 @@ describe('routes', () => {
     )
   })
 
+  test('accepts a section path without its trailing slash', () => {
+    expect(urlToAppRoute(urlFor('/lab'))).toEqual(
+      AppRoute.Section({ section: 'lab' }),
+    )
+  })
+
   test.each([
-    '/thought/',
-    '/lab/reconstruct/extra/',
-    '/unknown-section/reconstruct/',
-    '/about/',
-  ])('treats %s as not found, carrying the path', path => {
-    expect(urlToAppRoute(urlFor(path))).toEqual(AppRoute.NotFound({ path }))
+    ['/lab/reconstruct/extra/', '/lab/reconstruct/extra'],
+    ['/unknown-section/reconstruct/', '/unknown-section/reconstruct'],
+    ['/about/', '/about'],
+    ['//about//', '/about'],
+  ])('treats %s as not found at its normalised path %s', (path, normalised) => {
+    expect(urlToAppRoute(urlFor(path))).toEqual(
+      AppRoute.NotFound({ path: normalised }),
+    )
   })
 })

@@ -1,9 +1,9 @@
 import { Array, Option, Record } from 'effect'
 
-import { siteDescription, siteName, siteUrl } from './config'
-import { findPost, publishedPosts } from './content'
-import { type PostSummary } from './post'
-import { AppRoute, routePath } from './route'
+import { githubProfileUrl, siteName } from './config'
+import { type Meta, jsonLdScript, metaForRoute } from './meta'
+import { type AppRoute } from './route'
+import { antiFlashScript } from './theme'
 
 type MetaKey = Readonly<{
   attribute: 'name' | 'property'
@@ -17,30 +17,39 @@ const metaKey = (attribute: MetaKey['attribute'], key: string): MetaKey => ({
 
 const metaKeys = {
   description: metaKey('name', 'description'),
-  ogType: metaKey('property', 'og:type'),
+  author: metaKey('name', 'author'),
   ogSiteName: metaKey('property', 'og:site_name'),
+  ogType: metaKey('property', 'og:type'),
   ogTitle: metaKey('property', 'og:title'),
   ogDescription: metaKey('property', 'og:description'),
-  twitterCard: metaKey('name', 'twitter:card'),
   ogImage: metaKey('property', 'og:image'),
+  articlePublishedTime: metaKey('property', 'article:published_time'),
+  articleAuthor: metaKey('property', 'article:author'),
+  twitterCard: metaKey('name', 'twitter:card'),
+  twitterTitle: metaKey('name', 'twitter:title'),
+  twitterDescription: metaKey('name', 'twitter:description'),
+  twitterImage: metaKey('name', 'twitter:image'),
 }
 
 type MetaSlot = keyof typeof metaKeys
 
-type JsonObject = Readonly<{ [key: string]: unknown }>
+export type MetaTag = MetaKey & Readonly<{ content: string }>
 
 export type PageHead = Readonly<{
-  meta: { readonly [Slot in MetaSlot]: Option.Option<string> }
-  structuredData: Option.Option<JsonObject>
-}>
-
-export type MetaTag = Readonly<{
-  attribute: 'name' | 'property'
-  key: string
-  content: string
+  meta: ReadonlyArray<MetaTag>
+  structuredData: string
 }>
 
 const favicon = '<link rel="icon" href="/favicon.svg" type="image/svg+xml">'
+
+const fontPreload = (href: string, type: string): string =>
+  `<link rel="preload" href="${href}" as="font" type="${type}" crossorigin="">`
+
+const fontPreloads = [
+  fontPreload('/fonts/InterVariable.woff2', 'font/woff2'),
+  fontPreload('/fonts/InstrumentSerif-Regular.ttf', 'font/ttf'),
+  fontPreload('/fonts/InstrumentSerif-Italic.ttf', 'font/ttf'),
+]
 
 const escapeHtml = (value: string): string =>
   value
@@ -50,95 +59,38 @@ const escapeHtml = (value: string): string =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;')
 
-const absoluteUrl = (path: string): string => `${siteUrl}${path}`
-
-const absoluteAsset = (source: string): string =>
-  /^https?:\/\//.test(source) ? source : absoluteUrl(source)
-
-const postCanonical = (summary: PostSummary): string =>
-  absoluteUrl(
-    routePath(AppRoute.Post({ section: summary.section, slug: summary.slug })),
-  )
-
-const postHead = (summary: PostSummary): PageHead => {
-  const description =
-    Option.getOrUndefined(summary.ogDescription) ??
-    Option.getOrUndefined(summary.excerpt) ??
-    siteDescription
-  const title = Option.getOrUndefined(summary.ogTitle) ?? summary.title
-  const image =
-    Option.getOrUndefined(summary.ogImage) ??
-    Option.getOrUndefined(summary.banner)
-  const imageUrl = image === undefined ? undefined : absoluteAsset(image)
-  const structuredData = {
-    '@context': 'https://schema.org',
-    '@type': 'BlogPosting',
-    headline: title,
-    description,
-    datePublished: summary.date,
-    url: postCanonical(summary),
-    publisher: { '@type': 'Organization', name: siteName },
-    keywords: summary.tags.join(', '),
-    ...(imageUrl === undefined ? {} : { image: imageUrl }),
-  }
-  return {
-    meta: {
-      description: Option.some(description),
-      ogType: Option.some('article'),
-      ogSiteName: Option.some(siteName),
-      ogTitle: Option.some(title),
-      ogDescription: Option.some(description),
-      twitterCard: Option.some(
-        imageUrl === undefined ? 'summary' : 'summary_large_image',
-      ),
-      ogImage: Option.fromUndefinedOr(imageUrl),
-    },
-    structuredData: Option.some(structuredData),
-  }
-}
-
-const siteHead = (): PageHead => ({
-  meta: {
-    description: Option.some(siteDescription),
-    ogType: Option.some('website'),
-    ogSiteName: Option.some(siteName),
-    ogTitle: Option.some(siteName),
-    ogDescription: Option.some(siteDescription),
-    twitterCard: Option.none(),
-    ogImage: Option.none(),
-  },
-  structuredData: Option.none(),
+const metaValues = (meta: Meta): Record<MetaSlot, Option.Option<string>> => ({
+  description: Option.some(meta.description),
+  author: Option.some(meta.author),
+  ogSiteName: Option.some(siteName),
+  ogType: Option.some(meta.type),
+  ogTitle: Option.some(meta.socialTitle),
+  ogDescription: Option.some(meta.description),
+  ogImage: Option.some(meta.image),
+  articlePublishedTime: meta.publishedAt,
+  articleAuthor: Option.map(meta.publishedAt, () => githubProfileUrl),
+  twitterCard: Option.some('summary_large_image'),
+  twitterTitle: Option.some(meta.socialTitle),
+  twitterDescription: Option.some(meta.description),
+  twitterImage: Option.some(meta.image),
 })
 
-export const pageHeadOf = (route: AppRoute): PageHead =>
-  AppRoute.match<PageHead>(route, {
-    Home: () => siteHead(),
-    NotFound: () => siteHead(),
-    Post: ({ section, slug }) =>
-      Option.match(findPost(section, slug), {
-        onNone: () => siteHead(),
-        onSome: postHead,
-      }),
-  })
-
-export const pageHeadOfCanonical = (canonical: string | undefined): PageHead =>
-  Option.match(
-    Array.findFirst(
-      publishedPosts,
-      summary => postCanonical(summary) === canonical,
-    ),
-    {
-      onNone: () => siteHead(),
-      onSome: postHead,
-    },
-  )
-
-export const presentMetaTags = (head: PageHead): ReadonlyArray<MetaTag> =>
-  Array.getSomes(
+const presentMetaTags = (meta: Meta): ReadonlyArray<MetaTag> => {
+  const values = metaValues(meta)
+  return Array.getSomes(
     Array.map(Record.keys(metaKeys), slot =>
-      Option.map(head.meta[slot], content => ({ ...metaKeys[slot], content })),
+      Option.map(values[slot], content => ({ ...metaKeys[slot], content })),
     ),
   )
+}
+
+export const pageHeadOf = (route: AppRoute): PageHead => {
+  const meta = metaForRoute(route)
+  return {
+    meta: presentMetaTags(meta),
+    structuredData: jsonLdScript(route, meta),
+  }
+}
 
 export const headTagSelectors: ReadonlyArray<string> = [
   ...Array.map(
@@ -148,21 +100,19 @@ export const headTagSelectors: ReadonlyArray<string> = [
   'script[type="application/ld+json"]',
 ]
 
-export const structuredDataJson = (data: JsonObject): string =>
-  JSON.stringify(data).replace(/</g, '\\u003c')
-
 const metaMarkup = (tag: MetaTag): string =>
   `<meta ${tag.attribute}="${tag.key}" content="${escapeHtml(tag.content)}">`
 
-const structuredDataMarkup = (data: JsonObject): string =>
-  `<script type="application/ld+json">${structuredDataJson(data)}</script>`
+const structuredDataMarkup = (json: string): string =>
+  `<script type="application/ld+json">${json}</script>`
 
-export const headMarkup = (head: PageHead): string =>
-  [
+export const headMarkup = (route: AppRoute): string => {
+  const head = pageHeadOf(route)
+  return [
     favicon,
-    ...presentMetaTags(head).map(metaMarkup),
-    ...Option.match(head.structuredData, {
-      onNone: () => [],
-      onSome: data => [structuredDataMarkup(data)],
-    }),
+    ...fontPreloads,
+    `<script>${antiFlashScript}</script>`,
+    ...head.meta.map(metaMarkup),
+    structuredDataMarkup(head.structuredData),
   ].join('\n')
+}
