@@ -10,6 +10,7 @@ export const socialCardMime = 'image/png'
 export const feedPath = '/feed.xml'
 export const sitemapPath = '/sitemap.xml'
 export const notFoundPath = '/404'
+export const hollowMeshPath = '/hollow-mesh.bin'
 export const brandMark = 'Fa—h'
 export const emailAddress = 'hello@faah.me'
 

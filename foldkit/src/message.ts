@@ -14,6 +14,7 @@ export const Message = defineMessageUnion({
   CompletedLoadExternal: {},
   CompletedDitherImages: {},
   CompletedSeaFooter: {},
+  CompletedHollowMark: {},
   EnteredLabLink: {},
   LeftLabLink: {},
   CompletedScrollToTarget: {},

@@ -39,9 +39,21 @@ The Haskell/Miso site it replaces is described in `../HANDOFF.md`.
   hover and focus (`labLink` in the Model, reset on every route) drive
   `data-lab-interaction` on the footer and the hollow mark.
 
+- Hollow mark (`src/hollow`, ported from `site-live`): `geometry.ts` is
+  `Site.HollowGeometry`, `mesh.ts` the packing of `scripts/hollow/Generate.hs`
+  and the widget's decoder, `simulation.ts` is `Site.Hollow` with
+  `Site.Canvas`'s raster layout, `webgl.ts` and `mark.ts` are
+  `Site.Widgets.Hollow`. The shaders are byte copies of
+  `../../site-live/shaders/hollow-mark.*`, run on a WebGL2 context.
+  `plugins/hollowMesh.ts` generates `/hollow-mesh.bin` in the build (and
+  serves it in dev); `src/head.ts` preloads it. Mounted by the `HollowMark`
+  Mount on the header canvas in `src/view/shell.ts`. `data-hollow` reports
+  `starting`, `retrying`, `ready`, `lost` or `failed`; `data-dragging` drives
+  the grab cursor. Lost context stops drawing; a restored one is rebuilt.
+
 ## Remaining
 
-1. Hollow, Scribble and page animations. The live site's code is now on
+1. Scribble and page animations. The live site's code is now on
    branch `live` (`619a9e0`, worktree `../../site-live`): port the widgets
    from there, not from `main`.
 2. Social-card gap from review: an unreadable image or a title with a
@@ -84,6 +96,23 @@ touch, dragging in a browser, `visibilitychange` in a browser, running out
 of context retries in a browser, a side-by-side with the live site, and the
 footer colours, which stay this shell's (`bg-transparent`, `dark:bg-ink`)
 instead of live's `bg-paper dark:bg-night`.
+
+Hollow, in the same kind of copy beside `site-live`'s `content`, `static`
+and `shaders`: typecheck, lint, `oxlint plugins`, build, and 244 of 245 tests
+(`content.test.ts` as above). The built `hollow-mesh.bin` is byte-identical
+to the one `scripts/hollow/Generate.hs` writes (sha256 `7f5888d4…660b`,
+pinned in `mesh.test.ts`). In headless Chrome with SwiftShader on the build:
+`data-hollow` reaches `ready`; light, dark, lab hover (grey), dragging and
+reduced motion draw; the canvas backs at 64 and 128 pixels at ratio 1 and 2;
+reduced motion draws one frame, none on a theme toggle, one on lab hover;
+scrolling the header away stops the draws; `loseContext` gives `lost` and no
+draws, `restoreContext` `ready` again; the mark survives moving between pages
+and is removed, its context released, on a 404 reached in the app.
+
+Hollow not checked: Firefox, Safari, a real GPU, touch, `visibilitychange`
+in a browser, running out of context retries in a browser, a change of
+device pixel ratio after load (neither live nor this port listens for one),
+a side-by-side with the live site.
 
 ## Commands
 

@@ -15,6 +15,7 @@ import {
   seaCanvasId,
   seaFooterId,
 } from '../config'
+import { attachHollowMark, hollowStateAttribute } from '../hollow/mark'
 import { type Model } from '../main'
 import { Message } from '../message'
 import { type Section } from '../post'
@@ -28,6 +29,12 @@ export const SeaFooter = Mount.define('SeaFooter', {
   messages: [Message.CompletedSeaFooter],
   execute: ({ element }) =>
     attachSeaFooter(element).pipe(Effect.as(Message.CompletedSeaFooter())),
+})
+
+export const HollowMark = Mount.define('HollowMark', {
+  messages: [Message.CompletedHollowMark],
+  execute: ({ element }) =>
+    attachHollowMark(element).pipe(Effect.as(Message.CompletedHollowMark())),
 })
 
 const activeSectionOf = (route: AppRoute): Option.Option<Section> =>
@@ -109,8 +116,10 @@ const hollowMark = (model: Model, h: HtmlBuilder<Message>): Html =>
   h.canvas([
     h.Class(hollowMarkClass),
     h.DataAttribute(labInteractionKey, labInteractionOf(model)),
+    h.Attribute(hollowStateAttribute, 'starting'),
     h.Role('img'),
     h.Attribute('aria-label', 'Faah hollow mark'),
+    h.OnMount(HollowMark()),
   ])
 
 const siteHeader = (model: Model, h: HtmlBuilder<Message>): Html => {

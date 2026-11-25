@@ -400,6 +400,7 @@ export const update = (model: Model, message: Message) =>
     CompletedLoadExternal: () => ({ model }),
     CompletedDitherImages: () => ({ model }),
     CompletedSeaFooter: () => ({ model }),
+    CompletedHollowMark: () => ({ model }),
     EnteredLabLink: () => ({
       model: modifyFields(model, { labLink: () => 'Engaged' }),
     }),

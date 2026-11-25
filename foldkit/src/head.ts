@@ -3,6 +3,7 @@ import { Array, Option, Record } from 'effect'
 import {
   feedPath,
   githubProfileUrl,
+  hollowMeshPath,
   siteName,
   socialCardHeight,
   socialCardMime,
@@ -66,6 +67,8 @@ const fontPreloads = [
   fontPreload('/fonts/InstrumentSerif-Italic.ttf', 'font/ttf'),
 ]
 
+const hollowMeshPreload = `<link rel="preload" href="${hollowMeshPath}" as="fetch" crossorigin="">`
+
 const metaValues = (meta: Meta): Record<MetaSlot, Option.Option<string>> => ({
   description: Option.some(meta.description),
   author: Option.some(meta.author),
@@ -124,6 +127,7 @@ export const headMarkup = (route: AppRoute): string => {
     favicon,
     feedLink,
     ...fontPreloads,
+    hollowMeshPreload,
     `<script>${antiFlashScript}</script>`,
     ...head.meta.map(metaMarkup),
     structuredDataMarkup(head.structuredData),

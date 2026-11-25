@@ -5,6 +5,7 @@ import { foldkit } from '@foldkit/vite-plugin'
 import tailwindcss from '@tailwindcss/vite'
 
 import { siteContent } from './plugins/contentPlugin.ts'
+import { hollowMesh } from './plugins/hollowMesh.ts'
 import { notFoundPage } from './plugins/notFoundPage.ts'
 import { socialCards } from './plugins/socialCards.ts'
 import { staticFiles } from './plugins/staticFiles.ts'
@@ -23,6 +24,7 @@ export default defineConfig({
   plugins: [
     siteContent({ directory: contentDirectory }),
     staticFiles({ directory: staticDirectory }),
+    hollowMesh(),
     socialCards({ contentDirectory, staticDirectory }),
     tailwindcss(),
     foldkit({
