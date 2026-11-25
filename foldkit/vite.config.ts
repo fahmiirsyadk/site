@@ -1,10 +1,20 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 
 import { foldkit } from '@foldkit/vite-plugin'
 import tailwindcss from '@tailwindcss/vite'
 
+import { siteContent } from './plugins/contentPlugin.ts'
+import { staticFiles } from './plugins/staticFiles.ts'
+
+const contentDirectory = fileURLToPath(new URL('../content', import.meta.url))
+const staticDirectory = fileURLToPath(new URL('../static', import.meta.url))
+
 export default defineConfig({
+  publicDir: false,
   plugins: [
+    siteContent({ directory: contentDirectory }),
+    staticFiles({ directory: staticDirectory }),
     tailwindcss(),
     foldkit({
       ssr: {
