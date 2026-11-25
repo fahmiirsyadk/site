@@ -2,8 +2,8 @@ import { Schema, pipe } from 'effect'
 import { Route } from 'foldkit'
 import { defineRouteUnion } from 'foldkit/route'
 
-import { siteUrl } from './config'
-import { type PostSummary, Section, allSections } from './post'
+import { siteUrl } from './config.ts'
+import { type PostSummary, Section, allSections } from './post.ts'
 
 export const AppRoute = defineRouteUnion({
   Home: {},

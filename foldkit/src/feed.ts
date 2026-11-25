@@ -4,10 +4,10 @@ import {
   siteName,
   siteUrl,
   sitemapPath,
-} from './config'
-import { escapeMarkup } from './markup'
-import { type PostSummary, firstPresent, newestFirst } from './post'
-import { AppRoute, canonicalForRoute, siteRoutes } from './route'
+} from './config.ts'
+import { escapeMarkup } from './markup.ts'
+import { type PostSummary, firstPresent, newestFirst } from './post.ts'
+import { AppRoute, canonicalForRoute, siteRoutes } from './route.ts'
 
 const xmlDeclaration = '<?xml version="1.0" encoding="UTF-8"?>'
 
