@@ -90,8 +90,11 @@ const localImagesOf = (
         stillAssetOf(asset, socialCardAlt(entry.post)),
       ),
     )
-    .filter(asset => !byPath.has(asset.path))
-    .forEach(asset => byPath.set(asset.path, asset))
+    .forEach(asset => {
+      if (!byPath.has(asset.path)) {
+        byPath.set(asset.path, asset)
+      }
+    })
   return [...byPath.values()].sort(byText(asset => asset.path))
 }
 

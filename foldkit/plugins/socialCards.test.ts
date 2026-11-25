@@ -13,7 +13,8 @@ import { build } from 'vite'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 
 import { runMagick } from './imageMagick.ts'
-import { cardSvg, ditherRgba, wrapTitle } from './socialCard.ts'
+import type { SocialAsset } from './socialAsset.ts'
+import { cardSvg, ditherRgba, renderCard, wrapTitle } from './socialCard.ts'
 import { generateSocialCards, socialCards } from './socialCards.ts'
 import { staticFiles } from './staticFiles.ts'
 
@@ -186,6 +187,31 @@ describe('title', () => {
     )
   })
 
+  test.each([
+    ['one line', 'Swing', 1],
+    ['two lines', 'aaaaaaaaaaaa bbbbbbbbbbbb c', 2],
+    ['three lines', 'aaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbb c', 3],
+    [
+      'four lines',
+      'aaaaaaaaaaaaaaaaaaaaaaaaa bbbbbbbbbbbbbbbbbbbbbbbbb ccccccccccccccccccccccccc d',
+      4,
+    ],
+  ])(
+    'sets %s a full line apart and centred on the card',
+    (_, title, lineCount) => {
+      const baselines = [
+        ...cardSvg('{{TITLE_LINES}}', title, '').matchAll(/ y="(-?\d+)"/g),
+      ].map(([, y]) => Number(y))
+      const gaps = baselines.flatMap((y, index) =>
+        index === 0 ? [] : [y - (baselines[index - 1] ?? 0)],
+      )
+
+      expect(baselines).toHaveLength(lineCount)
+      expect(gaps.every(gap => gap === 108)).toBe(true)
+      expect((Math.min(...baselines) + Math.max(...baselines)) / 2).toBe(360)
+    },
+  )
+
   test('is the site name when the title has no words', () => {
     expect(wrapTitle(' \t ')).toEqual(['Faah'])
   })
@@ -218,6 +244,50 @@ describe('cover', () => {
       [1, 0, 0, 0],
     ])
   })
+
+  test('keeps the aspect ratio and crops at the centre', () => {
+    write(
+      'static/assets/bands.png',
+      runMagick([
+        '-size',
+        '20x20',
+        'xc:white',
+        'xc:black',
+        'xc:white',
+        '+append',
+        'png:-',
+      ]),
+    )
+    const bands: SocialAsset = {
+      kind: 'image',
+      path: '/assets/bands.png',
+      file: inRoot('static/assets/bands.png'),
+      width: 60,
+      height: 20,
+      mime: 'image/png',
+      isAnimated: false,
+    }
+    const card = renderCard(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">{{COVER}}</svg>',
+      'Swing',
+      bands,
+    )
+    const probes = [230, 340, 600, 860, 970]
+    const alphas = runMagick(
+      [
+        '-',
+        '-format',
+        probes.map(x => `%[fx:p{${x},315}.a]`).join(' '),
+        'info:-',
+      ],
+      card,
+    )
+      .toString('utf8')
+      .split(' ')
+      .map(Number)
+
+    expect(alphas).toEqual([0, 1, 1, 1, 0])
+  }, 20_000)
 
   test('comes from a still local banner, and otherwise matches a post without one', () => {
     write('static/assets/still.png', png())
@@ -333,6 +403,82 @@ describe('manifest', () => {
       ],
       localImages: [image],
     })
+  })
+
+  describe('localImages', () => {
+    const localImagesOf = (): ReadonlyArray<{ path: string; alt: string }> => {
+      const manifest: {
+        localImages: ReadonlyArray<{ path: string; alt: string }>
+      } = JSON.parse(
+        bytesOf(generate(), '/assets/social/manifest.json').toString(),
+      )
+      return manifest.localImages
+    }
+
+    beforeEach(() => {
+      ;['a', 'b', 'c'].forEach(name =>
+        write(`static/assets/${name}.png`, png()),
+      )
+      write('static/assets/moving.gif', animatedGif())
+    })
+
+    test('are sorted by path, not by post', () => {
+      writePost('one', { banner: '/assets/c.png', ogImage: '/assets/a.png' })
+      writePost('two', { banner: '/assets/b.png' })
+
+      expect(localImagesOf().map(({ path }) => path)).toEqual([
+        '/assets/a.png',
+        '/assets/b.png',
+        '/assets/c.png',
+      ])
+    })
+
+    test('keep the alt text of the first post when posts share an image', () => {
+      writePost('first', { title: 'First', banner: '/assets/a.png' })
+      writePost('second', {
+        title: 'Second',
+        banner: '/assets/b.png',
+        ogImage: '/assets/a.png',
+      })
+
+      expect(localImagesOf()).toEqual([
+        expect.objectContaining({ path: '/assets/a.png', alt: 'First — Faah' }),
+        expect.objectContaining({
+          path: '/assets/b.png',
+          alt: 'Second — Faah',
+        }),
+      ])
+    })
+
+    test('leave out an animated banner', () => {
+      writePost('moving', { banner: '/assets/moving.gif' })
+
+      expect(localImagesOf()).toEqual([])
+    })
+
+    test('include the still images of a draft, which has no card', () => {
+      writePost('unfinished', {
+        title: 'Unfinished',
+        status: 'draft',
+        banner: '/assets/a.png',
+      })
+
+      expect(localImagesOf()).toEqual([
+        expect.objectContaining({
+          path: '/assets/a.png',
+          alt: 'Unfinished — Faah',
+        }),
+      ])
+    })
+
+    test.each(['http://example.com/a.png', 'HTTP://example.com/a.png'])(
+      'leave out the remote asset %s without refusing it',
+      address => {
+        writePost('remote', { banner: address, ogImage: address })
+
+        expect(localImagesOf()).toEqual([])
+      },
+    )
   })
 
   test('lists posts by section and slug', () => {

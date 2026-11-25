@@ -32,12 +32,9 @@ The Haskell/Miso site it replaces is described in `../HANDOFF.md`.
 
 1. Sea, Hollow, Scribble and page animations. Deferred until the live site's
    code is in the repository, so the widgets are not ported twice.
-2. Social-card gaps from review: an unreadable image or a title with a
+2. Social-card gap from review: an unreadable image or a title with a
    control character fails with ImageMagick's error, which names neither post
-   nor field (as in Haskell). No test covers title line spacing and centring,
-   cover aspect and centre crop, the `localImages` order, alt text when posts
-   share an image, animated banners left out of `localImages`, drafts' images
-   kept in it, or `http://` assets counted as remote.
+   nor field (as in Haskell).
 
 ## Verified
 
