@@ -1,9 +1,9 @@
 import { Option } from 'effect'
-import { expect, given, role, scene, text } from 'foldkit/scene'
+import { Mount, expect, given, role, scene, text } from 'foldkit/scene'
 import { beforeAll, describe, test } from 'vitest'
 
 import { loadPost } from './content'
-import { Model, update, view } from './main'
+import { DitherImages, Message, Model, update, view } from './main'
 import { AppRoute } from './route'
 
 const homeModel = Model.make({
@@ -40,6 +40,8 @@ describe('post page', () => {
     scene(
       { update, view },
       given(postModel('thought', 'chaotic-pendulum')),
+      Mount.expectHas(DitherImages),
+      Mount.resolve(DitherImages, Message.CompletedDitherImages()),
       expect(role('heading', { name: 'Chaotic pendulum', level: 1 })).toExist(),
       expect(role('navigation', { name: 'Post navigation' })).toExist(),
     )

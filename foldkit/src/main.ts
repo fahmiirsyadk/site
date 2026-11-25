@@ -1,5 +1,5 @@
 import { Effect, Option, Schema } from 'effect'
-import { Command, Runtime, type Update } from 'foldkit'
+import { Command, Mount, Runtime, type Update } from 'foldkit'
 import { type Document, type Html, type HtmlBuilder } from 'foldkit/html'
 import { defineMessageUnion } from 'foldkit/message'
 import { UrlRequest, load, pushUrl } from 'foldkit/navigation'
@@ -14,6 +14,7 @@ import {
   neighboringPosts,
   publishedPosts,
 } from './content'
+import { attachDitheredImages } from './dither/article'
 import { type Post, type PostSummary } from './post'
 import { AppRoute, routePath, urlToAppRoute } from './route'
 
@@ -32,6 +33,7 @@ export const Message = defineMessageUnion({
   ChangedUrl: { url: Url },
   CompletedNavigateInternal: {},
   CompletedLoadExternal: {},
+  CompletedDitherImages: {},
   SucceededLoadPost: { slug: Schema.String },
   FailedLoadPost: { slug: Schema.String },
 })
@@ -73,6 +75,15 @@ export const LoadPost = Command.define('LoadPost', {
     ),
 })
 
+// MOUNT
+export const DitherImages = Mount.define('DitherImages', {
+  messages: [Message.CompletedDitherImages],
+  execute: ({ element }) =>
+    attachDitheredImages(element).pipe(
+      Effect.as(Message.CompletedDitherImages()),
+    ),
+})
+
 // UPDATE
 
 type UpdateReturn = Update.Return<Model, Message>
@@ -110,6 +121,7 @@ export const update = (model: Model, message: Message) =>
     ChangedUrl: ({ url }) => routeUpdate(model, urlToAppRoute(url)),
     CompletedNavigateInternal: () => ({ model }),
     CompletedLoadExternal: () => ({ model }),
+    CompletedDitherImages: () => ({ model }),
     SucceededLoadPost: () => ({
       model: modifyFields(model, { failedPostSlug: () => Option.none() }),
     }),
@@ -357,7 +369,7 @@ const articleView = (post: Post, h: HtmlBuilder<Message>): Html =>
     ],
     [
       h.article(
-        [h.Class('min-w-0 space-y-6')],
+        [h.Class('min-w-0 space-y-6'), h.OnMount(DitherImages())],
         [
           Option.match(post.banner, {
             onNone: () => h.empty,
