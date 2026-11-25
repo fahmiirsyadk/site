@@ -9,13 +9,19 @@ import { AppRoute } from './route'
 const homeModel = Model.make({
   route: AppRoute.Home(),
   failedPostSlug: Option.none(),
+  pendingScroll: Option.none(),
 })
 
 const postModel = (
   section: 'thought' | 'lab',
   slug: string,
   failedPostSlug = Option.none<string>(),
-) => Model.make({ route: AppRoute.Post({ section, slug }), failedPostSlug })
+) =>
+  Model.make({
+    route: AppRoute.Post({ section, slug }),
+    failedPostSlug,
+    pendingScroll: Option.none(),
+  })
 
 describe('home page', () => {
   test('lists published posts and leaves out drafts', () => {
@@ -81,6 +87,7 @@ describe('unknown paths', () => {
         Model.make({
           route: AppRoute.NotFound({ path: '/about/' }),
           failedPostSlug: Option.none(),
+          pendingScroll: Option.none(),
         }),
       ),
       expect(text('Not found')).toExist(),

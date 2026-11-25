@@ -1,9 +1,20 @@
 import { Option } from 'effect'
-import { Command, given, message, story } from 'foldkit/story'
+import { UrlRequest } from 'foldkit/navigation'
+import { Command, given, message, model, story } from 'foldkit/story'
 import { fromString as parseUrl } from 'foldkit/url'
-import { describe, test } from 'vitest'
+import { beforeAll, describe, expect, test } from 'vitest'
 
-import { LoadPost, Message, Model, update } from './main'
+import { loadPost } from './content'
+import {
+  LoadPost,
+  Message,
+  Model,
+  NavigateInternal,
+  ScrollTarget,
+  ScrollToTarget,
+  SyncHead,
+  update,
+} from './main'
 import { AppRoute } from './route'
 
 const urlFor = (path: string) =>
@@ -12,7 +23,26 @@ const urlFor = (path: string) =>
 const homeModel = Model.make({
   route: AppRoute.Home(),
   failedPostSlug: Option.none(),
+  pendingScroll: Option.none(),
 })
+
+const chaoticRoute = AppRoute.Post({
+  section: 'thought',
+  slug: 'chaotic-pendulum',
+})
+
+const chaoticModel = (pendingScroll = Option.none<ScrollTarget>()) =>
+  Model.make({
+    route: chaoticRoute,
+    failedPostSlug: Option.none(),
+    pendingScroll,
+  })
+
+const resolvedHead = (route: AppRoute) =>
+  Command.resolve(SyncHead({ route }), Message.CompletedSyncHead())
+
+const resolvedScroll = (target: ScrollTarget) =>
+  Command.resolve(ScrollToTarget({ target }), Message.CompletedScrollToTarget())
 
 describe('navigating to a post', () => {
   test('requests the post body when it has not been loaded yet', () => {
@@ -25,10 +55,16 @@ describe('navigating to a post', () => {
         LoadPost({ slug: 'reconstruct' }),
         Message.SucceededLoadPost({ slug: 'reconstruct' }),
       ),
+      resolvedHead(AppRoute.Post({ section: 'lab', slug: 'reconstruct' })),
     )
   })
 
   test('requests nothing for a path that is not a published post', () => {
+    const route = AppRoute.Post({
+      section: 'lab',
+      slug: 'everyone-is-narcissistic-today',
+    })
+
     story(
       update,
       given(homeModel),
@@ -37,7 +73,8 @@ describe('navigating to a post', () => {
           url: urlFor('/lab/everyone-is-narcissistic-today/'),
         }),
       ),
-      Command.expectNone(),
+      Command.expectExact(SyncHead({ route })),
+      resolvedHead(route),
     )
   })
 
@@ -47,6 +84,143 @@ describe('navigating to a post', () => {
       given(homeModel),
       message(Message.FailedLoadPost({ slug: 'reconstruct' })),
       Command.expectNone(),
+    )
+  })
+})
+
+describe('following a link', () => {
+  beforeAll(async () => {
+    await loadPost('chaotic-pendulum')
+  })
+
+  test('sends the browser to the link target before the page changes', () => {
+    const url = urlFor('/thought/chaotic-pendulum/')
+
+    story(
+      update,
+      given(homeModel),
+      message(Message.ClickedLink({ request: UrlRequest.Internal({ url }) })),
+      Command.expectExact(NavigateInternal({ url })),
+      Command.resolve(
+        NavigateInternal({ url }),
+        Message.CompletedNavigateInternal({ url }),
+      ),
+      Command.expectExact(
+        SyncHead({ route: chaoticRoute }),
+        ScrollToTarget({ target: ScrollTarget.Top() }),
+      ),
+      resolvedHead(chaoticRoute),
+      resolvedScroll(ScrollTarget.Top()),
+    )
+  })
+
+  test('starts a newly loaded page at the top', () => {
+    const url = urlFor('/thought/chaotic-pendulum/')
+
+    story(
+      update,
+      given(homeModel),
+      message(Message.CompletedNavigateInternal({ url })),
+      Command.expectExact(
+        SyncHead({ route: chaoticRoute }),
+        ScrollToTarget({ target: ScrollTarget.Top() }),
+      ),
+      resolvedHead(chaoticRoute),
+      resolvedScroll(ScrollTarget.Top()),
+      model(current => {
+        expect(current.pendingScroll).toEqual(Option.none())
+      }),
+    )
+  })
+
+  test('brings a fragment into view on the page it links to', () => {
+    const url = urlFor('/thought/chaotic-pendulum/#fn1')
+    const target = ScrollTarget.Fragment({ id: 'fn1' })
+
+    story(
+      update,
+      given(chaoticModel()),
+      message(Message.CompletedNavigateInternal({ url })),
+      Command.expectExact(
+        SyncHead({ route: chaoticRoute }),
+        ScrollToTarget({ target }),
+      ),
+      resolvedHead(chaoticRoute),
+      resolvedScroll(target),
+    )
+  })
+
+  test('reads a percent-encoded fragment that is malformed as its raw text', () => {
+    const url = urlFor('/thought/chaotic-pendulum/#%E0%A4%A')
+    const target = ScrollTarget.Fragment({ id: '%E0%A4%A' })
+
+    story(
+      update,
+      given(chaoticModel()),
+      message(Message.CompletedNavigateInternal({ url })),
+      Command.expectExact(
+        SyncHead({ route: chaoticRoute }),
+        ScrollToTarget({ target }),
+      ),
+      resolvedHead(chaoticRoute),
+      resolvedScroll(target),
+    )
+  })
+
+  test('holds a fragment until a post that is still loading arrives', () => {
+    const url = urlFor('/thought/reverse-engineering-grok-build-cli/#fn1')
+    const route = AppRoute.Post({
+      section: 'thought',
+      slug: 'reverse-engineering-grok-build-cli',
+    })
+
+    story(
+      update,
+      given(homeModel),
+      message(Message.CompletedNavigateInternal({ url })),
+      Command.expectExact(
+        SyncHead({ route }),
+        LoadPost({ slug: 'reverse-engineering-grok-build-cli' }),
+      ),
+      resolvedHead(route),
+      Command.resolve(
+        LoadPost({ slug: 'reverse-engineering-grok-build-cli' }),
+        Message.FailedLoadPost({
+          slug: 'reverse-engineering-grok-build-cli',
+        }),
+      ),
+      model(current => {
+        expect(current.pendingScroll).toEqual(
+          Option.some(ScrollTarget.Fragment({ id: 'fn1' })),
+        )
+      }),
+    )
+  })
+
+  test('brings a held fragment into view once its post has loaded', () => {
+    const target = ScrollTarget.Fragment({ id: 'fn1' })
+
+    story(
+      update,
+      given(chaoticModel(Option.some(target))),
+      message(Message.SucceededLoadPost({ slug: 'chaotic-pendulum' })),
+      Command.expectExact(ScrollToTarget({ target })),
+      resolvedScroll(target),
+    )
+  })
+})
+
+describe('back and forward', () => {
+  test('leaves scrolling to the browser and drops a held fragment', () => {
+    story(
+      update,
+      given(chaoticModel(Option.some(ScrollTarget.Fragment({ id: 'fn1' })))),
+      message(Message.ChangedUrl({ url: urlFor('/') })),
+      Command.expectExact(SyncHead({ route: AppRoute.Home() })),
+      resolvedHead(AppRoute.Home()),
+      model(current => {
+        expect(current.pendingScroll).toEqual(Option.none())
+      }),
     )
   })
 })

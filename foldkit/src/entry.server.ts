@@ -7,7 +7,7 @@ import type {
 import { fromString as parseUrl } from 'foldkit/url'
 
 import { publishedPosts } from './content'
-import { pageHead } from './head'
+import { headMarkup, pageHeadOfCanonical } from './head'
 import { init, preloadRoute, view } from './main'
 import { AppRoute, routePath, urlToAppRoute } from './route'
 
@@ -16,7 +16,7 @@ export const renderDocument = (
   assets: DocumentAssets,
 ): string =>
   Server.renderDocument(application, assets, {
-    head: pageHead(application.canonical),
+    head: headMarkup(pageHeadOfCanonical(application.canonical)),
   })
 
 export const prerenderPaths: ReadonlyArray<string> = [

@@ -1,8 +1,9 @@
 import { Effect, Option, Schema } from 'effect'
-import { Command, Mount, Runtime, type Update } from 'foldkit'
+import { Command, Dom, Mount, Render, Runtime, type Update } from 'foldkit'
 import { type Document, type Html, type HtmlBuilder } from 'foldkit/html'
 import { defineMessageUnion } from 'foldkit/message'
-import { UrlRequest, load, pushUrl } from 'foldkit/navigation'
+import { UrlRequest, load } from 'foldkit/navigation'
+import { defineTaggedUnion } from 'foldkit/schema'
 import { modifyFields } from 'foldkit/struct'
 import { Url, toString as urlToString } from 'foldkit/url'
 
@@ -15,14 +16,23 @@ import {
   publishedPosts,
 } from './content'
 import { attachDitheredImages } from './dither/article'
+import { syncDocumentHead } from './documentHead'
+import { pageHeadOf } from './head'
 import { type Post, type PostSummary } from './post'
 import { AppRoute, routePath, urlToAppRoute } from './route'
 
 // MODEL
 
+export const ScrollTarget = defineTaggedUnion({
+  Top: {},
+  Fragment: { id: Schema.String },
+})
+export type ScrollTarget = typeof ScrollTarget.Type
+
 export const Model = Schema.Struct({
   route: AppRoute,
   failedPostSlug: Schema.Option(Schema.String),
+  pendingScroll: Schema.Option(ScrollTarget),
 })
 export type Model = typeof Model.Type
 
@@ -31,9 +41,11 @@ export type Model = typeof Model.Type
 export const Message = defineMessageUnion({
   ClickedLink: { request: UrlRequest },
   ChangedUrl: { url: Url },
-  CompletedNavigateInternal: {},
+  CompletedNavigateInternal: { url: Url },
   CompletedLoadExternal: {},
   CompletedDitherImages: {},
+  CompletedScrollToTarget: {},
+  CompletedSyncHead: {},
   SucceededLoadPost: { slug: Schema.String },
   FailedLoadPost: { slug: Schema.String },
 })
@@ -46,16 +58,19 @@ export const init: Runtime.RoutingApplicationInit<Model, Message> = url => ({
   model: Model.make({
     route: urlToAppRoute(url),
     failedPostSlug: Option.none(),
+    pendingScroll: Option.none(),
   }),
 })
 
 // COMMAND
 
-const NavigateInternal = Command.define('NavigateInternal', {
-  args: { url: Schema.String },
+export const NavigateInternal = Command.define('NavigateInternal', {
+  args: { url: Url },
   messages: [Message.CompletedNavigateInternal],
   execute: ({ url }) =>
-    pushUrl(url).pipe(Effect.as(Message.CompletedNavigateInternal())),
+    Effect.sync(() => {
+      window.history.pushState({}, '', urlToString(url))
+    }).pipe(Effect.as(Message.CompletedNavigateInternal({ url }))),
 })
 
 const LoadExternal = Command.define('LoadExternal', {
@@ -75,6 +90,45 @@ export const LoadPost = Command.define('LoadPost', {
     ),
 })
 
+const fragmentSelector = (id: string): string => `#${CSS.escape(id)}`
+
+const scrollToTarget = (target: ScrollTarget): Effect.Effect<void> =>
+  ScrollTarget.match<Effect.Effect<void>>(target, {
+    Top: () =>
+      Render.afterPaint.pipe(
+        Effect.andThen(
+          Effect.sync(() => {
+            window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+          }),
+        ),
+      ),
+    Fragment: ({ id }) =>
+      Dom.scrollIntoViewAfterPaint(fragmentSelector(id), {
+        block: 'start',
+      }).pipe(
+        Effect.andThen(
+          Dom.focus(fragmentSelector(id), { preventScroll: true }),
+        ),
+        Effect.catch(() => Effect.void),
+      ),
+  })
+
+export const ScrollToTarget = Command.define('ScrollToTarget', {
+  args: { target: ScrollTarget },
+  messages: [Message.CompletedScrollToTarget],
+  execute: ({ target }) =>
+    scrollToTarget(target).pipe(Effect.as(Message.CompletedScrollToTarget())),
+})
+
+export const SyncHead = Command.define('SyncHead', {
+  args: { route: AppRoute },
+  messages: [Message.CompletedSyncHead],
+  execute: ({ route }) =>
+    Effect.sync(() => {
+      syncDocumentHead(pageHeadOf(route))
+    }).pipe(Effect.as(Message.CompletedSyncHead())),
+})
+
 // MOUNT
 export const DitherImages = Mount.define('DitherImages', {
   messages: [Message.CompletedDitherImages],
@@ -88,21 +142,68 @@ export const DitherImages = Mount.define('DitherImages', {
 
 type UpdateReturn = Update.Return<Model, Message>
 
+const isRouteRendered = (route: AppRoute): boolean =>
+  AppRoute.match(route, {
+    Home: () => true,
+    NotFound: () => true,
+    Post: ({ section, slug }) =>
+      Option.isNone(findPost(section, slug)) ||
+      Option.isSome(findLoadedPost(slug)),
+  })
+
 const routeUpdate = (model: Model, route: AppRoute): UpdateReturn => {
   const routed = modifyFields(model, { route: () => route })
+  const headCommand = SyncHead({ route })
   return AppRoute.match<UpdateReturn>(route, {
-    Home: () => ({ model: routed }),
-    NotFound: () => ({ model: routed }),
+    Home: () => ({ model: routed, commands: [headCommand] }),
+    NotFound: () => ({ model: routed, commands: [headCommand] }),
     Post: ({ section, slug }) =>
       Option.match(findPost(section, slug), {
-        onNone: () => ({ model: routed }),
+        onNone: () => ({ model: routed, commands: [headCommand] }),
         onSome: () =>
           Option.match(findLoadedPost(slug), {
-            onNone: () => ({ model: routed, commands: [LoadPost({ slug })] }),
-            onSome: () => ({ model: routed }),
+            onNone: () => ({
+              model: routed,
+              commands: [headCommand, LoadPost({ slug })],
+            }),
+            onSome: () => ({ model: routed, commands: [headCommand] }),
           }),
       }),
   })
+}
+
+const scrollTargetOf = (url: Url): ScrollTarget =>
+  Option.match(url.hash, {
+    onNone: () => ScrollTarget.Top(),
+    onSome: hash => {
+      const id = decodeFragment(hash)
+      return id === '' ? ScrollTarget.Top() : ScrollTarget.Fragment({ id })
+    },
+  })
+
+const decodeFragment = (fragment: string): string => {
+  try {
+    return decodeURIComponent(fragment)
+  } catch {
+    return fragment
+  }
+}
+
+const followedLinkUpdate = (model: Model, url: Url): UpdateReturn => {
+  const target = scrollTargetOf(url)
+  const navigated = routeUpdate(model, urlToAppRoute(url))
+  const isRendered = isRouteRendered(navigated.model.route)
+  const scrollsNow = ScrollTarget.match(target, {
+    Top: () => true,
+    Fragment: () => isRendered,
+  })
+  const scrollCommands = scrollsNow ? [ScrollToTarget({ target })] : []
+  return {
+    model: modifyFields(navigated.model, {
+      pendingScroll: () => (scrollsNow ? Option.none() : Option.some(target)),
+    }),
+    commands: [...(navigated.commands ?? []), ...scrollCommands],
+  }
 }
 
 export const update = (model: Model, message: Message) =>
@@ -111,20 +212,40 @@ export const update = (model: Model, message: Message) =>
       UrlRequest.match<UpdateReturn>(request, {
         Internal: ({ url }) => ({
           model,
-          commands: [NavigateInternal({ url: urlToString(url) })],
+          commands: [NavigateInternal({ url })],
         }),
         External: ({ href }) => ({
           model,
           commands: [LoadExternal({ href })],
         }),
       }),
-    ChangedUrl: ({ url }) => routeUpdate(model, urlToAppRoute(url)),
-    CompletedNavigateInternal: () => ({ model }),
+    ChangedUrl: ({ url }) =>
+      routeUpdate(
+        modifyFields(model, { pendingScroll: () => Option.none() }),
+        urlToAppRoute(url),
+      ),
+    CompletedNavigateInternal: ({ url }) => followedLinkUpdate(model, url),
     CompletedLoadExternal: () => ({ model }),
     CompletedDitherImages: () => ({ model }),
-    SucceededLoadPost: () => ({
-      model: modifyFields(model, { failedPostSlug: () => Option.none() }),
-    }),
+    CompletedScrollToTarget: () => ({ model }),
+    CompletedSyncHead: () => ({ model }),
+    SucceededLoadPost: () => {
+      const loaded = modifyFields(model, {
+        failedPostSlug: () => Option.none(),
+      })
+      return Option.match(model.pendingScroll, {
+        onNone: () => ({ model: loaded }),
+        onSome: target =>
+          isRouteRendered(loaded.route)
+            ? {
+                model: modifyFields(loaded, {
+                  pendingScroll: () => Option.none(),
+                }),
+                commands: [ScrollToTarget({ target })],
+              }
+            : { model: loaded },
+      })
+    },
     FailedLoadPost: ({ slug }) => ({
       model: modifyFields(model, { failedPostSlug: () => Option.some(slug) }),
     }),
@@ -380,6 +501,7 @@ const articleView = (post: Post, h: HtmlBuilder<Message>): Html =>
             h.Class(
               'post-prose prose prose-neutral dark:prose-invert max-w-none prose-headings:font-instrument',
             ),
+            h.DataAttribute('post-body', post.slug),
             h.InnerHTML(post.html),
           ]),
           postNavigationView(post, h),

@@ -3,6 +3,7 @@ import { Runtime } from 'foldkit'
 import { fromString as parseUrl } from 'foldkit/url'
 
 import { Message, Model, init, preloadRoute, update, view } from './main'
+import { adoptRenderedPost } from './renderedPost'
 import { urlToAppRoute } from './route'
 import './styles.css'
 
@@ -22,5 +23,8 @@ const application = Runtime.makeApplication({
 })
 
 const bootUrl = Option.getOrThrow(parseUrl(window.location.href))
-await preloadRoute(urlToAppRoute(bootUrl))
+const bootRoute = urlToAppRoute(bootUrl)
+if (Option.isNone(adoptRenderedPost(bootRoute))) {
+  await preloadRoute(bootRoute)
+}
 Runtime.hydrate(application)
