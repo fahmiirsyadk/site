@@ -1,4 +1,4 @@
-import { Schema } from 'effect'
+import { Option, Schema } from 'effect'
 import { defineTaggedUnion } from 'foldkit/schema'
 
 export const Section = Schema.Literals(['thought', 'lab'])
@@ -36,6 +36,22 @@ export const Post = Schema.Struct({
   html: Schema.String,
 })
 export type Post = typeof Post.Type
+
+const publishedAt = (post: PostSummary): number => Date.parse(post.date)
+
+export const oldestFirst = (left: PostSummary, right: PostSummary): number =>
+  publishedAt(left) - publishedAt(right)
+
+export const newestFirst = (left: PostSummary, right: PostSummary): number =>
+  oldestFirst(right, left)
+
+export const firstPresent = (
+  candidates: ReadonlyArray<Option.Option<string>>,
+  fallback: string,
+): string =>
+  candidates
+    .map(candidate => Option.getOrElse(candidate, () => ''))
+    .find(value => value !== '') ?? fallback
 
 export const CopyStatus = defineTaggedUnion({
   NotCopied: {},

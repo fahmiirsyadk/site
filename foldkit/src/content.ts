@@ -1,7 +1,13 @@
 import { Array, Option, Schema } from 'effect'
 import { loadPostModule, postSummaries } from 'virtual:post-index'
 
-import { Post, PostSummary, type Section } from './post'
+import {
+  Post,
+  PostSummary,
+  type Section,
+  newestFirst,
+  oldestFirst,
+} from './post'
 
 const summaries: ReadonlyArray<PostSummary> = Schema.decodeUnknownSync(
   Schema.Array(PostSummary),
@@ -9,13 +15,8 @@ const summaries: ReadonlyArray<PostSummary> = Schema.decodeUnknownSync(
 
 const loadedPosts = new Map<string, Post>()
 
-const publishedAt = (summary: PostSummary): number => Date.parse(summary.date)
-
-const oldestFirst = (left: PostSummary, right: PostSummary): number =>
-  publishedAt(left) - publishedAt(right)
-
 export const publishedPosts: ReadonlyArray<PostSummary> = [...summaries].sort(
-  (left, right) => oldestFirst(right, left),
+  newestFirst,
 )
 
 export const postsInSection = (section: Section): ReadonlyArray<PostSummary> =>

@@ -9,8 +9,8 @@ import {
   siteUrl,
 } from './config'
 import { findPost } from './content'
-import { type PostSummary } from './post'
-import { AppRoute, routePath } from './route'
+import { type PostSummary, firstPresent } from './post'
+import { AppRoute, canonicalForRoute } from './route'
 
 export type Meta = Readonly<{
   title: string
@@ -24,14 +24,6 @@ export type Meta = Readonly<{
 
 const absoluteAsset = (source: string): string =>
   source.startsWith('http') ? source : `${siteUrl}${source}`
-
-const firstPresent = (
-  candidates: ReadonlyArray<Option.Option<string>>,
-  fallback: string,
-): string =>
-  candidates
-    .map(candidate => Option.getOrElse(candidate, () => ''))
-    .find(value => value !== '') ?? fallback
 
 const websiteMeta = (title: string, description: string): Meta => ({
   title,
@@ -74,9 +66,6 @@ export const metaForRoute = (route: AppRoute): Meta =>
       }),
     NotFound: notFoundMeta,
   })
-
-export const canonicalForRoute = (route: AppRoute): string =>
-  `${siteUrl}${routePath(route)}`
 
 const person = {
   '@type': 'Person',

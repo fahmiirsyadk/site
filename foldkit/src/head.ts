@@ -1,6 +1,7 @@
 import { Array, Option, Record } from 'effect'
 
-import { githubProfileUrl, siteName } from './config'
+import { feedPath, githubProfileUrl, siteName } from './config'
+import { escapeMarkup } from './markup'
 import { type Meta, jsonLdScript, metaForRoute } from './meta'
 import { type AppRoute } from './route'
 import { antiFlashScript } from './theme'
@@ -42,6 +43,8 @@ export type PageHead = Readonly<{
 
 const favicon = '<link rel="icon" href="/favicon.svg" type="image/svg+xml">'
 
+const feedLink = `<link rel="alternate" type="application/rss+xml" title="${siteName} feed" href="${feedPath}">`
+
 const fontPreload = (href: string, type: string): string =>
   `<link rel="preload" href="${href}" as="font" type="${type}" crossorigin="">`
 
@@ -50,14 +53,6 @@ const fontPreloads = [
   fontPreload('/fonts/InstrumentSerif-Regular.ttf', 'font/ttf'),
   fontPreload('/fonts/InstrumentSerif-Italic.ttf', 'font/ttf'),
 ]
-
-const escapeHtml = (value: string): string =>
-  value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
 
 const metaValues = (meta: Meta): Record<MetaSlot, Option.Option<string>> => ({
   description: Option.some(meta.description),
@@ -101,7 +96,7 @@ export const headTagSelectors: ReadonlyArray<string> = [
 ]
 
 const metaMarkup = (tag: MetaTag): string =>
-  `<meta ${tag.attribute}="${tag.key}" content="${escapeHtml(tag.content)}">`
+  `<meta ${tag.attribute}="${tag.key}" content="${escapeMarkup(tag.content)}">`
 
 const structuredDataMarkup = (json: string): string =>
   `<script type="application/ld+json">${json}</script>`
@@ -110,6 +105,7 @@ export const headMarkup = (route: AppRoute): string => {
   const head = pageHeadOf(route)
   return [
     favicon,
+    feedLink,
     ...fontPreloads,
     `<script>${antiFlashScript}</script>`,
     ...head.meta.map(metaMarkup),

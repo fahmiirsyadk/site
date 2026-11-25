@@ -2,6 +2,8 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Plugin } from 'vite'
 
+import { feedPath, sitemapPath } from '../src/config.ts'
+import { feedXml, robotsTxt, sitemapXml } from '../src/feed.ts'
 import type { Post } from '../src/post.ts'
 import {
   type CompiledPost,
@@ -29,6 +31,11 @@ export const siteContent = ({
         return compilePost(file, readFileSync(file, 'utf8'))
       })
 
+  const publishedPosts = (watch: (file: string) => void): ReadonlyArray<Post> =>
+    compileDirectory(watch)
+      .filter(entry => entry.status === 'published')
+      .map(entry => entry.post)
+
   const indexSource = (published: ReadonlyArray<Post>): string =>
     [
       `export const postSummaries = ${JSON.stringify(published.map(summaryJson))}`,
@@ -51,10 +58,7 @@ export const siteContent = ({
     },
     load(id) {
       if (id === RESOLVED_PREFIX + INDEX_ID) {
-        const published = compileDirectory(file => this.addWatchFile(file))
-          .filter(entry => entry.status === 'published')
-          .map(entry => entry.post)
-        return indexSource(published)
+        return indexSource(publishedPosts(file => this.addWatchFile(file)))
       }
       if (id.startsWith(RESOLVED_PREFIX + POST_PREFIX)) {
         const slug = id.slice((RESOLVED_PREFIX + POST_PREFIX).length)
@@ -68,6 +72,20 @@ export const siteContent = ({
         return postModuleSource(entry.post)
       }
       return null
+    },
+    generateBundle() {
+      if (this.environment.name !== 'client') {
+        return
+      }
+      const posts = publishedPosts(file => this.addWatchFile(file))
+      const files = {
+        [feedPath]: feedXml(posts),
+        [sitemapPath]: sitemapXml(posts),
+        '/robots.txt': robotsTxt,
+      }
+      Object.entries(files).forEach(([path, source]) => {
+        this.emitFile({ type: 'asset', fileName: path.slice(1), source })
+      })
     },
   }
 }

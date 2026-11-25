@@ -101,4 +101,10 @@ describe('site head', () => {
       '<link rel="preload" href="/fonts/InterVariable.woff2"',
     )
   })
+
+  test('lets a reader discover the feed', () => {
+    expect(headMarkup(AppRoute.Home())).toContain(
+      '<link rel="alternate" type="application/rss+xml" title="Faah feed" href="/feed.xml">',
+    )
+  })
 })

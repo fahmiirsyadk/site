@@ -29,7 +29,7 @@ import {
 } from './github'
 import { pageHeadOf } from './head'
 import { Message } from './message'
-import { canonicalForRoute, metaForRoute } from './meta'
+import { metaForRoute } from './meta'
 import { CopyState, CopyStatus } from './post'
 import {
   ProgressCommand,
@@ -41,7 +41,7 @@ import {
   readingProgressStream,
   scrollToReadingProgress,
 } from './readingBrowser'
-import { AppRoute, routePath, urlToAppRoute } from './route'
+import { AppRoute, canonicalForRoute, routePath, urlToAppRoute } from './route'
 import { Theme, decodeTheme, toggleTheme } from './theme'
 import { homeView } from './view/home'
 import { postView } from './view/post'

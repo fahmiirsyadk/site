@@ -5,6 +5,7 @@ import { foldkit } from '@foldkit/vite-plugin'
 import tailwindcss from '@tailwindcss/vite'
 
 import { siteContent } from './plugins/contentPlugin.ts'
+import { notFoundPage } from './plugins/notFoundPage.ts'
 import { staticFiles } from './plugins/staticFiles.ts'
 
 const contentDirectory = fileURLToPath(new URL('../content', import.meta.url))
@@ -29,6 +30,7 @@ export default defineConfig({
         build: { prerender: true },
       },
     }),
+    notFoundPage(),
   ],
   optimizeDeps: {
     entries: ['src/entry.ts'],

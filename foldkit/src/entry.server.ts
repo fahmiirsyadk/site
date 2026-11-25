@@ -6,11 +6,16 @@ import type {
 } from 'foldkit/experimental/server'
 import { fromString as parseUrl } from 'foldkit/url'
 
+import { notFoundPath } from './config'
 import { headMarkup } from './head'
 import { init, preloadRoute, view } from './main'
+import { prerenderPaths as sitePaths } from './prerender'
 import { urlToAppRoute } from './route'
 
-export { prerenderPaths } from './prerender'
+export const prerenderPaths: ReadonlyArray<string> = [
+  ...sitePaths,
+  notFoundPath,
+]
 
 export const renderDocument = (
   application: RenderedApplication,

@@ -3,6 +3,9 @@ export const siteUrl = 'https://faah.me'
 export const siteDescription =
   'Notes on systems, software, and the long arc of building things that last.'
 export const defaultSocialImage = '/assets/social/default.png'
+export const feedPath = '/feed.xml'
+export const sitemapPath = '/sitemap.xml'
+export const notFoundPath = '/404'
 export const brandMark = 'Fa—h'
 export const emailAddress = 'hello@faah.me'
 

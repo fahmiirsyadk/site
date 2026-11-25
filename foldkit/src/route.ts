@@ -2,7 +2,8 @@ import { Schema, pipe } from 'effect'
 import { Route } from 'foldkit'
 import { defineRouteUnion } from 'foldkit/route'
 
-import { Section } from './post'
+import { siteUrl } from './config'
+import { type PostSummary, Section, allSections } from './post'
 
 export const AppRoute = defineRouteUnion({
   Home: {},
@@ -45,3 +46,16 @@ export const routePath = (route: AppRoute): string =>
     Post: ({ section, slug }) => `/${section}/${slug}/`,
     NotFound: ({ path }) => path,
   })
+
+export const canonicalForRoute = (route: AppRoute): string =>
+  `${siteUrl}${routePath(route)}`
+
+export const siteRoutes = (
+  posts: ReadonlyArray<PostSummary>,
+): ReadonlyArray<AppRoute> => [
+  AppRoute.Home(),
+  ...allSections.map(section => AppRoute.Section({ section })),
+  ...posts.map(post =>
+    AppRoute.Post({ section: post.section, slug: post.slug }),
+  ),
+]
