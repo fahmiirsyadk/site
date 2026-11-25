@@ -2,14 +2,12 @@ import { Option } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import {
-  ditherLayout,
+  coverCrop,
+  ditherGrid,
   fallbackInk,
   inkFromProperty,
-  isOnScreen,
-  isWithinReach,
   parseInk,
   revealProgress,
-  shouldDrawFrame,
 } from './layout'
 
 describe('parseInk', () => {
@@ -34,102 +32,51 @@ describe('parseInk', () => {
   })
 })
 
-describe('ditherLayout', () => {
-  const square = {
-    width: 100,
-    height: 100,
-    devicePixelRatio: 1,
-    sourceWidth: 100,
-    sourceHeight: 100,
-  }
+describe('ditherGrid', () => {
+  const box = { width: 101, height: 50, devicePixelRatio: 1 }
 
-  test('backs the canvas at the device ratio clamped to 1..2', () => {
-    expect(ditherLayout({ ...square, devicePixelRatio: 1.5 }).canvasWidth).toBe(
-      150,
-    )
-    expect(ditherLayout({ ...square, devicePixelRatio: 3 }).canvasWidth).toBe(
-      200,
-    )
-    expect(ditherLayout({ ...square, devicePixelRatio: 0.5 }).canvasWidth).toBe(
-      100,
-    )
+  test('covers the whole box with dots, the last one hanging over', () => {
+    expect(ditherGrid(box)).toEqual({
+      columns: 51,
+      rows: 25,
+      cssWidth: 102,
+      cssHeight: 50,
+    })
   })
 
-  test('rounds css sizes half to even', () => {
-    const layout = ditherLayout({ ...square, width: 10.5, height: 11.5 })
-    expect([layout.cssWidth, layout.cssHeight]).toEqual([10, 12])
-  })
-
-  test('keeps the full texture when the source matches the canvas ratio', () => {
-    expect(ditherLayout(square).textureCoordinates).toEqual([
-      0, 0, 1, 0, 0, 1, 1, 1,
-    ])
-  })
-
-  test('crops a wider source center-out on the horizontal axis', () => {
-    const layout = ditherLayout({ ...square, sourceWidth: 200 })
-    expect(layout.textureCoordinates).toEqual([
-      0.25, 0, 0.75, 0, 0.25, 1, 0.75, 1,
-    ])
-  })
-
-  test('crops a taller source center-out on the vertical axis', () => {
-    const layout = ditherLayout({ ...square, sourceHeight: 200 })
-    expect(layout.textureCoordinates).toEqual([
-      0, 0.25, 1, 0.25, 0, 0.75, 1, 0.75,
-    ])
+  test('makes every dot a whole number of device pixels', () => {
+    const { columns, cssWidth } = ditherGrid({ ...box, devicePixelRatio: 1.25 })
+    expect((cssWidth * 1.25) / columns).toBeCloseTo(2)
+    expect(cssWidth).toBeGreaterThanOrEqual(box.width)
   })
 })
 
-describe('shouldDrawFrame', () => {
-  test('gates frames to 50ms apart unless reduced motion draws every scheduled frame', () => {
-    expect(shouldDrawFrame(false, 49.9, 0)).toBe(false)
-    expect(shouldDrawFrame(false, 50, 0)).toBe(true)
-    expect(shouldDrawFrame(true, 1, 0)).toBe(true)
+describe('coverCrop', () => {
+  const grid = { columns: 50, rows: 50, cssWidth: 100, cssHeight: 100 }
+
+  test('keeps the middle of a wider source', () => {
+    expect(coverCrop({ width: 200, height: 100 }, grid)).toEqual({
+      x: 50,
+      y: 0,
+      width: 100,
+      height: 100,
+    })
+  })
+
+  test('keeps the middle of a taller source', () => {
+    expect(coverCrop({ width: 100, height: 200 }, grid)).toEqual({
+      x: 0,
+      y: 50,
+      width: 100,
+      height: 100,
+    })
   })
 })
 
 describe('revealProgress', () => {
-  test('stays at zero until the image is uploaded, then ramps over 900ms', () => {
-    const started = Option.some(1000)
-    expect(
-      revealProgress({ uploaded: false, revealStart: started }, false, 1450),
-    ).toBe(0)
-    expect(
-      revealProgress(
-        { uploaded: true, revealStart: Option.none() },
-        false,
-        1450,
-      ),
-    ).toBe(0)
-    expect(
-      revealProgress({ uploaded: true, revealStart: started }, false, 1450),
-    ).toBe(0.5)
-    expect(
-      revealProgress({ uploaded: true, revealStart: started }, false, 3000),
-    ).toBe(1)
-  })
-
-  test('is fully revealed at upload under reduced motion', () => {
-    expect(
-      revealProgress({ uploaded: true, revealStart: Option.none() }, true, 0),
-    ).toBe(1)
-  })
-})
-
-describe('reach and visibility', () => {
-  const container = { top: 0, bottom: 800 }
-
-  test('reaches one container height beyond the visible box', () => {
-    expect(isWithinReach(container, { top: 1599, bottom: 1700 })).toBe(true)
-    expect(isWithinReach(container, { top: 1600, bottom: 1700 })).toBe(false)
-    expect(isWithinReach(container, { top: -900, bottom: -801 })).toBe(false)
-    expect(isWithinReach(container, { top: -900, bottom: -799 })).toBe(true)
-  })
-
-  test('counts a root on screen only when it overlaps the box', () => {
-    expect(isOnScreen(container, { top: 799, bottom: 900 })).toBe(true)
-    expect(isOnScreen(container, { top: 800, bottom: 900 })).toBe(false)
-    expect(isOnScreen(container, { top: -100, bottom: 0 })).toBe(false)
+  test('is zero before the reveal starts and stops at one', () => {
+    expect(revealProgress(Option.none(), 5000)).toBe(0)
+    expect(revealProgress(Option.some(1000), 1350)).toBe(0.5)
+    expect(revealProgress(Option.some(1000), 9000)).toBe(1)
   })
 })

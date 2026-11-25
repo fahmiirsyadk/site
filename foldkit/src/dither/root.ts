@@ -1,6 +1,12 @@
-import { Effect, Exit, Option, Scope } from 'effect'
+import { Effect, FiberHandle, Option, type Scope } from 'effect'
 
-import { acquireFrameLoop, acquireListener, acquireObserver } from './browser'
+import { darkClassName } from '../config'
+import {
+  type FrameOutcome,
+  acquireFrameLoop,
+  acquireListener,
+  acquireObserver,
+} from './browser'
 import {
   ditheredCanvasSelector,
   ditheredSourceSelector,
@@ -11,52 +17,27 @@ import {
   reducedMotionQuery,
 } from './contract'
 import {
-  type Ink,
-  ditherLayout,
-  fallbackInk,
+  type DitherGrid,
+  coverCrop,
+  ditherGrid,
   inkFromProperty,
+  isSameGrid,
   revealProgress,
-  shouldDrawFrame,
 } from './layout'
-import {
-  type DitherPipeline,
-  acquireDitherPipeline,
-  applyLayout,
-  drawFrame,
-  uploadImage,
-} from './webgl'
+import { type DitherRenderer } from './webgl'
 
 export type DitheredRoot = Readonly<{
-  element: HTMLElement
-  hasUploadPending: () => boolean
-  upload: () => void
   setVisible: (visible: boolean) => void
 }>
 
-type Generation = Readonly<{
-  scope: Scope.Closeable
-  pipeline: DitherPipeline
-}>
-
 type RootState = {
-  lastFrame: number
-  revealStart: Option.Option<number>
-  uploadPending: boolean
-  uploaded: boolean
-  visible: boolean
-  ready: boolean
-  lost: boolean
+  maybeGrid: Option.Option<DitherGrid>
+  maybeUploadedGrid: Option.Option<DitherGrid>
+  maybeRevealStart: Option.Option<number>
+  hasFailed: boolean
 }
 
-const inertRoot = (element: HTMLElement): DitheredRoot => ({
-  element,
-  hasUploadPending: () => false,
-  upload: () => undefined,
-  setVisible: () => undefined,
-})
-
-const prefersReducedMotion = (): boolean =>
-  window.matchMedia(reducedMotionQuery).matches
+const inertRoot: DitheredRoot = { setVisible: () => undefined }
 
 const acquireMarker = (element: HTMLElement) =>
   Effect.acquireRelease(
@@ -71,272 +52,191 @@ const acquireMarker = (element: HTMLElement) =>
       }),
   )
 
-const openGeneration = (
-  canvas: HTMLCanvasElement,
-  rootScope: Scope.Scope,
-): Option.Option<Generation> => {
-  const scope = Scope.forkUnsafe(rootScope)
-  const exit = Effect.runSync(
-    Effect.exit(Scope.provide(acquireDitherPipeline(canvas), scope)),
+const showSource = (element: HTMLElement): void => {
+  element.removeAttribute(readyAttribute)
+  element.setAttribute(fallbackAttribute, 'true')
+}
+
+const showCanvas = (element: HTMLElement): void => {
+  element.removeAttribute(fallbackAttribute)
+  element.setAttribute(readyAttribute, 'true')
+}
+
+const measureGrid = (element: HTMLElement): Option.Option<DitherGrid> => {
+  const { width, height } = element.getBoundingClientRect()
+  return width > 0 && height > 0
+    ? Option.some(
+        ditherGrid({
+          width,
+          height,
+          devicePixelRatio: window.devicePixelRatio,
+        }),
+      )
+    : Option.none()
+}
+
+const acquireBitmap = (image: HTMLImageElement, grid: DitherGrid) => {
+  const crop = coverCrop(
+    { width: image.naturalWidth, height: image.naturalHeight },
+    grid,
   )
-  if (Exit.isSuccess(exit)) {
-    return Option.some({ scope, pipeline: exit.value })
-  }
-  Effect.runSync(Scope.close(scope, Exit.void))
-  return Option.none()
+  return Effect.acquireRelease(
+    Effect.tryPromise(() =>
+      createImageBitmap(image, crop.x, crop.y, crop.width, crop.height, {
+        resizeWidth: grid.columns,
+        resizeHeight: grid.rows,
+        resizeQuality: 'high',
+        premultiplyAlpha: 'none',
+      }),
+    ),
+    bitmap => Effect.sync(() => bitmap.close()),
+  )
 }
 
 export const acquireDitheredRoot = (
   element: HTMLElement,
-  requestWork: () => void,
+  maybeRenderer: Option.Option<DitherRenderer>,
 ): Effect.Effect<DitheredRoot, never, Scope.Scope> =>
   Effect.gen(function* () {
-    const rootScope = yield* Scope.Scope
     yield* acquireMarker(element)
 
     const canvas = element.querySelector(ditheredCanvasSelector)
     const image = element.querySelector(ditheredSourceSelector)
+    const target =
+      canvas instanceof HTMLCanvasElement ? canvas.getContext('2d') : null
     if (
-      !(canvas instanceof HTMLCanvasElement) ||
+      Option.isNone(maybeRenderer) ||
+      target === null ||
       !(image instanceof HTMLImageElement)
     ) {
-      element.setAttribute(fallbackAttribute, 'true')
-      return inertRoot(element)
+      showSource(element)
+      return inertRoot
     }
+    const renderer = maybeRenderer.value
+    const maybeTexture = yield* Effect.option(renderer.acquireTexture)
+    if (Option.isNone(maybeTexture)) {
+      showSource(element)
+      return inertRoot
+    }
+    const texture = maybeTexture.value
 
-    const generation: { current: Option.Option<Generation> } = {
-      current: openGeneration(canvas, rootScope),
-    }
-    if (Option.isNone(generation.current)) {
-      element.setAttribute(fallbackAttribute, 'true')
-      return inertRoot(element)
-    }
-
-    const reduceMotion = prefersReducedMotion()
+    const reduceMotion = window.matchMedia(reducedMotionQuery).matches
     const state: RootState = {
-      lastFrame: 0,
-      revealStart: Option.none(),
-      uploadPending: false,
-      uploaded: false,
-      visible: false,
-      ready: false,
-      lost: false,
-    }
-    const ink: { current: Ink } = { current: fallbackInk }
-
-    const loop = yield* acquireFrameLoop(!reduceMotion, timestamp =>
-      renderAt(timestamp),
-    )
-
-    const withPipeline = (run: (pipeline: DitherPipeline) => void): void => {
-      Option.match(generation.current, {
-        onNone: () => undefined,
-        onSome: ({ pipeline }) => run(pipeline),
-      })
+      maybeGrid: Option.none(),
+      maybeUploadedGrid: Option.none(),
+      maybeRevealStart: Option.none(),
+      hasFailed: false,
     }
 
-    const closeGeneration = (): void => {
-      Option.match(generation.current, {
-        onNone: () => undefined,
-        onSome: ({ scope }) => {
-          generation.current = Option.none()
-          Effect.runSync(Scope.close(scope, Exit.void))
-        },
-      })
+    const fail = (): void => {
+      state.hasFailed = true
+      showSource(element)
     }
 
-    const refreshInk = (): void => {
-      ink.current = inkFromProperty(
-        getComputedStyle(element).getPropertyValue(inkProperty),
-      )
-    }
-
-    const markReady = (): void => {
-      if (!state.ready) {
-        state.ready = true
-        element.setAttribute(readyAttribute, 'true')
+    const draw = (grid: DitherGrid, timestamp: number): FrameOutcome => {
+      const isUploaded = Option.isSome(state.maybeUploadedGrid)
+      if (isUploaded && Option.isNone(state.maybeRevealStart)) {
+        state.maybeRevealStart = Option.some(timestamp)
       }
+      const reveal =
+        isUploaded && reduceMotion
+          ? 1
+          : revealProgress(state.maybeRevealStart, timestamp)
+      renderer.draw(target, {
+        grid,
+        texture,
+        time: reduceMotion ? 0 : timestamp / 1000,
+        reveal,
+        ink: inkFromProperty(
+          getComputedStyle(element).getPropertyValue(inkProperty),
+        ),
+        darkPaper: document.documentElement.classList.contains(darkClassName),
+      })
+      showCanvas(element)
+      return reduceMotion || reveal === 1 ? 'Settled' : 'Continue'
     }
 
-    const drawAt = (pipeline: DitherPipeline, timestamp: number): void => {
-      drawFrame(
-        pipeline,
-        reduceMotion ? 0 : timestamp / 1000,
-        revealProgress(
-          { uploaded: state.uploaded, revealStart: state.revealStart },
-          reduceMotion,
-          timestamp,
-        ),
-        ink.current,
+    const loop = yield* acquireFrameLoop(timestamp => {
+      if (state.hasFailed) {
+        return 'Settled'
+      }
+      if (renderer.isLost()) {
+        showSource(element)
+        return 'Settled'
+      }
+      return Option.match(
+        Option.orElse(state.maybeUploadedGrid, () => state.maybeGrid),
+        {
+          onNone: (): FrameOutcome => 'Settled',
+          onSome: grid => draw(grid, timestamp),
+        },
       )
+    })
+
+    const uploading = yield* FiberHandle.make()
+    const runUpload = yield* FiberHandle.runtime(uploading)<never>()
+
+    const upload = (grid: DitherGrid) =>
+      Effect.scoped(
+        acquireBitmap(image, grid).pipe(
+          Effect.flatMap(bitmap =>
+            Effect.try(() => renderer.upload(texture, bitmap)),
+          ),
+        ),
+      ).pipe(
+        Effect.match({
+          onFailure: fail,
+          onSuccess: () => {
+            state.maybeUploadedGrid = Option.some(grid)
+            loop.invalidate()
+          },
+        }),
+      )
+
+    const prepare = (): void => {
+      if (image.complete && image.naturalWidth > 0) {
+        Option.map(state.maybeGrid, grid => runUpload(upload(grid)))
+      }
     }
 
     const resize = (): void => {
-      const rect = element.getBoundingClientRect()
-      if (rect.width <= 0 || rect.height <= 0) {
+      const maybeGrid = measureGrid(element)
+      const isUnchanged = Option.makeEquivalence(isSameGrid)(
+        state.maybeGrid,
+        maybeGrid,
+      )
+      if (isUnchanged) {
         return
       }
-      withPipeline(pipeline => {
-        applyLayout(
-          pipeline,
-          ditherLayout({
-            width: rect.width,
-            height: rect.height,
-            devicePixelRatio: window.devicePixelRatio,
-            sourceWidth:
-              image.naturalWidth > 0 ? image.naturalWidth : rect.width,
-            sourceHeight:
-              image.naturalHeight > 0 ? image.naturalHeight : rect.height,
-          }),
-        )
-      })
+      state.maybeGrid = maybeGrid
+      loop.invalidate()
+      prepare()
     }
 
-    const redrawNow = (): void => {
-      const rect = element.getBoundingClientRect()
-      if (state.lost || rect.width <= 0 || rect.height <= 0) {
-        return
-      }
-      const timestamp = performance.now()
-      state.revealStart =
-        Option.isNone(state.revealStart) && state.uploaded && state.visible
-          ? Option.some(timestamp)
-          : state.revealStart
-      state.lastFrame = timestamp
-      withPipeline(pipeline => {
-        drawAt(pipeline, timestamp)
-        markReady()
-      })
-    }
-
-    const renderAt = (timestamp: number): void => {
-      if (
-        state.lost ||
-        !state.ready ||
-        !shouldDrawFrame(reduceMotion, timestamp, state.lastFrame)
-      ) {
-        return
-      }
-      state.lastFrame = timestamp
-      withPipeline(pipeline => drawAt(pipeline, timestamp))
-    }
-
-    const queueImage = (): void => {
-      state.uploadPending = true
-      requestWork()
-    }
-
-    const upload = (): void => {
-      if (!state.uploadPending) {
-        return
-      }
-      state.uploadPending = false
-      if (
-        state.lost ||
-        !element.isConnected ||
-        image.naturalWidth <= 0 ||
-        image.naturalHeight <= 0
-      ) {
-        return
-      }
-      if (element.getBoundingClientRect().height === 0) {
-        element.style.aspectRatio = `${image.naturalWidth} / ${image.naturalHeight}`
-      }
-      canvas.style.aspectRatio = `${image.naturalWidth} / ${image.naturalHeight}`
-      withPipeline(pipeline => {
-        uploadImage(pipeline, image)
-        state.uploaded = true
-      })
-      resize()
-      redrawNow()
-      if (!reduceMotion) {
-        loop.invalidate()
-      }
-    }
-
-    const setVisible = (visible: boolean): void => {
-      if (state.visible === visible) {
-        return
-      }
-      state.visible = visible
-      loop.setVisible(visible)
-      if (visible) {
-        redrawNow()
-      }
-    }
-
-    const loseContext = (event: Event): void => {
-      if (state.lost) {
-        return
-      }
-      event.preventDefault()
-      state.lost = true
-      state.lastFrame = 0
-      state.revealStart = Option.none()
-      state.uploaded = false
-      state.ready = false
-      loop.cancel()
-      closeGeneration()
-      element.removeAttribute(readyAttribute)
-      element.setAttribute(fallbackAttribute, 'true')
-    }
-
-    const restoreContext = (): void => {
-      if (!state.lost) {
-        return
-      }
-      Option.match(openGeneration(canvas, rootScope), {
-        onNone: () => undefined,
-        onSome: opened => {
-          generation.current = Option.some(opened)
-          state.lost = false
-          state.lastFrame = 0
-          state.uploaded = false
-          element.removeAttribute(fallbackAttribute)
-          refreshInk()
-          if (image.complete) {
-            queueImage()
-          }
-        },
-      })
-    }
-
-    yield* acquireListener(image, 'load', () => queueImage())
-    yield* acquireListener(canvas, 'webglcontextlost', loseContext)
-    yield* acquireListener(canvas, 'webglcontextrestored', restoreContext)
+    yield* acquireListener(image, 'load', () => {
+      state.hasFailed = false
+      state.maybeGrid = measureGrid(element)
+      prepare()
+    })
+    yield* acquireListener(image, 'error', fail)
 
     const resizeObserver = yield* acquireObserver(
-      () =>
-        new ResizeObserver(() => {
-          resize()
-          redrawNow()
-        }),
+      () => new ResizeObserver(resize),
     )
     resizeObserver.observe(element)
 
     const themeObserver = yield* acquireObserver(
-      () =>
-        new MutationObserver(() => {
-          refreshInk()
-          renderAt(performance.now())
-        }),
+      () => new MutationObserver(() => loop.invalidate()),
     )
-    themeObserver.observe(document.documentElement, { attributes: true })
+    themeObserver.observe(document.documentElement, {
+      attributeFilter: ['class'],
+    })
 
-    refreshInk()
+    const hasFailedAlready = image.complete && image.naturalWidth === 0
+    if (hasFailedAlready) {
+      fail()
+    }
     resize()
-    redrawNow()
-    if (!reduceMotion) {
-      loop.invalidate()
-    }
-    if (image.complete) {
-      queueImage()
-    }
 
-    return {
-      element,
-      hasUploadPending: () => state.uploadPending,
-      upload,
-      setVisible,
-    }
+    return { setVisible: loop.setVisible }
   })

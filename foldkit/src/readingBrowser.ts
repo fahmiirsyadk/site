@@ -3,6 +3,7 @@ import { Render } from 'foldkit'
 
 import { contentScrollSelector } from './config'
 import {
+  type FrameOutcome,
   acquireFrameLoop,
   acquireListener,
   acquireObserver,
@@ -73,7 +74,7 @@ export const readingProgressStream: Stream.Stream<ReadingProgress> =
         return progress
       }
 
-      const draw = (): void => {
+      const draw = (): FrameOutcome => {
         const range = Math.max(0, root.scrollHeight - root.clientHeight)
         const progress: ReadingProgress = {
           percent: scrollPercentage(root.scrollTop, range),
@@ -87,9 +88,10 @@ export const readingProgressStream: Stream.Stream<ReadingProgress> =
           state.emitted = Option.some(progress)
           Queue.offerUnsafe(queue, progress)
         }
+        return 'Settled'
       }
 
-      const frame = yield* acquireFrameLoop(false, draw)
+      const frame = yield* acquireFrameLoop(draw)
       const invalidateLayout = (): void => {
         state.measured = Option.none()
         frame.invalidate()

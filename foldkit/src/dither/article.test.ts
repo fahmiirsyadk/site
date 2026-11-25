@@ -23,6 +23,12 @@ const mountArticle = (): HTMLElement => {
   if (article === null) {
     throw new Error('article fixture missing')
   }
+  article.querySelectorAll('img').forEach(image => {
+    Object.defineProperty(image, 'complete', {
+      configurable: true,
+      value: false,
+    })
+  })
   return article
 }
 
@@ -37,10 +43,7 @@ const recordingWebGl = () => {
       getShaderParameter: () => true,
       createProgram: () => ({}),
       getProgramParameter: () => true,
-      getAttribLocation: (_program: unknown, name: unknown) =>
-        name === 'a_position' ? 0 : 1,
       createTexture: () => ({}),
-      createBuffer: () => ({}),
       getUniformLocation: () => ({}),
       isContextLost: () => false,
       getExtension: () => ({ loseContext: () => calls.push('loseContext') }),
@@ -67,12 +70,83 @@ const recordingWebGl = () => {
 
 const originalGetContext = HTMLCanvasElement.prototype.getContext
 
-const stubCanvasContext = (context: unknown): void => {
+const stubContexts = (gl: unknown): void => {
   Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
     configurable: true,
     writable: true,
-    value: () => context,
+    value(this: HTMLCanvasElement, kind: string) {
+      return kind === '2d'
+        ? {
+            canvas: this,
+            clearRect: () => undefined,
+            drawImage: () => undefined,
+          }
+        : gl
+    },
   })
+}
+
+const observers: Array<FakeIntersectionObserver> = []
+
+class FakeIntersectionObserver {
+  readonly targets = new Set<Element>()
+  readonly options: IntersectionObserverInit | undefined
+  readonly callback: IntersectionObserverCallback
+
+  constructor(
+    callback: IntersectionObserverCallback,
+    options?: IntersectionObserverInit,
+  ) {
+    this.callback = callback
+    this.options = options
+    observers.push(this)
+  }
+
+  observe(element: Element): void {
+    this.targets.add(element)
+  }
+
+  unobserve(element: Element): void {
+    this.targets.delete(element)
+  }
+
+  disconnect(): void {
+    this.targets.clear()
+  }
+}
+
+const report = (element: Element, isIntersecting: boolean): void => {
+  observers
+    .filter(observer => observer.targets.has(element))
+    .forEach(observer => {
+      Reflect.apply(observer.callback, observer, [
+        [{ target: element, isIntersecting }],
+      ])
+    })
+}
+
+const comeIntoView = (elements: ReadonlyArray<Element>): void => {
+  elements.forEach(element => {
+    report(element, true)
+    report(element, true)
+  })
+}
+
+const finishLoading = (image: Element): void => {
+  Object.defineProperties(image, {
+    complete: { configurable: true, value: true },
+    naturalWidth: { configurable: true, value: 800 },
+    naturalHeight: { configurable: true, value: 600 },
+  })
+  image.dispatchEvent(new Event('load'))
+}
+
+const sourceOf = (root: Element | undefined): Element => {
+  const image = root?.querySelector('img')
+  if (image === null || image === undefined) {
+    throw new Error('image missing')
+  }
+  return image
 }
 
 let scope: Scope.Closeable
@@ -88,10 +162,16 @@ const detach = (): void => {
 
 beforeEach(() => {
   vi.restoreAllMocks()
+  observers.length = 0
+  vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver)
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(0, 0, 400, 300),
+  )
 })
 
 afterEach(() => {
   detach()
+  vi.unstubAllGlobals()
   Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
     configurable: true,
     writable: true,
@@ -99,99 +179,121 @@ afterEach(() => {
   })
 })
 
+const attributesOf = (
+  article: Element,
+  name: string,
+): ReadonlyArray<string | null> =>
+  rootsIn(article).map(root => root.getAttribute(name))
+
 describe('without WebGL', () => {
-  test('marks every root as fallback so the source image is revealed', async () => {
-    stubCanvasContext(null)
+  test('reveals every source image', () => {
+    stubContexts(null)
     const article = mountArticle()
     attach(article)
-    await vi.waitFor(() => {
-      expect(
-        rootsIn(article).map(root => root.getAttribute('data-dither-fallback')),
-      ).toEqual(['true', 'true'])
-    })
+    comeIntoView(rootsIn(article))
 
-    const roots = rootsIn(article)
-    roots.forEach(root => {
-      expect(root.getAttribute('data-dither-initialized')).toBe('true')
-      expect(root.getAttribute('data-dither-fallback')).toBe('true')
-      expect(root.getAttribute('data-dither-ready')).toBeNull()
-    })
+    expect(attributesOf(article, 'data-dither-fallback')).toEqual([
+      'true',
+      'true',
+    ])
+    expect(attributesOf(article, 'data-dither-ready')).toEqual([null, null])
   })
 })
 
 describe('with WebGL', () => {
-  beforeEach(() => {
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
-      new DOMRect(0, 0, 400, 300),
-    )
-  })
-
-  test('reports ready once the first frame is drawn', async () => {
-    const { gl } = recordingWebGl()
-    stubCanvasContext(gl)
+  const mountInView = () => {
+    const recording = recordingWebGl()
+    stubContexts(recording.gl)
     const article = mountArticle()
     attach(article)
-    await vi.waitFor(() => {
-      expect(
-        rootsIn(article).map(root => root.getAttribute('data-dither-ready')),
-      ).toEqual(['true', 'true'])
-    })
+    comeIntoView(rootsIn(article))
+    return { ...recording, article }
+  }
 
-    rootsIn(article).forEach(root => {
-      expect(root.getAttribute('data-dither-ready')).toBe('true')
-      expect(root.getAttribute('data-dither-fallback')).toBeNull()
-    })
-  })
-
-  test('reveals the source image when the context is lost and hides the canvas', async () => {
-    const { gl } = recordingWebGl()
-    stubCanvasContext(gl)
-    const article = mountArticle()
-    attach(article)
-    await vi.waitFor(() => {
-      expect(rootsIn(article)[0]?.getAttribute('data-dither-ready')).toBe(
+  const ready = (article: Element) =>
+    vi.waitFor(() => {
+      expect(attributesOf(article, 'data-dither-ready')).toEqual([
         'true',
-      )
+        'true',
+      ])
     })
 
-    const [cover] = rootsIn(article)
-    const canvas = cover?.querySelector('canvas')
-    if (canvas === null || canvas === undefined) {
-      throw new Error('canvas missing')
-    }
-    const lost = new Event('webglcontextlost', { cancelable: true })
-    canvas.dispatchEvent(lost)
+  test('covers an image that is still loading', async () => {
+    const { article } = mountInView()
+    await ready(article)
 
-    expect(lost.defaultPrevented).toBe(true)
+    expect(attributesOf(article, 'data-dither-fallback')).toEqual([null, null])
+  })
+
+  test('leaves an image out of reach alone', () => {
+    const { gl, calls } = recordingWebGl()
+    stubContexts(gl)
+    const article = mountArticle()
+    attach(article)
+    rootsIn(article).forEach(root => report(root, false))
+
+    expect(calls).toEqual([])
+    expect(attributesOf(article, 'data-dither-initialized')).toEqual([
+      null,
+      null,
+    ])
+  })
+
+  test('stops drawing once the image has been revealed', async () => {
+    const close = vi.fn()
+    vi.stubGlobal('createImageBitmap', () => Promise.resolve({ close }))
+    const { article, calls } = mountInView()
+    const [cover, inline] = rootsIn(article)
+    inline?.remove()
+    finishLoading(sourceOf(cover))
+    await vi.waitFor(() => expect(close).toHaveBeenCalled())
+    await new Promise(resolve => setTimeout(resolve, 900))
+    const drawn = calls.filter(call => call === 'drawArrays').length
+    await new Promise(resolve => setTimeout(resolve, 200))
+
+    expect(drawn).toBeGreaterThan(0)
+    expect(calls.filter(call => call === 'drawArrays')).toHaveLength(drawn)
+  })
+
+  test('reveals the source image when its pixels cannot be read', async () => {
+    vi.stubGlobal('createImageBitmap', () =>
+      Promise.reject(new Error('unreadable')),
+    )
+    const { article } = mountInView()
+    const [cover] = rootsIn(article)
+    finishLoading(sourceOf(cover))
+
+    await vi.waitFor(() => {
+      expect(cover?.getAttribute('data-dither-fallback')).toBe('true')
+    })
+  })
+
+  test('leaves an image that failed to load to the browser', async () => {
+    const { article } = mountInView()
+    await ready(article)
+    const [cover] = rootsIn(article)
+    sourceOf(cover).dispatchEvent(new Event('error'))
+    await new Promise(resolve => setTimeout(resolve, 100))
+
     expect(cover?.getAttribute('data-dither-fallback')).toBe('true')
     expect(cover?.getAttribute('data-dither-ready')).toBeNull()
   })
 
-  test('releases GL objects, the context, observers and marker attributes on unmount', async () => {
-    const { gl, calls } = recordingWebGl()
-    stubCanvasContext(gl)
-    const disconnect = vi.spyOn(IntersectionObserver.prototype, 'disconnect')
-    const article = mountArticle()
-    attach(article)
-    await vi.waitFor(() => {
-      expect(
-        rootsIn(article).map(root => root.getAttribute('data-dither-ready')),
-      ).toEqual(['true', 'true'])
-    })
-    expect(calls.filter(call => call === 'createTexture')).toHaveLength(4)
-    expect(calls).not.toContain('deleteTexture')
+  test('draws every image with one context and releases it on unmount', async () => {
+    const { article, calls } = mountInView()
+    await ready(article)
+    expect(calls.filter(call => call === 'linkProgram')).toHaveLength(1)
 
     detach()
 
-    expect(calls.filter(call => call === 'deleteTexture')).toHaveLength(4)
-    expect(calls.filter(call => call === 'deleteBuffer')).toHaveLength(4)
-    expect(calls.filter(call => call === 'deleteProgram')).toHaveLength(2)
-    expect(calls.filter(call => call === 'deleteShader')).toHaveLength(4)
-    expect(calls.filter(call => call === 'loseContext')).toHaveLength(2)
-    expect(disconnect).toHaveBeenCalled()
-    rootsIn(article).forEach(root => {
-      expect(root.hasAttribute('data-dither-initialized')).toBe(false)
-      expect(root.hasAttribute('data-dither-ready')).toBe(false)
-    })
+    expect(calls.filter(call => call === 'deleteTexture')).toHaveLength(2)
+    expect(calls.filter(call => call === 'deleteProgram')).toHaveLength(1)
+    expect(calls.filter(call => call === 'deleteShader')).toHaveLength(2)
+    expect(calls.filter(call => call === 'loseContext')).toHaveLength(1)
+    expect(attributesOf(article, 'data-dither-initialized')).toEqual([
+      null,
+      null,
+    ])
+    expect(attributesOf(article, 'data-dither-ready')).toEqual([null, null])
   })
 })

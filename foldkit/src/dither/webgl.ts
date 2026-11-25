@@ -1,40 +1,38 @@
 import { Data, Effect, Option, type Scope } from 'effect'
 
-import {
-  type DitherLayout,
-  type Ink,
-  bayerMatrix,
-  quadVertices,
-} from './layout'
-import { ditheredImageShaders } from './shaders'
+import { type DitherGrid, type Ink } from './layout'
+import { imageShaders } from './shaders'
 
 export type DitherUnavailableReason =
   | 'NoContext'
   | 'ShaderFailed'
   | 'ProgramFailed'
-  | 'MissingAttribute'
   | 'ResourceFailed'
 
 export class DitherUnavailable extends Data.TaggedError('DitherUnavailable')<{
   readonly reason: DitherUnavailableReason
 }> {}
 
-export type DitherPipeline = Readonly<{
-  canvas: HTMLCanvasElement
-  gl: WebGLRenderingContext
-  program: WebGLProgram
-  imageTexture: WebGLTexture
-  textureBuffer: WebGLBuffer
-  textureCoordinateLocation: number
-  resolutionLocation: WebGLUniformLocation | null
-  timeLocation: WebGLUniformLocation | null
-  revealLocation: WebGLUniformLocation | null
-  inkLocation: WebGLUniformLocation | null
+export type DitherFrame = Readonly<{
+  grid: DitherGrid
+  texture: WebGLTexture
+  time: number
+  reveal: number
+  ink: Ink
+  darkPaper: boolean
+}>
+
+export type DitherRenderer = Readonly<{
+  isLost: () => boolean
+  acquireTexture: Effect.Effect<WebGLTexture, DitherUnavailable, Scope.Scope>
+  upload: (texture: WebGLTexture, image: TexImageSource) => void
+  draw: (target: CanvasRenderingContext2D, frame: DitherFrame) => void
 }>
 
 const contextAttributes: WebGLContextAttributes = {
   alpha: true,
-  premultipliedAlpha: false,
+  antialias: false,
+  depth: false,
 }
 
 const requireSome = <A>(
@@ -52,7 +50,7 @@ const requireNonNull = <A>(
 ): Effect.Effect<A, DitherUnavailable> =>
   requireSome(Option.fromNullishOr(value), reason)
 
-const releaseContext = (gl: WebGLRenderingContext): void => {
+const releaseContext = (gl: WebGL2RenderingContext): void => {
   if (!gl.isContextLost()) {
     gl.getExtension('WEBGL_lose_context')?.loseContext()
   }
@@ -60,14 +58,14 @@ const releaseContext = (gl: WebGLRenderingContext): void => {
 
 const acquireContext = (canvas: HTMLCanvasElement) =>
   Effect.acquireRelease(
-    Effect.sync(() => canvas.getContext('webgl', contextAttributes)).pipe(
+    Effect.sync(() => canvas.getContext('webgl2', contextAttributes)).pipe(
       Effect.flatMap(context => requireNonNull(context, 'NoContext')),
     ),
     gl => Effect.sync(() => releaseContext(gl)),
   )
 
 const compileShader = (
-  gl: WebGLRenderingContext,
+  gl: WebGL2RenderingContext,
   type: number,
   source: string,
 ): Option.Option<WebGLShader> => {
@@ -80,16 +78,13 @@ const compileShader = (
   if (gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
     return Option.some(shader)
   }
-  console.error(
-    'dithered-image shader failed to compile',
-    gl.getShaderInfoLog(shader),
-  )
+  console.error('dither shader failed to compile', gl.getShaderInfoLog(shader))
   gl.deleteShader(shader)
   return Option.none()
 }
 
 const acquireShader = (
-  gl: WebGLRenderingContext,
+  gl: WebGL2RenderingContext,
   type: number,
   source: string,
 ) =>
@@ -101,7 +96,7 @@ const acquireShader = (
   )
 
 const linkProgram = (
-  gl: WebGLRenderingContext,
+  gl: WebGL2RenderingContext,
   vertexShader: WebGLShader,
   fragmentShader: WebGLShader,
 ): Option.Option<WebGLProgram> => {
@@ -115,16 +110,13 @@ const linkProgram = (
   if (gl.getProgramParameter(program, gl.LINK_STATUS)) {
     return Option.some(program)
   }
-  console.error(
-    'dithered-image program failed to link',
-    gl.getProgramInfoLog(program),
-  )
+  console.error('dither program failed to link', gl.getProgramInfoLog(program))
   gl.deleteProgram(program)
   return Option.none()
 }
 
 const acquireProgram = (
-  gl: WebGLRenderingContext,
+  gl: WebGL2RenderingContext,
   vertexShader: WebGLShader,
   fragmentShader: WebGLShader,
 ) =>
@@ -135,20 +127,7 @@ const acquireProgram = (
     program => Effect.sync(() => gl.deleteProgram(program)),
   )
 
-const acquireAttributeLocation = (
-  gl: WebGLRenderingContext,
-  program: WebGLProgram,
-  name: string,
-) =>
-  Effect.sync(() => gl.getAttribLocation(program, name)).pipe(
-    Effect.flatMap(location =>
-      location < 0
-        ? Effect.fail(new DitherUnavailable({ reason: 'MissingAttribute' }))
-        : Effect.succeed(location),
-    ),
-  )
-
-const acquireTexture = (gl: WebGLRenderingContext) =>
+const acquireTexture = (gl: WebGL2RenderingContext) =>
   Effect.acquireRelease(
     Effect.sync(() => gl.createTexture()).pipe(
       Effect.flatMap(texture => requireNonNull(texture, 'ResourceFailed')),
@@ -156,57 +135,17 @@ const acquireTexture = (gl: WebGLRenderingContext) =>
     texture => Effect.sync(() => gl.deleteTexture(texture)),
   )
 
-const acquireBuffer = (gl: WebGLRenderingContext) =>
-  Effect.acquireRelease(
-    Effect.sync(() => gl.createBuffer()).pipe(
-      Effect.flatMap(buffer => requireNonNull(buffer, 'ResourceFailed')),
-    ),
-    buffer => Effect.sync(() => gl.deleteBuffer(buffer)),
-  )
-
-const setupPipeline = (
-  gl: WebGLRenderingContext,
-  program: WebGLProgram,
-  resources: Readonly<{
-    position: number
-    textureCoordinate: number
-    imageTexture: WebGLTexture
-    bayerTexture: WebGLTexture
-    positionBuffer: WebGLBuffer
-    textureBuffer: WebGLBuffer
-  }>,
+const prepareTexture = (
+  gl: WebGL2RenderingContext,
+  texture: WebGLTexture,
 ): void => {
-  gl.useProgram(program)
-  gl.bindBuffer(gl.ARRAY_BUFFER, resources.positionBuffer)
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(quadVertices), gl.STATIC_DRAW)
-  gl.enableVertexAttribArray(resources.position)
-  gl.vertexAttribPointer(resources.position, 2, gl.FLOAT, false, 0, 0)
-  gl.bindBuffer(gl.ARRAY_BUFFER, resources.textureBuffer)
-  gl.enableVertexAttribArray(resources.textureCoordinate)
-  gl.activeTexture(gl.TEXTURE1)
-  gl.bindTexture(gl.TEXTURE_2D, resources.bayerTexture)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
-  gl.texImage2D(
+  gl.bindTexture(gl.TEXTURE_2D, texture)
+  gl.texParameteri(
     gl.TEXTURE_2D,
-    0,
-    gl.LUMINANCE,
-    4,
-    4,
-    0,
-    gl.LUMINANCE,
-    gl.UNSIGNED_BYTE,
-    new Uint8Array(bayerMatrix),
+    gl.TEXTURE_MIN_FILTER,
+    gl.NEAREST_MIPMAP_NEAREST,
   )
-  gl.uniform1i(gl.getUniformLocation(program, 'u_bayer'), 1)
-  gl.activeTexture(gl.TEXTURE0)
-  gl.bindTexture(gl.TEXTURE_2D, resources.imageTexture)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
   gl.texImage2D(
     gl.TEXTURE_2D,
     0,
@@ -218,112 +157,89 @@ const setupPipeline = (
     gl.UNSIGNED_BYTE,
     null,
   )
-  gl.uniform1i(gl.getUniformLocation(program, 'u_image'), 0)
 }
 
-export const acquireDitherPipeline = (
-  canvas: HTMLCanvasElement,
-): Effect.Effect<DitherPipeline, DitherUnavailable, Scope.Scope> =>
-  Effect.gen(function* () {
-    const gl = yield* acquireContext(canvas)
-    const vertexShader = yield* acquireShader(
-      gl,
-      gl.VERTEX_SHADER,
-      ditheredImageShaders.vertex,
-    )
-    const fragmentShader = yield* acquireShader(
-      gl,
-      gl.FRAGMENT_SHADER,
-      ditheredImageShaders.fragment,
-    )
-    const program = yield* acquireProgram(gl, vertexShader, fragmentShader)
-    const position = yield* acquireAttributeLocation(gl, program, 'a_position')
-    const textureCoordinate = yield* acquireAttributeLocation(
-      gl,
-      program,
-      'a_texCoord',
-    )
-    const imageTexture = yield* acquireTexture(gl)
-    const bayerTexture = yield* acquireTexture(gl)
-    const positionBuffer = yield* acquireBuffer(gl)
-    const textureBuffer = yield* acquireBuffer(gl)
-    setupPipeline(gl, program, {
-      position,
-      textureCoordinate,
-      imageTexture,
-      bayerTexture,
-      positionBuffer,
-      textureBuffer,
-    })
-    return {
-      canvas,
-      gl,
-      program,
-      imageTexture,
-      textureBuffer,
-      textureCoordinateLocation: textureCoordinate,
-      resolutionLocation: gl.getUniformLocation(program, 'u_resolution'),
-      timeLocation: gl.getUniformLocation(program, 'u_time'),
-      revealLocation: gl.getUniformLocation(program, 'u_reveal'),
-      inkLocation: gl.getUniformLocation(program, 'u_ink'),
-    }
-  })
-
-export const uploadImage = (
-  pipeline: DitherPipeline,
-  image: HTMLImageElement,
-): void => {
-  const { gl } = pipeline
-  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1)
-  gl.bindTexture(gl.TEXTURE_2D, pipeline.imageTexture)
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
+const coverGrid = (canvas: HTMLCanvasElement, grid: DitherGrid): void => {
+  if (canvas.width < grid.columns) {
+    canvas.width = grid.columns
+  }
+  if (canvas.height < grid.rows) {
+    canvas.height = grid.rows
+  }
 }
 
-export const applyLayout = (
-  pipeline: DitherPipeline,
-  layout: DitherLayout,
+const copyDots = (
+  surface: HTMLCanvasElement,
+  target: CanvasRenderingContext2D,
+  { columns, rows, cssWidth, cssHeight }: DitherGrid,
 ): void => {
-  const { gl, canvas } = pipeline
-  if (canvas.width !== layout.canvasWidth) {
-    canvas.width = layout.canvasWidth
+  const { canvas } = target
+  if (canvas.width !== columns || canvas.height !== rows) {
+    canvas.width = columns
+    canvas.height = rows
   }
-  if (canvas.height !== layout.canvasHeight) {
-    canvas.height = layout.canvasHeight
-  }
-  canvas.style.width = `${layout.cssWidth}px`
-  canvas.style.height = `${layout.cssHeight}px`
-  gl.viewport(0, 0, layout.canvasWidth, layout.canvasHeight)
-  gl.uniform2f(
-    pipeline.resolutionLocation,
-    layout.canvasWidth,
-    layout.canvasHeight,
-  )
-  gl.bindBuffer(gl.ARRAY_BUFFER, pipeline.textureBuffer)
-  gl.bufferData(
-    gl.ARRAY_BUFFER,
-    new Float32Array(layout.textureCoordinates),
-    gl.STATIC_DRAW,
-  )
-  gl.vertexAttribPointer(
-    pipeline.textureCoordinateLocation,
-    2,
-    gl.FLOAT,
-    false,
+  canvas.style.width = `${cssWidth}px`
+  canvas.style.height = `${cssHeight}px`
+  target.clearRect(0, 0, columns, rows)
+  target.drawImage(
+    surface,
+    0,
+    surface.height - rows,
+    columns,
+    rows,
     0,
     0,
+    columns,
+    rows,
   )
 }
 
-export const drawFrame = (
-  pipeline: DitherPipeline,
-  time: number,
-  reveal: number,
-  ink: Ink,
-): void => {
-  const { gl } = pipeline
-  gl.useProgram(pipeline.program)
-  gl.uniform1f(pipeline.timeLocation, time)
-  gl.uniform1f(pipeline.revealLocation, reveal)
-  gl.uniform3f(pipeline.inkLocation, ink.red, ink.green, ink.blue)
-  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
-}
+export const acquireDitherRenderer: Effect.Effect<
+  DitherRenderer,
+  DitherUnavailable,
+  Scope.Scope
+> = Effect.gen(function* () {
+  const surface = document.createElement('canvas')
+  const gl = yield* acquireContext(surface)
+  const vertexShader = yield* acquireShader(
+    gl,
+    gl.VERTEX_SHADER,
+    imageShaders.vertex,
+  )
+  const fragmentShader = yield* acquireShader(
+    gl,
+    gl.FRAGMENT_SHADER,
+    imageShaders.fragment,
+  )
+  const program = yield* acquireProgram(gl, vertexShader, fragmentShader)
+  const gridLocation = gl.getUniformLocation(program, 'u_grid')
+  const timeLocation = gl.getUniformLocation(program, 'u_time')
+  const revealLocation = gl.getUniformLocation(program, 'u_reveal')
+  const inkLocation = gl.getUniformLocation(program, 'u_ink')
+  const darkPaperLocation = gl.getUniformLocation(program, 'u_darkPaper')
+  gl.useProgram(program)
+
+  return {
+    isLost: () => gl.isContextLost(),
+    acquireTexture: acquireTexture(gl).pipe(
+      Effect.tap(texture => Effect.sync(() => prepareTexture(gl, texture))),
+    ),
+    upload: (texture, image) => {
+      gl.bindTexture(gl.TEXTURE_2D, texture)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
+      gl.generateMipmap(gl.TEXTURE_2D)
+    },
+    draw: (target, { grid, texture, time, reveal, ink, darkPaper }) => {
+      coverGrid(surface, grid)
+      gl.viewport(0, 0, grid.columns, grid.rows)
+      gl.bindTexture(gl.TEXTURE_2D, texture)
+      gl.uniform2i(gridLocation, grid.columns, grid.rows)
+      gl.uniform1f(timeLocation, time)
+      gl.uniform1f(revealLocation, reveal)
+      gl.uniform3f(inkLocation, ink.red, ink.green, ink.blue)
+      gl.uniform1f(darkPaperLocation, darkPaper ? 1 : 0)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      copyDots(surface, target, grid)
+    },
+  }
+})

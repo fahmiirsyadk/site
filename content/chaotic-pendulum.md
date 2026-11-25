@@ -3,7 +3,7 @@ title: Chaotic pendulum
 date: "2026-06-22T06:30:00+07:00"
 slug: chaotic-pendulum
 section: thought
-banner: "/assets/banners/pendulum.png"
+banner: "/assets/banners/pendulum.webp"
 status: published
 tags: ["life", "thought"]
 ogTitle: "Chaotic Pendulum: Compassion, Judgment, and the Room That Won't Sit Still"

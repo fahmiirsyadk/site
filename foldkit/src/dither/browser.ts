@@ -25,16 +25,16 @@ export const acquireObserver = <Observer extends { disconnect(): void }>(
     }),
   )
 
+export type FrameOutcome = 'Continue' | 'Settled'
+
 export type FrameLoop = Readonly<{
   invalidate: () => void
   setVisible: (visible: boolean) => void
-  cancel: () => void
   dispose: () => void
 }>
 
 const makeFrameLoop = (
-  continuous: boolean,
-  draw: (timestamp: number) => void,
+  draw: (timestamp: number) => FrameOutcome,
 ): FrameLoop => {
   const state: {
     alive: boolean
@@ -53,8 +53,7 @@ const makeFrameLoop = (
   const tick = (timestamp: number): void => {
     state.maybePending = Option.none()
     if (state.alive && state.visible) {
-      draw(timestamp)
-      if (continuous) {
+      if (draw(timestamp) === 'Continue') {
         invalidate()
       }
     }
@@ -76,7 +75,6 @@ const makeFrameLoop = (
         cancel()
       }
     },
-    cancel,
     dispose: () => {
       state.alive = false
       state.visible = false
@@ -85,12 +83,9 @@ const makeFrameLoop = (
   }
 }
 
-export const acquireFrameLoop = (
-  continuous: boolean,
-  draw: (timestamp: number) => void,
-) =>
+export const acquireFrameLoop = (draw: (timestamp: number) => FrameOutcome) =>
   Effect.acquireRelease(
-    Effect.sync(() => makeFrameLoop(continuous, draw)),
+    Effect.sync(() => makeFrameLoop(draw)),
     loop =>
       Effect.sync(() => {
         loop.dispose()

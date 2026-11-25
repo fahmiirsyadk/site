@@ -53,6 +53,7 @@ const coverView = (
           h.Src(banner),
           h.Alt(post.title),
           h.Loading('eager'),
+          h.Fetchpriority('high'),
           h.Class('post-cover-media'),
         ]),
       ],
@@ -69,6 +70,7 @@ const coverView = (
         h.Alt(post.title),
         h.DataAttribute('dithered-source', ''),
         h.Loading('eager'),
+        h.Fetchpriority('high'),
         h.Class(
           'dithered-image-source absolute inset-0 h-full w-full object-cover',
         ),
@@ -76,7 +78,7 @@ const coverView = (
       h.canvas([
         h.AriaHidden(true),
         h.DataAttribute('dithered-canvas', ''),
-        h.Class('cover-canvas block h-full w-full'),
+        h.Class('cover-canvas block'),
       ]),
     ],
   )

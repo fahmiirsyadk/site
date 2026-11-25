@@ -1,7 +1,7 @@
-import ditheredImageFragment from '../../../shaders/dithered-image.frag?raw'
-import ditheredImageVertex from '../../../shaders/dithered-image.vert?raw'
+import imageFragment from './shaders/image.frag?raw'
+import imageVertex from './shaders/image.vert?raw'
 
-export const ditheredImageShaders = {
-  vertex: ditheredImageVertex,
-  fragment: ditheredImageFragment,
+export const imageShaders = {
+  vertex: imageVertex,
+  fragment: imageFragment,
 }

@@ -2,35 +2,33 @@ import { Option } from 'effect'
 
 export type Ink = Readonly<{ red: number; green: number; blue: number }>
 
-export type RasterBox = Readonly<{
+export type DitherBox = Readonly<{
   width: number
   height: number
   devicePixelRatio: number
-  sourceWidth: number
-  sourceHeight: number
 }>
 
-export type DitherLayout = Readonly<{
-  canvasWidth: number
-  canvasHeight: number
+export type DitherGrid = Readonly<{
+  columns: number
+  rows: number
   cssWidth: number
   cssHeight: number
-  textureCoordinates: ReadonlyArray<number>
 }>
 
-export type VerticalSpan = Readonly<{ top: number; bottom: number }>
+export type SourceSize = Readonly<{ width: number; height: number }>
+
+export type Crop = Readonly<{
+  x: number
+  y: number
+  width: number
+  height: number
+}>
 
 export const fallbackInk: Ink = { red: 1, green: 75 / 255, blue: 38 / 255 }
 
-const frameIntervalMilliseconds = 50
+const revealDurationMilliseconds = 700
 
-const revealDurationMilliseconds = 900
-
-export const quadVertices: ReadonlyArray<number> = [-1, -1, 1, -1, -1, 1, 1, 1]
-
-export const bayerMatrix: ReadonlyArray<number> = [
-  0, 192, 48, 240, 128, 64, 176, 112, 32, 224, 16, 208, 160, 96, 144, 80,
-]
+const dotCssPixels = 1.5
 
 const channelAt = (hex: string, start: number): number =>
   parseInt(hex.slice(start, start + 2), 16) / 255
@@ -55,90 +53,48 @@ export const parseInk = (value: string): Option.Option<Ink> => {
 export const inkFromProperty = (value: string): Ink =>
   Option.getOrElse(parseInk(value), () => fallbackInk)
 
-const roundHalfEven = (value: number): number => {
-  const floor = Math.floor(value)
-  const fraction = value - floor
-  if (fraction < 0.5) {
-    return floor
-  }
-  if (fraction > 0.5) {
-    return floor + 1
-  }
-  return floor % 2 === 0 ? floor : floor + 1
-}
-
-export const ditherLayout = (box: RasterBox): DitherLayout => {
-  const ratio = Math.min(2, Math.max(1, box.devicePixelRatio))
-  const canvasWidth = Math.max(1, roundHalfEven(box.width * ratio))
-  const canvasHeight = Math.max(1, roundHalfEven(box.height * ratio))
-  const sourceRatio = box.sourceWidth / box.sourceHeight
-  const canvasRatio = canvasWidth / canvasHeight
-  const overflowsWidth = sourceRatio > canvasRatio
-  const scale = overflowsWidth
-    ? canvasRatio / sourceRatio
-    : sourceRatio / canvasRatio
-  const left = overflowsWidth ? (1 - scale) / 2 : 0
-  const bottom = overflowsWidth ? 0 : (1 - scale) / 2
+export const ditherGrid = (box: DitherBox): DitherGrid => {
+  const dotDevicePixels = Math.max(
+    1,
+    Math.round(dotCssPixels * box.devicePixelRatio),
+  )
+  const dotSize = dotDevicePixels / box.devicePixelRatio
+  const columns = Math.max(1, Math.ceil(box.width / dotSize))
+  const rows = Math.max(1, Math.ceil(box.height / dotSize))
   return {
-    canvasWidth,
-    canvasHeight,
-    cssWidth: roundHalfEven(box.width),
-    cssHeight: roundHalfEven(box.height),
-    textureCoordinates: [
-      left,
-      bottom,
-      1 - left,
-      bottom,
-      left,
-      1 - bottom,
-      1 - left,
-      1 - bottom,
-    ],
+    columns,
+    rows,
+    cssWidth: columns * dotSize,
+    cssHeight: rows * dotSize,
   }
 }
 
-export const shouldDrawFrame = (
-  reduceMotion: boolean,
-  timestamp: number,
-  previousTimestamp: number,
-): boolean =>
-  reduceMotion || timestamp - previousTimestamp >= frameIntervalMilliseconds
+export const isSameGrid = (left: DitherGrid, right: DitherGrid): boolean =>
+  left.columns === right.columns &&
+  left.rows === right.rows &&
+  left.cssWidth === right.cssWidth
 
-export type RevealState = Readonly<{
-  uploaded: boolean
-  revealStart: Option.Option<number>
-}>
+export const coverCrop = (source: SourceSize, grid: DitherGrid): Crop => {
+  const scale = Math.min(source.width / grid.columns, source.height / grid.rows)
+  const width = grid.columns * scale
+  const height = grid.rows * scale
+  return {
+    x: (source.width - width) / 2,
+    y: (source.height - height) / 2,
+    width,
+    height,
+  }
+}
 
 export const revealProgress = (
-  reveal: RevealState,
-  reduceMotion: boolean,
+  maybeStarted: Option.Option<number>,
   timestamp: number,
-): number => {
-  if (!reveal.uploaded) {
-    return 0
-  }
-  if (reduceMotion) {
-    return 1
-  }
-  return Option.match(reveal.revealStart, {
+): number =>
+  Option.match(maybeStarted, {
     onNone: () => 0,
     onSome: started =>
-      Math.min(1, (timestamp - started) / revealDurationMilliseconds),
+      Math.min(
+        1,
+        Math.max(0, timestamp - started) / revealDurationMilliseconds,
+      ),
   })
-}
-
-export const isWithinReach = (
-  container: VerticalSpan,
-  target: VerticalSpan,
-): boolean => {
-  const height = container.bottom - container.top
-  return (
-    target.bottom > container.top - height &&
-    target.top < container.bottom + height
-  )
-}
-
-export const isOnScreen = (
-  container: VerticalSpan,
-  target: VerticalSpan,
-): boolean => target.bottom > container.top && target.top < container.bottom
