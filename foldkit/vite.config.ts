@@ -6,6 +6,7 @@ import tailwindcss from '@tailwindcss/vite'
 
 import { siteContent } from './plugins/contentPlugin.ts'
 import { notFoundPage } from './plugins/notFoundPage.ts'
+import { socialCards } from './plugins/socialCards.ts'
 import { staticFiles } from './plugins/staticFiles.ts'
 
 const contentDirectory = fileURLToPath(new URL('../content', import.meta.url))
@@ -22,6 +23,7 @@ export default defineConfig({
   plugins: [
     siteContent({ directory: contentDirectory }),
     staticFiles({ directory: staticDirectory }),
+    socialCards({ contentDirectory, staticDirectory }),
     tailwindcss(),
     foldkit({
       ssr: {

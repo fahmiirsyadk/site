@@ -17,7 +17,7 @@ const contentOf = (route: AppRoute, key: string): string | undefined =>
   pageHeadOf(route).meta.find(tag => tag.key === key)?.content
 
 describe('post head', () => {
-  test('gives the post its own description, social title and image', () => {
+  test('gives the post its own description and social title, and its card even when it has an ogImage', () => {
     expect(contentOf(chaoticPendulum, 'description')).toBe(
       'Thought on the swing between self-compassion and self-judgment - the room we swing in keeps moving, and what actually shortens the arc.',
     )
@@ -25,7 +25,28 @@ describe('post head', () => {
       "Chaotic Pendulum: Compassion, Judgment, and the Room That Won't Sit Still",
     )
     expect(contentOf(chaoticPendulum, 'og:image')).toBe(
-      `${siteUrl}/assets/banners/pendulum.png`,
+      `${siteUrl}/assets/social/thought/chaotic-pendulum.png`,
+    )
+  })
+
+  test('gives a post without an ogImage the card at its section and slug, described', () => {
+    const route = AppRoute.Post({
+      section: 'thought',
+      slug: 'should-we-rely-on-llm',
+    })
+    const card = `${siteUrl}/assets/social/thought/should-we-rely-on-llm.png`
+
+    expect(contentOf(route, 'og:image')).toBe(card)
+    expect(contentOf(route, 'twitter:image')).toBe(card)
+    expect(structuredDataOf(route)).toMatchObject({ image: card })
+    expect(contentOf(route, 'og:image:width')).toBe('1200')
+    expect(contentOf(route, 'og:image:height')).toBe('630')
+    expect(contentOf(route, 'og:image:type')).toBe('image/png')
+    expect(contentOf(route, 'og:image:alt')).toBe(
+      'Should we rely on LLMs? — Faah',
+    )
+    expect(contentOf(route, 'twitter:image:alt')).toBe(
+      'Should we rely on LLMs? — Faah',
     )
   })
 
@@ -66,6 +87,12 @@ describe('site head', () => {
       '@type': 'WebSite',
       url: siteUrl,
     })
+  })
+
+  test('gives a page that is not a post the default card', () => {
+    expect(contentOf(AppRoute.Home(), 'og:image')).toBe(
+      `${siteUrl}/assets/social/default.png`,
+    )
   })
 
   test('leaves the article metadata off a page that is not an article', () => {

@@ -9,7 +9,12 @@ import {
   siteUrl,
 } from './config'
 import { findPost } from './content'
-import { type PostSummary, firstPresent } from './post'
+import {
+  type PostSummary,
+  firstPresent,
+  socialCardAlt,
+  socialCardPath,
+} from './post'
 import { AppRoute, canonicalForRoute } from './route'
 
 export type Meta = Readonly<{
@@ -17,19 +22,20 @@ export type Meta = Readonly<{
   socialTitle: string
   description: string
   image: string
+  imageAlt: string
   type: 'website' | 'article'
   publishedAt: Option.Option<string>
   author: string
 }>
 
-const absoluteAsset = (source: string): string =>
-  source.startsWith('http') ? source : `${siteUrl}${source}`
+const absoluteAsset = (path: string): string => `${siteUrl}${path}`
 
 const websiteMeta = (title: string, description: string): Meta => ({
   title,
   socialTitle: title,
   description,
   image: absoluteAsset(defaultSocialImage),
+  imageAlt: siteName,
   type: 'website',
   publishedAt: Option.none(),
   author: githubDisplayName,
@@ -45,10 +51,8 @@ const postMeta = (post: PostSummary): Meta => ({
     [post.ogDescription, post.excerpt],
     siteDescription,
   ),
-  image: Option.match(post.ogImage, {
-    onNone: () => absoluteAsset(defaultSocialImage),
-    onSome: absoluteAsset,
-  }),
+  image: absoluteAsset(socialCardPath(post)),
+  imageAlt: socialCardAlt(post),
   type: 'article',
   publishedAt: Option.some(post.date),
   author: githubDisplayName,

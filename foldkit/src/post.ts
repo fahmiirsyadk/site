@@ -1,6 +1,8 @@
 import { Option, Schema } from 'effect'
 import { defineTaggedUnion } from 'foldkit/schema'
 
+import { siteName, socialDirectory } from './config.ts'
+
 export const Section = Schema.Literals(['thought', 'lab'])
 export type Section = typeof Section.Type
 
@@ -36,6 +38,15 @@ export const Post = Schema.Struct({
   html: Schema.String,
 })
 export type Post = typeof Post.Type
+
+export const socialCardPath = ({
+  section,
+  slug,
+}: Pick<PostSummary, 'section' | 'slug'>): string =>
+  `${socialDirectory}/${section}/${slug}.png`
+
+export const socialCardAlt = ({ title }: Pick<PostSummary, 'title'>): string =>
+  `${title} — ${siteName}`
 
 const publishedAt = (post: PostSummary): number => Date.parse(post.date)
 

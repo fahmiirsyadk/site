@@ -16,20 +16,38 @@ The Haskell/Miso site it replaces is described in `../HANDOFF.md`.
   per image, the image scaled to the dot grid with `createImageBitmap`, drawing
   stops after the reveal. Shaders are in `src/dither/shaders`; `../shaders` is
   now used by the Haskell build only.
+- Social cards (`plugins/socialCards.ts`): the client build renders
+  `plugins/social/card.svg` with `magick` into `assets/social` (the default
+  card, one card per published post, `manifest.json`). A post's head always
+  uses its card, as faah.me does: `ogImage` is validated and listed in the
+  manifest only. `../src/Site/Meta.hs` (`postImage`) prefers `ogImage`;
+  the live site, whose code is not in the repository, does not. `static/assets/social` is never published, so
+  a stale Haskell card cannot reach the site. The template differs from
+  `../scripts/social/card.svg`: the title is drawn twice, stroke then fill,
+  because ImageMagick without librsvg ignores `paint-order`; and
+  `plugins/social/fonts.conf` gives ImageMagick the fonts in `../static/fonts`.
+  The dev server does not serve the cards.
 
 ## Remaining
 
 1. Sea, Hollow, Scribble and page animations. Deferred until the live site's
    code is in the repository, so the widgets are not ported twice.
-2. Social cards. The generator is `../scripts/social` (Haskell, ImageMagick).
-   `/assets/social/default.png` is referenced by the head but the Foldkit build
-   does not produce it: needed before release.
 
 ## Verified
 
 Typecheck, 132 tests, lint and build at `37eeb92`. In headless Chrome with
 software GL: covers in both themes, one inline image, the 404 at another path,
 and no draws after the reveal.
+
+Social cards, on top of `37eeb92`: typecheck, 158 tests, lint and build.
+`dist/client/assets/social/default.png` and the four post cards are 1200x630
+8-bit PNGs. With librsvg one sample title drawn in two passes is
+pixel-identical to the Haskell template's. The image tags were compared with
+the pages faah.me served on 2026-11-26. Its cards differ from these in 0.06 to
+1.1% of the image (ImageMagick AE, 10% fuzz).
+
+Not ported from the live head: `og:url` and the `ImageObject` form of the
+JSON-LD image.
 
 Not checked: Firefox, a real GPU, resizing, context loss, reduced motion in a
 browser, load time against the previous dither, the Haskell build after the

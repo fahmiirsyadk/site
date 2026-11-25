@@ -2,7 +2,11 @@ export const siteName = 'Faah'
 export const siteUrl = 'https://faah.me'
 export const siteDescription =
   'Notes on systems, software, and the long arc of building things that last.'
-export const defaultSocialImage = '/assets/social/default.png'
+export const socialDirectory = '/assets/social'
+export const defaultSocialImage = `${socialDirectory}/default.png`
+export const socialCardWidth = 1200
+export const socialCardHeight = 630
+export const socialCardMime = 'image/png'
 export const feedPath = '/feed.xml'
 export const sitemapPath = '/sitemap.xml'
 export const notFoundPath = '/404'

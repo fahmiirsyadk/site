@@ -16,23 +16,24 @@ const INDEX_ID = 'virtual:post-index'
 const POST_PREFIX = 'virtual:post/'
 const RESOLVED_PREFIX = '\0'
 
+export const compileDirectory = (
+  directory: string,
+  watch: (file: string) => void,
+): ReadonlyArray<CompiledPost> =>
+  readdirSync(directory)
+    .filter(name => name.endsWith('.md'))
+    .sort()
+    .map(name => {
+      const file = join(directory, name)
+      watch(file)
+      return compilePost(file, readFileSync(file, 'utf8'))
+    })
+
 export const siteContent = ({
   directory,
 }: Readonly<{ directory: string }>): Plugin => {
-  const compileDirectory = (
-    watch: (file: string) => void,
-  ): ReadonlyArray<CompiledPost> =>
-    readdirSync(directory)
-      .filter(name => name.endsWith('.md'))
-      .sort()
-      .map(name => {
-        const file = join(directory, name)
-        watch(file)
-        return compilePost(file, readFileSync(file, 'utf8'))
-      })
-
   const publishedPosts = (watch: (file: string) => void): ReadonlyArray<Post> =>
-    compileDirectory(watch)
+    compileDirectory(directory, watch)
       .filter(entry => entry.status === 'published')
       .map(entry => entry.post)
 
@@ -62,7 +63,9 @@ export const siteContent = ({
       }
       if (id.startsWith(RESOLVED_PREFIX + POST_PREFIX)) {
         const slug = id.slice((RESOLVED_PREFIX + POST_PREFIX).length)
-        const entry = compileDirectory(file => this.addWatchFile(file)).find(
+        const entry = compileDirectory(directory, file =>
+          this.addWatchFile(file),
+        ).find(
           candidate =>
             candidate.status === 'published' && candidate.post.slug === slug,
         )

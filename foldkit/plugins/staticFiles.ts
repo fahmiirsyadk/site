@@ -2,6 +2,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { extname, join, relative, resolve, sep } from 'node:path'
 import type { Plugin } from 'vite'
 
+import { socialDirectory } from '../src/config.ts'
+
 const UNSERVED_ROOT_FILES: ReadonlySet<string> = new Set([
   'index.html',
   'index.js',
@@ -37,6 +39,11 @@ const listFiles = (root: string, directory: string): ReadonlyArray<string> =>
 
 const servedFiles = (root: string): ReadonlyArray<string> =>
   listFiles(root, root).filter(name => !UNSERVED_ROOT_FILES.has(name))
+
+const publishedFiles = (root: string): ReadonlyArray<string> =>
+  servedFiles(root).filter(
+    name => !`/${name}`.startsWith(`${socialDirectory}/`),
+  )
 
 const fileForRequestPath = (
   root: string,
@@ -90,7 +97,7 @@ export const staticFiles = ({
     if (this.environment.name !== 'client') {
       return
     }
-    servedFiles(directory).forEach(name => {
+    publishedFiles(directory).forEach(name => {
       this.emitFile({
         type: 'asset',
         fileName: name,

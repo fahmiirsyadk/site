@@ -1,6 +1,13 @@
 import { Array, Option, Record } from 'effect'
 
-import { feedPath, githubProfileUrl, siteName } from './config'
+import {
+  feedPath,
+  githubProfileUrl,
+  siteName,
+  socialCardHeight,
+  socialCardMime,
+  socialCardWidth,
+} from './config'
 import { escapeMarkup } from './markup'
 import { type Meta, jsonLdScript, metaForRoute } from './meta'
 import { type AppRoute } from './route'
@@ -24,12 +31,17 @@ const metaKeys = {
   ogTitle: metaKey('property', 'og:title'),
   ogDescription: metaKey('property', 'og:description'),
   ogImage: metaKey('property', 'og:image'),
+  ogImageWidth: metaKey('property', 'og:image:width'),
+  ogImageHeight: metaKey('property', 'og:image:height'),
+  ogImageType: metaKey('property', 'og:image:type'),
+  ogImageAlt: metaKey('property', 'og:image:alt'),
   articlePublishedTime: metaKey('property', 'article:published_time'),
   articleAuthor: metaKey('property', 'article:author'),
   twitterCard: metaKey('name', 'twitter:card'),
   twitterTitle: metaKey('name', 'twitter:title'),
   twitterDescription: metaKey('name', 'twitter:description'),
   twitterImage: metaKey('name', 'twitter:image'),
+  twitterImageAlt: metaKey('name', 'twitter:image:alt'),
 }
 
 type MetaSlot = keyof typeof metaKeys
@@ -62,12 +74,17 @@ const metaValues = (meta: Meta): Record<MetaSlot, Option.Option<string>> => ({
   ogTitle: Option.some(meta.socialTitle),
   ogDescription: Option.some(meta.description),
   ogImage: Option.some(meta.image),
+  ogImageWidth: Option.some(String(socialCardWidth)),
+  ogImageHeight: Option.some(String(socialCardHeight)),
+  ogImageType: Option.some(socialCardMime),
+  ogImageAlt: Option.some(meta.imageAlt),
   articlePublishedTime: meta.publishedAt,
   articleAuthor: Option.map(meta.publishedAt, () => githubProfileUrl),
   twitterCard: Option.some('summary_large_image'),
   twitterTitle: Option.some(meta.socialTitle),
   twitterDescription: Option.some(meta.description),
   twitterImage: Option.some(meta.image),
+  twitterImageAlt: Option.some(meta.imageAlt),
 })
 
 const presentMetaTags = (meta: Meta): ReadonlyArray<MetaTag> => {

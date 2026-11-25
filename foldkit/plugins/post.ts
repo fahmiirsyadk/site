@@ -24,6 +24,7 @@ const MONTH_NAMES = [
 ] as const
 
 export type CompiledPost = Readonly<{
+  path: string
   status: 'published' | 'draft'
   post: Post
 }>
@@ -55,7 +56,7 @@ export const compilePost = (path: string, source: string): CompiledPost => {
     toc: rendered.toc,
     html: rendered.html,
   }
-  return { status: frontmatter.status, post }
+  return { path, status: frontmatter.status, post }
 }
 
 export const postModuleSource = (post: Post): string =>
