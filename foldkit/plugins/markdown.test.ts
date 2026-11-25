@@ -4,7 +4,7 @@ import { renderMarkdown } from './markdown.ts'
 
 describe('renderMarkdown', () => {
   test('wraps a dithered image in the cover markup the prose views use', () => {
-    const html = renderMarkdown('![power](/assets/images/power.webp)')
+    const { html } = renderMarkdown('![power](/assets/images/power.webp)')
 
     expect(html).toContain(
       '<span class="dithered-image dithered-image-inline" data-dithered-image="">',
@@ -18,7 +18,9 @@ describe('renderMarkdown', () => {
   })
 
   test('honours the #no-dither suffix by stripping it and rendering a plain image', () => {
-    const html = renderMarkdown('![chart](/assets/images/chart.webp#no-dither)')
+    const { html } = renderMarkdown(
+      '![chart](/assets/images/chart.webp#no-dither)',
+    )
 
     expect(html).toContain(
       '<img class="markdown-image-plain" src="/assets/images/chart.webp" alt="chart"',
@@ -27,7 +29,7 @@ describe('renderMarkdown', () => {
   })
 
   test('renders mp4 sources as video and gif sources as plain images', () => {
-    const html = renderMarkdown(
+    const { html } = renderMarkdown(
       '![clip](/assets/clip.mp4?v=2)\n\n![loop](/assets/loop.gif)',
     )
 
@@ -39,8 +41,19 @@ describe('renderMarkdown', () => {
     )
   })
 
+  test('lists the level 2 to 4 headings in the table of contents under the ids they render', () => {
+    const { toc } = renderMarkdown(
+      '# Top\n\n## Intro *now*\n\n##### Deep\n\n#### Detail',
+    )
+
+    expect(toc).toEqual([
+      { id: 'intro-now', label: 'Intro now', level: 2 },
+      { id: 'detail', label: 'Detail', level: 4 },
+    ])
+  })
+
   test('gives level 2 to 4 headings unique ids and renders level 1 as level 2 without one', () => {
-    const html = renderMarkdown(
+    const { html } = renderMarkdown(
       '# Top\n\n## Same name\n\n### Same name\n\n#### Same name',
     )
 
@@ -51,13 +64,15 @@ describe('renderMarkdown', () => {
   })
 
   test('derives heading ids from the rendered label, not the markdown source', () => {
-    const html = renderMarkdown('## [Read *this*](https://example.com) first')
+    const { html } = renderMarkdown(
+      '## [Read *this*](https://example.com) first',
+    )
 
     expect(html).toContain('<h2 id="read-this-first" tabindex="-1">')
   })
 
   test('highlights fenced code of a known language and escapes unknown ones', () => {
-    const html = renderMarkdown(
+    const { html } = renderMarkdown(
       '```typescript\nconst x = "<b>"\n```\n\n```text\n<i>\n```',
     )
 

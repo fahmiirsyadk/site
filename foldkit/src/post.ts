@@ -1,9 +1,17 @@
 import { Schema } from 'effect'
+import { defineTaggedUnion } from 'foldkit/schema'
 
 export const Section = Schema.Literals(['thought', 'lab'])
 export type Section = typeof Section.Type
 
 export const allSections: ReadonlyArray<Section> = Section.literals
+
+export const TocEntry = Schema.Struct({
+  id: Schema.String,
+  label: Schema.String,
+  level: Schema.Int,
+})
+export type TocEntry = typeof TocEntry.Type
 
 const postFields = {
   slug: Schema.String,
@@ -17,6 +25,7 @@ const postFields = {
   ogTitle: Schema.OptionFromNullOr(Schema.String),
   ogDescription: Schema.OptionFromNullOr(Schema.String),
   ogImage: Schema.OptionFromNullOr(Schema.String),
+  toc: Schema.Array(TocEntry),
 }
 
 export const PostSummary = Schema.Struct(postFields)
@@ -27,3 +36,15 @@ export const Post = Schema.Struct({
   html: Schema.String,
 })
 export type Post = typeof Post.Type
+
+export const CopyStatus = defineTaggedUnion({
+  NotCopied: {},
+  Copied: {},
+})
+export type CopyStatus = typeof CopyStatus.Type
+
+export const CopyState = Schema.Struct({
+  status: CopyStatus,
+  revision: Schema.Int,
+})
+export type CopyState = typeof CopyState.Type

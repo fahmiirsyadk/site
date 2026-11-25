@@ -2,7 +2,7 @@ import { Option } from 'effect'
 import { Runtime } from 'foldkit'
 import { fromString as parseUrl } from 'foldkit/url'
 
-import { Model, init, preloadRoute, update, view } from './main'
+import { Model, init, preloadRoute, subscriptions, update, view } from './main'
 import { Message } from './message'
 import { adoptRenderedPost } from './renderedPost'
 import { urlToAppRoute } from './route'
@@ -13,6 +13,7 @@ const application = Runtime.makeApplication({
   init,
   update,
   view,
+  subscriptions,
   container: document.getElementById('root'),
   routing: {
     onUrlRequest: request => Message.ClickedLink({ request }),

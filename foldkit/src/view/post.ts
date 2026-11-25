@@ -1,4 +1,4 @@
-import { Effect, Option } from 'effect'
+import { Array, Effect, Option } from 'effect'
 import { Mount } from 'foldkit'
 import { type Html, type HtmlBuilder } from 'foldkit/html'
 
@@ -9,6 +9,7 @@ import { Message } from '../message'
 import { type Post, type PostSummary } from '../post'
 import { AppRoute } from '../route'
 import { internalLink } from './link'
+import { actionBarView, readingRailView } from './reading'
 
 export const DitherImages = Mount.define('DitherImages', {
   messages: [Message.CompletedDitherImages],
@@ -170,13 +171,16 @@ const postNavigationView = (
   )
 }
 
-const articleView = (post: Post, h: HtmlBuilder<Message>): Html =>
+const articleView = (model: Model, post: Post, h: HtmlBuilder<Message>): Html =>
   h.div(
     [
       h.DataAttribute('post-layout', 'true'),
       h.Class('post-layout relative w-full'),
     ],
     [
+      Array.isReadonlyArrayEmpty(post.toc)
+        ? h.empty
+        : readingRailView(model.reading, h),
       h.article(
         [h.Class('min-w-0 space-y-6'), h.OnMount(DitherImages())],
         [
@@ -192,6 +196,7 @@ const articleView = (post: Post, h: HtmlBuilder<Message>): Html =>
             h.DataAttribute('post-body', post.slug),
             h.InnerHTML(post.html),
           ]),
+          actionBarView(post, model.copy, h),
           postNavigationView(post, h),
         ],
       ),
@@ -212,6 +217,6 @@ export const postView = (
       loadFailed
         ? h.p([h.Class('text-neutral-600')], ['This post could not be loaded.'])
         : h.p([h.Class('text-neutral-600')], ['Loading post…']),
-    onSome: post => articleView(post, h),
+    onSome: post => articleView(model, post, h),
   })
 }

@@ -4,6 +4,7 @@ import { UrlRequest } from 'foldkit/navigation'
 import { Url } from 'foldkit/url'
 
 import { GitHubContributions, GitHubProfile } from './github'
+import { ProgressCommand, ReadingProgress } from './reading'
 import { Theme } from './theme'
 
 export const Message = defineMessageUnion({
@@ -14,6 +15,14 @@ export const Message = defineMessageUnion({
   CompletedDitherImages: {},
   CompletedScrollToTarget: {},
   CompletedSyncHead: {},
+  UpdatedReadingProgress: { progress: ReadingProgress },
+  PressedReadingProgressKey: { command: ProgressCommand },
+  ClickedReadingTick: { percent: Schema.Int },
+  CompletedScrollToReadingProgress: {},
+  ClickedCopyLink: {},
+  SucceededCopyLink: { revision: Schema.Int },
+  FailedCopyLink: { revision: Schema.Int },
+  CompletedWaitBeforeCopyReset: { revision: Schema.Int },
   SucceededLoadPost: { slug: Schema.String },
   FailedLoadPost: { slug: Schema.String },
   CompletedBootTheme: { theme: Theme },

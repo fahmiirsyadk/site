@@ -2,6 +2,8 @@ import hljs from 'highlight.js'
 import MarkdownIt from 'markdown-it'
 import footnote from 'markdown-it-footnote'
 
+import { type TocEntry } from '../src/post.ts'
+
 type Tokens = ReturnType<InstanceType<typeof MarkdownIt>['parse']>
 
 const NO_DITHER_SUFFIX = '#no-dither'
@@ -122,11 +124,11 @@ const labelOf = (tokens: Tokens, openIndex: number): string =>
     .map(child => child.content)
     .join('')
 
-const applyHeadings = (tokens: Tokens): void => {
+const applyHeadings = (tokens: Tokens): Array<TocEntry> => {
   const used = new Set<string>()
-  tokens.forEach((token, index) => {
+  return tokens.flatMap((token, index) => {
     if (token.type !== 'heading_open') {
-      return
+      return []
     }
     const level = headingLevel(token.tag)
     const tag = renderedHeadingTag(level)
@@ -137,18 +139,26 @@ const applyHeadings = (tokens: Tokens): void => {
     if (closing !== undefined) {
       closing.tag = tag
     }
-    if (HEADING_ID_LEVELS.has(level)) {
-      const id = uniqueId(slugifyHeading(labelOf(tokens, index)), used)
-      used.add(id)
-      token.attrSet('id', id)
-      token.attrSet('tabindex', '-1')
+    if (!HEADING_ID_LEVELS.has(level)) {
+      return []
     }
+    const label = labelOf(tokens, index)
+    const id = uniqueId(slugifyHeading(label), used)
+    used.add(id)
+    token.attrSet('id', id)
+    token.attrSet('tabindex', '-1')
+    return [{ id, label, level }]
   })
 }
 
-export const renderMarkdown = (source: string): string => {
+export const renderMarkdown = (
+  source: string,
+): Readonly<{ html: string; toc: Array<TocEntry> }> => {
   const environment = {}
   const tokens = markdown.parse(source, environment)
-  applyHeadings(tokens)
-  return markdown.renderer.render(tokens, markdown.options, environment)
+  const toc = applyHeadings(tokens)
+  return {
+    html: markdown.renderer.render(tokens, markdown.options, environment),
+    toc,
+  }
 }

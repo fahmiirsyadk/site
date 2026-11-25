@@ -39,6 +39,7 @@ const slugFromPath = (path: string): string =>
 export const compilePost = (path: string, source: string): CompiledPost => {
   const split = splitFrontmatter(path, source)
   const frontmatter = decodeFrontmatter(path, split.frontmatter)
+  const rendered = renderMarkdown(split.body)
   const post: Post = {
     slug: decodeSlug(path, frontmatter.slug ?? slugFromPath(path)),
     title: frontmatter.title,
@@ -51,7 +52,8 @@ export const compilePost = (path: string, source: string): CompiledPost => {
     ogTitle: Option.fromUndefinedOr(frontmatter.ogTitle),
     ogDescription: Option.fromUndefinedOr(frontmatter.ogDescription),
     ogImage: Option.fromUndefinedOr(frontmatter.ogImage),
-    html: renderMarkdown(split.body),
+    toc: rendered.toc,
+    html: rendered.html,
   }
   return { status: frontmatter.status, post }
 }

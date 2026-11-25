@@ -1,9 +1,27 @@
 import { Option } from 'effect'
-import { Mount, expect, given, role, scene, text } from 'foldkit/scene'
+import {
+  Command,
+  Mount,
+  Subscription,
+  click,
+  expect,
+  given,
+  keydown,
+  role,
+  scene,
+  text,
+} from 'foldkit/scene'
 import { beforeAll, describe, test } from 'vitest'
 
 import { loadPost } from './content'
-import { initialModel, update, view } from './main'
+import {
+  CopyLink,
+  ScrollToReadingProgress,
+  WaitBeforeCopyReset,
+  initialModel,
+  update,
+  view,
+} from './main'
 import { Message } from './message'
 import { AppRoute } from './route'
 import { DitherImages } from './view/post'
@@ -158,6 +176,83 @@ describe('unknown paths', () => {
         'href',
         '/',
       ),
+    )
+  })
+})
+
+describe('reading furniture of a post', () => {
+  beforeAll(async () => {
+    await loadPost('chaotic-pendulum')
+  })
+
+  test('the rail reports how far the reader has got', () => {
+    scene(
+      { update, view },
+      given(postModel('thought', 'chaotic-pendulum')),
+      Mount.expectHas(DitherImages),
+      Mount.resolve(DitherImages, Message.CompletedDitherImages()),
+      expect(role('slider', { name: 'Reading progress' })).toHaveAttr(
+        'aria-valuetext',
+        '0% read',
+      ),
+      Subscription.emit(
+        Message.UpdatedReadingProgress({
+          progress: { percent: 35, headings: [] },
+        }),
+      ),
+      expect(role('slider', { name: 'Reading progress' })).toHaveAttr(
+        'aria-valuetext',
+        '35% read',
+      ),
+    )
+  })
+
+  test('the keyboard on the rail and a tick both move the post', () => {
+    scene(
+      { update, view },
+      given(postModel('thought', 'chaotic-pendulum')),
+      Mount.expectHas(DitherImages),
+      Mount.resolve(DitherImages, Message.CompletedDitherImages()),
+      keydown(role('slider', { name: 'Reading progress' }), 'PageDown'),
+      Command.expectExact(ScrollToReadingProgress({ percent: 10 })),
+      Command.resolve(
+        ScrollToReadingProgress({ percent: 10 }),
+        Message.CompletedScrollToReadingProgress(),
+      ),
+      click('[data-reading-progress-tick="40"]'),
+      Command.expectExact(ScrollToReadingProgress({ percent: 40 })),
+      Command.resolve(
+        ScrollToReadingProgress({ percent: 40 }),
+        Message.CompletedScrollToReadingProgress(),
+      ),
+    )
+  })
+
+  test('the action bar links back to the section and copies the address', () => {
+    const copy = CopyLink({
+      url: 'https://faah.me/thought/chaotic-pendulum/',
+      revision: 1,
+    })
+
+    scene(
+      { update, view },
+      given(postModel('thought', 'chaotic-pendulum')),
+      Mount.expectHas(DitherImages),
+      Mount.resolve(DitherImages, Message.CompletedDitherImages()),
+      expect(role('link', { name: 'Back to section' })).toHaveAttr(
+        'href',
+        '/thought/',
+      ),
+      click(role('button', { name: 'Copy link to clipboard' })),
+      Command.expectExact(copy),
+      Command.resolve(copy, Message.SucceededCopyLink({ revision: 1 })),
+      expect(role('button', { name: 'Link copied' })).toExist(),
+      Command.expectExact(WaitBeforeCopyReset({ revision: 1 })),
+      Command.resolve(
+        WaitBeforeCopyReset({ revision: 1 }),
+        Message.CompletedWaitBeforeCopyReset({ revision: 1 }),
+      ),
+      expect(role('button', { name: 'Copy link to clipboard' })).toExist(),
     )
   })
 })

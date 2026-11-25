@@ -7,16 +7,21 @@ import { beforeAll, describe, expect, test } from 'vitest'
 import { loadPost } from './content'
 import {
   ApplyTheme,
+  CopyLink,
   LoadPost,
   NavigateInternal,
   ScrollTarget,
+  ScrollToReadingProgress,
   ScrollToTarget,
   SyncHead,
+  WaitBeforeCopyReset,
   documentOf,
   initialModel,
   update,
 } from './main'
 import { Message } from './message'
+import { CopyStatus } from './post'
+import { ProgressCommand, emptyReadingProgress } from './reading'
 import { AppRoute } from './route'
 
 const urlFor = (path: string) =>
@@ -302,6 +307,146 @@ describe('GitHub card data', () => {
       message(Message.FailedLoadGitHubContributions()),
       model(current => {
         expect(current.gitHubFailed).toBe(true)
+      }),
+    )
+  })
+})
+
+const readingModel = (percent: number) => ({
+  ...chaoticModel(),
+  reading: { percent, headings: [] },
+})
+
+const copyUrl = 'https://faah.me/thought/chaotic-pendulum/'
+
+describe('reading progress', () => {
+  test('moves the post from where the reader is, clamped to its ends', () => {
+    story(
+      update,
+      given(readingModel(95)),
+      message(
+        Message.PressedReadingProgressKey({
+          command: ProgressCommand.AdjustBy({ delta: 10 }),
+        }),
+      ),
+      Command.expectExact(ScrollToReadingProgress({ percent: 100 })),
+      Command.resolve(
+        ScrollToReadingProgress({ percent: 100 }),
+        Message.CompletedScrollToReadingProgress(),
+      ),
+      message(
+        Message.UpdatedReadingProgress({
+          progress: { percent: 3, headings: [] },
+        }),
+      ),
+      message(
+        Message.PressedReadingProgressKey({
+          command: ProgressCommand.AdjustBy({ delta: -5 }),
+        }),
+      ),
+      Command.expectExact(ScrollToReadingProgress({ percent: 0 })),
+      Command.resolve(
+        ScrollToReadingProgress({ percent: 0 }),
+        Message.CompletedScrollToReadingProgress(),
+      ),
+    )
+  })
+
+  test('a tick or Home key scrolls to its own position regardless of the current one', () => {
+    story(
+      update,
+      given(readingModel(20)),
+      message(Message.ClickedReadingTick({ percent: 40 })),
+      Command.expectExact(ScrollToReadingProgress({ percent: 40 })),
+      Command.resolve(
+        ScrollToReadingProgress({ percent: 40 }),
+        Message.CompletedScrollToReadingProgress(),
+      ),
+      message(
+        Message.PressedReadingProgressKey({
+          command: ProgressCommand.SelectAt({ percent: 0 }),
+        }),
+      ),
+      Command.expectExact(ScrollToReadingProgress({ percent: 0 })),
+      Command.resolve(
+        ScrollToReadingProgress({ percent: 0 }),
+        Message.CompletedScrollToReadingProgress(),
+      ),
+    )
+  })
+
+  test('leaving the post clears its reading state and copy confirmation', () => {
+    const copied = {
+      ...readingModel(60),
+      copy: { status: CopyStatus.Copied(), revision: 1 },
+    }
+
+    story(
+      update,
+      given(copied),
+      message(Message.ChangedUrl({ url: urlFor('/') })),
+      resolvedHead(AppRoute.Home()),
+      model(current => {
+        expect(current.reading).toEqual(emptyReadingProgress)
+        expect(current.copy.status).toEqual(CopyStatus.NotCopied())
+      }),
+    )
+  })
+})
+
+describe('copying the link', () => {
+  test('copies the canonical address and confirms it until the reset comes due', () => {
+    story(
+      update,
+      given(chaoticModel()),
+      message(Message.ClickedCopyLink()),
+      Command.expectExact(CopyLink({ url: copyUrl, revision: 1 })),
+      Command.resolve(
+        CopyLink({ url: copyUrl, revision: 1 }),
+        Message.SucceededCopyLink({ revision: 1 }),
+      ),
+      Command.expectExact(WaitBeforeCopyReset({ revision: 1 })),
+      Command.resolve(
+        WaitBeforeCopyReset({ revision: 1 }),
+        Message.CompletedWaitBeforeCopyReset({ revision: 1 }),
+      ),
+      model(current => {
+        expect(current.copy.status).toEqual(CopyStatus.NotCopied())
+      }),
+    )
+  })
+
+  test('a failed copy leaves the link uncopied and schedules no reset', () => {
+    story(
+      update,
+      given(chaoticModel()),
+      message(Message.ClickedCopyLink()),
+      Command.resolve(
+        CopyLink({ url: copyUrl, revision: 1 }),
+        Message.FailedCopyLink({ revision: 1 }),
+      ),
+      Command.expectNone(),
+      model(current => {
+        expect(current.copy.status).toEqual(CopyStatus.NotCopied())
+      }),
+    )
+  })
+
+  test('a result or reset from an earlier copy or visit is ignored', () => {
+    const confirmed = {
+      ...chaoticModel(),
+      copy: { status: CopyStatus.Copied(), revision: 2 },
+    }
+
+    story(
+      update,
+      given(confirmed),
+      message(Message.CompletedWaitBeforeCopyReset({ revision: 1 })),
+      Command.expectNone(),
+      message(Message.SucceededCopyLink({ revision: 1 })),
+      Command.expectNone(),
+      model(current => {
+        expect(current.copy.status).toEqual(CopyStatus.Copied())
       }),
     )
   })

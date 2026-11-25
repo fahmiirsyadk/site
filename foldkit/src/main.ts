@@ -1,5 +1,12 @@
-import { Data, Effect, Option, Schema } from 'effect'
-import { Command, Dom, Render, Runtime, type Update } from 'foldkit'
+import { Array, Data, Effect, Option, Schema, Stream } from 'effect'
+import {
+  Command,
+  Dom,
+  Render,
+  Runtime,
+  Subscription,
+  type Update,
+} from 'foldkit'
 import { type Document, type Html, type HtmlBuilder } from 'foldkit/html'
 import { UrlRequest, load } from 'foldkit/navigation'
 import { defineTaggedUnion } from 'foldkit/schema'
@@ -23,6 +30,17 @@ import {
 import { pageHeadOf } from './head'
 import { Message } from './message'
 import { canonicalForRoute, metaForRoute } from './meta'
+import { CopyState, CopyStatus } from './post'
+import {
+  ProgressCommand,
+  ReadingProgress,
+  clampProgress,
+  emptyReadingProgress,
+} from './reading'
+import {
+  readingProgressStream,
+  scrollToReadingProgress,
+} from './readingBrowser'
 import { AppRoute, routePath, urlToAppRoute } from './route'
 import { Theme, decodeTheme, toggleTheme } from './theme'
 import { homeView } from './view/home'
@@ -46,6 +64,9 @@ export const Model = Schema.Struct({
   gitHubProfile: Schema.Option(GitHubProfile),
   gitHubContributions: Schema.Option(GitHubContributions),
   gitHubFailed: Schema.Boolean,
+  pageGeneration: Schema.Number,
+  reading: ReadingProgress,
+  copy: CopyState,
 })
 export type Model = typeof Model.Type
 
@@ -60,6 +81,9 @@ export const initialModel = (route: AppRoute): Model =>
     gitHubProfile: Option.none(),
     gitHubContributions: Option.none(),
     gitHubFailed: false,
+    pageGeneration: 0,
+    reading: emptyReadingProgress,
+    copy: { status: CopyStatus.NotCopied(), revision: 0 },
   })
 
 export const init: Runtime.RoutingApplicationInit<Model, Message> = url => ({
@@ -92,6 +116,37 @@ export const LoadPost = Command.define('LoadPost', {
     Effect.tryPromise(() => loadPost(slug)).pipe(
       Effect.as(Message.SucceededLoadPost({ slug })),
       Effect.catch(() => Effect.succeed(Message.FailedLoadPost({ slug }))),
+    ),
+})
+
+export const ScrollToReadingProgress = Command.define(
+  'ScrollToReadingProgress',
+  {
+    args: { percent: Schema.Int },
+    messages: [Message.CompletedScrollToReadingProgress],
+    execute: ({ percent }) =>
+      scrollToReadingProgress(percent).pipe(
+        Effect.as(Message.CompletedScrollToReadingProgress()),
+      ),
+  },
+)
+
+export const CopyLink = Command.define('CopyLink', {
+  args: { url: Schema.String, revision: Schema.Int },
+  messages: [Message.SucceededCopyLink, Message.FailedCopyLink],
+  execute: ({ url, revision }) =>
+    Effect.tryPromise(() => navigator.clipboard.writeText(url)).pipe(
+      Effect.as(Message.SucceededCopyLink({ revision })),
+      Effect.catch(() => Effect.succeed(Message.FailedCopyLink({ revision }))),
+    ),
+})
+
+export const WaitBeforeCopyReset = Command.define('WaitBeforeCopyReset', {
+  args: { revision: Schema.Int },
+  messages: [Message.CompletedWaitBeforeCopyReset],
+  execute: ({ revision }) =>
+    Effect.sleep('2 seconds').pipe(
+      Effect.as(Message.CompletedWaitBeforeCopyReset({ revision })),
     ),
 })
 
@@ -227,6 +282,22 @@ export const LoadGitHubContributions = Command.define(
 
 type UpdateReturn = Update.Return<Model, Message>
 
+const scrollReadingTo = (model: Model, percent: number): UpdateReturn => ({
+  model,
+  commands: [ScrollToReadingProgress({ percent: clampProgress(percent) })],
+})
+
+const withCopyRevision = (
+  model: Model,
+  revision: number,
+  next: () => UpdateReturn,
+): UpdateReturn => (model.copy.revision === revision ? next() : { model })
+
+const withCopyStatus = (model: Model, status: CopyStatus): Model =>
+  modifyFields(model, {
+    copy: copy => modifyFields(copy, { status: () => status }),
+  })
+
 const isRouteRendered = (route: AppRoute): boolean =>
   AppRoute.match(route, {
     Home: () => true,
@@ -238,7 +309,15 @@ const isRouteRendered = (route: AppRoute): boolean =>
   })
 
 const routeUpdate = (model: Model, route: AppRoute): UpdateReturn => {
-  const routed = modifyFields(model, { route: () => route })
+  const routed = modifyFields(model, {
+    route: () => route,
+    pageGeneration: generation => generation + 1,
+    reading: () => emptyReadingProgress,
+    copy: () => ({
+      status: CopyStatus.NotCopied(),
+      revision: model.copy.revision + 1,
+    }),
+  })
   const headCommand = SyncHead({ route })
   return AppRoute.match<UpdateReturn>(route, {
     Home: () => ({ model: routed, commands: [headCommand] }),
@@ -316,6 +395,39 @@ export const update = (model: Model, message: Message) =>
     CompletedDitherImages: () => ({ model }),
     CompletedScrollToTarget: () => ({ model }),
     CompletedSyncHead: () => ({ model }),
+    UpdatedReadingProgress: ({ progress }) => ({
+      model: modifyFields(model, { reading: () => progress }),
+    }),
+    PressedReadingProgressKey: ({ command }) =>
+      ProgressCommand.match<UpdateReturn>(command, {
+        AdjustBy: ({ delta }) =>
+          scrollReadingTo(model, model.reading.percent + delta),
+        SelectAt: ({ percent }) => scrollReadingTo(model, percent),
+      }),
+    ClickedReadingTick: ({ percent }) => scrollReadingTo(model, percent),
+    CompletedScrollToReadingProgress: () => ({ model }),
+    ClickedCopyLink: () => {
+      const revision = model.copy.revision + 1
+      return {
+        model: modifyFields(model, {
+          copy: () => ({ status: CopyStatus.NotCopied(), revision }),
+        }),
+        commands: [CopyLink({ url: canonicalForRoute(model.route), revision })],
+      }
+    },
+    SucceededCopyLink: ({ revision }) =>
+      withCopyRevision(model, revision, () => ({
+        model: withCopyStatus(model, CopyStatus.Copied()),
+        commands: [WaitBeforeCopyReset({ revision })],
+      })),
+    FailedCopyLink: ({ revision }) =>
+      withCopyRevision(model, revision, () => ({
+        model: withCopyStatus(model, CopyStatus.NotCopied()),
+      })),
+    CompletedWaitBeforeCopyReset: ({ revision }) =>
+      withCopyRevision(model, revision, () => ({
+        model: withCopyStatus(model, CopyStatus.NotCopied()),
+      })),
     SucceededLoadPost: () => {
       const loaded = modifyFields(model, {
         failedPostSlug: () => Option.none(),
@@ -362,6 +474,35 @@ export const update = (model: Model, message: Message) =>
       model: modifyFields(model, { gitHubFailed: () => true }),
     }),
   })
+
+// SUBSCRIPTION
+
+const hasReadingRail = (model: Model): boolean =>
+  AppRoute.match(model.route, {
+    Home: () => false,
+    Section: () => false,
+    NotFound: () => false,
+    Post: ({ slug }) =>
+      Option.exists(findLoadedPost(slug), post =>
+        Array.isReadonlyArrayNonEmpty(post.toc),
+      ),
+  })
+
+export const subscriptions = Subscription.make<Model, Message>()(entry => ({
+  readingProgress: entry(
+    { pageGeneration: Schema.Number, hasReadingRail: Schema.Boolean },
+    {
+      modelToDependencies: model => ({
+        pageGeneration: model.pageGeneration,
+        hasReadingRail: hasReadingRail(model),
+      }),
+      dependenciesToStream: () =>
+        readingProgressStream.pipe(
+          Stream.map(progress => Message.UpdatedReadingProgress({ progress })),
+        ),
+    },
+  ),
+}))
 
 // PRELOAD
 

@@ -1,0 +1,133 @@
+import { Effect, Option, Queue, Schema, Stream } from 'effect'
+import { Render } from 'foldkit'
+
+import { contentScrollSelector } from './config'
+import {
+  acquireFrameLoop,
+  acquireListener,
+  acquireObserver,
+} from './dither/browser'
+import { reducedMotionQuery } from './dither/contract'
+import {
+  type Geometry,
+  ReadingProgress,
+  progressScrollTarget,
+  readingProgressOf,
+  scrollPercentage,
+} from './reading'
+
+const postProseSelector = '.post-prose'
+const postLayoutSelector = '[data-post-layout]'
+const postHeadingSelector = 'h2, h3, h4'
+
+const sameReadingProgress = Schema.toEquivalence(ReadingProgress)
+
+const headingLevel = (heading: Element): number => {
+  const level = Number(heading.tagName.slice(1))
+  return level >= 2 && level <= 4 ? level : 2
+}
+
+const measureGeometry = (root: HTMLElement, prose: HTMLElement): Geometry => ({
+  scrollTop: root.scrollTop,
+  scrollHeight: root.scrollHeight,
+  clientHeight: root.clientHeight,
+  rootTop: root.getBoundingClientRect().top,
+  headings: Array.from(
+    prose.querySelectorAll<HTMLElement>(postHeadingSelector),
+    heading => ({
+      id: heading.id,
+      level: headingLevel(heading),
+      top: heading.getBoundingClientRect().top,
+    }),
+  ).filter(heading => heading.id !== ''),
+})
+
+export const readingProgressStream: Stream.Stream<ReadingProgress> =
+  Stream.callback<ReadingProgress>(queue =>
+    Effect.gen(function* () {
+      yield* Render.afterPaint
+      const root = document.querySelector<HTMLElement>(contentScrollSelector)
+      const prose = document.querySelector<HTMLElement>(postProseSelector)
+      const layout = document.querySelector<HTMLElement>(postLayoutSelector)
+      if (root === null || prose === null || layout === null) {
+        return yield* Effect.never
+      }
+
+      const state: {
+        measured: Option.Option<ReadingProgress>
+        measuredRange: number
+        emitted: Option.Option<ReadingProgress>
+      } = {
+        measured: Option.none(),
+        measuredRange: 0,
+        emitted: Option.none(),
+      }
+
+      const headingsFor = (range: number): ReadingProgress => {
+        if (Option.isSome(state.measured) && state.measuredRange === range) {
+          return state.measured.value
+        }
+        const progress = readingProgressOf(measureGeometry(root, prose))
+        state.measured = Option.some(progress)
+        state.measuredRange = range
+        return progress
+      }
+
+      const draw = (): void => {
+        const range = Math.max(0, root.scrollHeight - root.clientHeight)
+        const progress: ReadingProgress = {
+          percent: scrollPercentage(root.scrollTop, range),
+          headings: headingsFor(range).headings,
+        }
+        const changed = Option.match(state.emitted, {
+          onNone: () => true,
+          onSome: previous => !sameReadingProgress(previous, progress),
+        })
+        if (changed) {
+          state.emitted = Option.some(progress)
+          Queue.offerUnsafe(queue, progress)
+        }
+      }
+
+      const frame = yield* acquireFrameLoop(false, draw)
+      const invalidateLayout = (): void => {
+        state.measured = Option.none()
+        frame.invalidate()
+      }
+
+      yield* acquireListener(
+        root,
+        'scroll',
+        () => {
+          frame.invalidate()
+        },
+        { passive: true },
+      )
+      const resizes = yield* acquireObserver(
+        () => new ResizeObserver(invalidateLayout),
+      )
+      resizes.observe(root)
+      resizes.observe(layout)
+      yield* acquireListener(root, 'load', invalidateLayout, true)
+      yield* acquireListener(root, 'transitionend', invalidateLayout)
+      yield* acquireListener(window, 'resize', invalidateLayout)
+
+      frame.setVisible(true)
+      return yield* Effect.never
+    }),
+  )
+
+export const scrollToReadingProgress = (percent: number): Effect.Effect<void> =>
+  Effect.sync(() => {
+    const root = document.querySelector<HTMLElement>(contentScrollSelector)
+    if (root === null) {
+      return
+    }
+    const range = Math.max(0, root.scrollHeight - root.clientHeight)
+    root.scrollTo({
+      top: progressScrollTarget(range, percent),
+      behavior: window.matchMedia(reducedMotionQuery).matches
+        ? 'auto'
+        : 'smooth',
+    })
+  })
