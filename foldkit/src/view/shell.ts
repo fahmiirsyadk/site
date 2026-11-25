@@ -1,10 +1,12 @@
-import { Option } from 'effect'
+import { Effect, Option } from 'effect'
+import { Mount } from 'foldkit'
 import { type Html, type HtmlBuilder } from 'foldkit/html'
 
 import {
   brandMark,
   contentScrollId,
   hollowMarkClass,
+  labInteractionHovered,
   labInteractionIdle,
   labInteractionKey,
   pageViewId,
@@ -17,9 +19,16 @@ import { type Model } from '../main'
 import { Message } from '../message'
 import { type Section } from '../post'
 import { AppRoute } from '../route'
+import { attachSeaFooter, seaStateAttribute } from '../sea/footer'
 import { type Theme, toggleLabel } from '../theme'
 import { moonIcon, sunIcon } from './icons'
 import { internalLink } from './link'
+
+export const SeaFooter = Mount.define('SeaFooter', {
+  messages: [Message.CompletedSeaFooter],
+  execute: ({ element }) =>
+    attachSeaFooter(element).pipe(Effect.as(Message.CompletedSeaFooter())),
+})
 
 const activeSectionOf = (route: AppRoute): Option.Option<Section> =>
   AppRoute.match<Option.Option<Section>>(route, {
@@ -62,6 +71,10 @@ const labLink = (
     [
       h.Attribute('aria-current', current ? 'page' : 'false'),
       h.DataAttribute('lab-link', 'true'),
+      h.OnMouseEnter(Message.EnteredLabLink()),
+      h.OnMouseLeave(Message.LeftLabLink()),
+      h.OnFocus(Message.EnteredLabLink()),
+      h.OnBlur(Message.LeftLabLink()),
       h.Class(linkClass(current)),
     ],
     ['lab'],
@@ -86,10 +99,16 @@ const themeToggle = (theme: Theme, h: HtmlBuilder<Message>): Html => {
   )
 }
 
-const hollowMark = (h: HtmlBuilder<Message>): Html =>
+const labInteractionOf = (model: Model): string =>
+  model.labLink === 'Engaged' ||
+  Option.exists(activeSectionOf(model.route), section => section === 'lab')
+    ? labInteractionHovered
+    : labInteractionIdle
+
+const hollowMark = (model: Model, h: HtmlBuilder<Message>): Html =>
   h.canvas([
     h.Class(hollowMarkClass),
-    h.DataAttribute(labInteractionKey, labInteractionIdle),
+    h.DataAttribute(labInteractionKey, labInteractionOf(model)),
     h.Role('img'),
     h.Attribute('aria-label', 'Faah hollow mark'),
   ])
@@ -103,7 +122,7 @@ const siteHeader = (model: Model, h: HtmlBuilder<Message>): Html => {
       ),
     ],
     [
-      h.div([h.Class('w-16')], [hollowMark(h)]),
+      h.div([h.Class('w-16')], [hollowMark(model, h)]),
       h.div(
         [h.Class('mt-10 flex flex-wrap items-baseline gap-x-5 gap-y-2')],
         [
@@ -134,14 +153,14 @@ const siteHeader = (model: Model, h: HtmlBuilder<Message>): Html => {
   )
 }
 
-const siteFooter = (h: HtmlBuilder<Message>): Html =>
+const siteFooter = (model: Model, h: HtmlBuilder<Message>): Html =>
   h.div(
     [h.Class('flex w-full min-h-0 flex-1 flex-col self-stretch mt-14')],
     [
       h.div(
         [
           h.Id(seaFooterId),
-          h.DataAttribute(labInteractionKey, labInteractionIdle),
+          h.DataAttribute(labInteractionKey, labInteractionOf(model)),
           h.Class(
             'relative mt-10 flex min-h-0 w-[calc(100%+4rem)] -mx-8 max-w-none flex-1 overflow-hidden rounded-lg bg-transparent dark:bg-ink',
           ),
@@ -149,7 +168,9 @@ const siteFooter = (h: HtmlBuilder<Message>): Html =>
         [
           h.canvas([
             h.Id(seaCanvasId),
+            h.Attribute(seaStateAttribute, 'starting'),
             h.Class('block w-full touch-none bg-transparent'),
+            h.OnMount(SeaFooter()),
           ]),
         ],
       ),
@@ -200,7 +221,7 @@ export const standardBody = (
                       ),
                     ],
                   ),
-                  siteFooter(h),
+                  siteFooter(model, h),
                 ],
               ),
             ],

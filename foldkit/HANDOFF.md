@@ -28,9 +28,20 @@ The Haskell/Miso site it replaces is described in `../HANDOFF.md`.
   `plugins/social/fonts.conf` gives ImageMagick the fonts in `../static/fonts`.
   The dev server does not serve the cards.
 
+- Sea footer (`src/sea`, ported from `site-live`): the shaders are byte
+  copies of `../../site-live/shaders/sea-*`; `simulation.ts` is
+  `Site.Sea`; `webgl.ts` and `footer.ts` are `Site.Widgets.Sea` with the
+  parts of `Gl.hs`, `Browser.hs` and `FrameLoop.hs` it uses. Mounted by the
+  `SeaFooter` Mount on `#sea-canvas` in `src/view/shell.ts`; its scope ends
+  with the canvas (the 404 page), which releases the context. `data-sea` on
+  the canvas reports `starting`, `retrying`, `ready`, `lost` or `failed`.
+  Lost context stops drawing; a restored one is rebuilt. The lab link's
+  hover and focus (`labLink` in the Model, reset on every route) drive
+  `data-lab-interaction` on the footer and the hollow mark.
+
 ## Remaining
 
-1. Sea, Hollow, Scribble and page animations. The live site's code is now on
+1. Hollow, Scribble and page animations. The live site's code is now on
    branch `live` (`619a9e0`, worktree `../../site-live`): port the widgets
    from there, not from `main`.
 2. Social-card gap from review: an unreadable image or a title with a
@@ -57,6 +68,22 @@ Not checked: Firefox, a real GPU, resizing, context loss, reduced motion in a
 browser, load time against the previous dither, the Haskell build after the
 banner change (`pendulum.webp`, `should-we-rely-on-llm.webp`).
 `pendulum.png` stays because it is that post's `ogImage`.
+
+Sea, in a copy of `foldkit/` beside `site-live`'s `content`, `static` and
+`shaders` (this checkout had no `../content`): typecheck, lint, build, and
+200 of 201 tests; `content.test.ts` fails there because `site-live`'s posts
+differ. In headless Chrome with SwiftShader on the build: `data-sea` reaches
+`ready`, light, dark, lab hover and reduced motion draw; reduced motion
+draws one frame and one more per theme toggle; a smaller window stops the
+frames; `loseContext` gives `lost` and no draws, `restoreContext` gives
+`ready` again; going to a 404 path removes the canvas and releases the
+context.
+
+Sea not checked: Firefox, Safari, a real GPU, a device pixel ratio above 1,
+touch, dragging in a browser, `visibilitychange` in a browser, running out
+of context retries in a browser, a side-by-side with the live site, and the
+footer colours, which stay this shell's (`bg-transparent`, `dark:bg-ink`)
+instead of live's `bg-paper dark:bg-night`.
 
 ## Commands
 

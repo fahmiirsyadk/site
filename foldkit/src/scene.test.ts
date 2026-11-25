@@ -3,20 +3,26 @@ import {
   Command,
   Mount,
   Subscription,
+  blur,
   click,
   expect,
+  focus,
   given,
+  hover,
   keydown,
   role,
   scene,
+  selector,
   text,
 } from 'foldkit/scene'
+import { fromString as parseUrl } from 'foldkit/url'
 import { beforeAll, describe, test } from 'vitest'
 
 import { loadPost } from './content'
 import {
   CopyLink,
   ScrollToReadingProgress,
+  SyncHead,
   WaitBeforeCopyReset,
   initialModel,
   update,
@@ -25,6 +31,7 @@ import {
 import { Message } from './message'
 import { AppRoute } from './route'
 import { DitherImages } from './view/post'
+import { SeaFooter } from './view/shell'
 
 const homeModel = initialModel(AppRoute.Home())
 
@@ -42,6 +49,7 @@ describe('home page', () => {
     scene(
       { update, view },
       given(homeModel),
+      Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
       expect(text('Reconstruct', { exact: false })).toExist(),
       expect(text('Chaotic pendulum', { exact: false })).toExist(),
       expect(
@@ -54,6 +62,7 @@ describe('home page', () => {
     scene(
       { update, view },
       given({ ...homeModel, gitHubFailed: true }),
+      Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
       expect(text('GitHub activity is unavailable.')).toExist(),
     )
   })
@@ -64,6 +73,7 @@ describe('section page', () => {
     scene(
       { update, view },
       given(initialModel(AppRoute.Section({ section: 'thought' }))),
+      Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
       expect(role('heading', { name: 'thought', level: 1 })).toExist(),
       expect(text('Chaotic pendulum', { exact: false })).toExist(),
       expect(text('Reconstruct', { exact: false })).toBeAbsent(),
@@ -77,6 +87,7 @@ describe('section page', () => {
     scene(
       { update, view },
       given(initialModel(AppRoute.Section({ section: 'lab' }))),
+      Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
       expect(role('heading', { name: 'lab', level: 1 })).toExist(),
       expect(text('Reconstruct', { exact: false })).toExist(),
       expect(text('Chaotic pendulum', { exact: false })).toBeAbsent(),
@@ -87,6 +98,7 @@ describe('section page', () => {
     scene(
       { update, view },
       given(initialModel(AppRoute.Section({ section: 'lab' }))),
+      Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
       expect(role('link', { name: 'lab' })).toHaveAttr('aria-current', 'page'),
       expect(role('link', { name: 'thought' })).toHaveAttr(
         'aria-current',
@@ -101,6 +113,7 @@ describe('header', () => {
     scene(
       { update, view },
       given(homeModel),
+      Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
       expect(role('button', { name: 'Use dark theme' })).toExist(),
     )
   })
@@ -109,6 +122,7 @@ describe('header', () => {
     scene(
       { update, view },
       given({ ...homeModel, theme: 'dark' }),
+      Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
       expect(role('button', { name: 'Use light theme' })).toExist(),
     )
   })
@@ -123,6 +137,7 @@ describe('post page', () => {
     scene(
       { update, view },
       given(postModel('thought', 'chaotic-pendulum')),
+      Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
       Mount.expectHas(DitherImages),
       Mount.resolve(DitherImages, Message.CompletedDitherImages()),
       expect(role('heading', { name: 'Chaotic pendulum', level: 1 })).toExist(),
@@ -134,6 +149,7 @@ describe('post page', () => {
     scene(
       { update, view },
       given(postModel('lab', 'reconstruct')),
+      Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
       expect(text('Loading post…')).toExist(),
     )
   })
@@ -142,6 +158,7 @@ describe('post page', () => {
     scene(
       { update, view },
       given(postModel('lab', 'reconstruct', Option.some('reconstruct'))),
+      Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
       expect(text('This post could not be loaded.')).toExist(),
     )
   })
@@ -189,6 +206,7 @@ describe('reading furniture of a post', () => {
     scene(
       { update, view },
       given(postModel('thought', 'chaotic-pendulum')),
+      Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
       Mount.expectHas(DitherImages),
       Mount.resolve(DitherImages, Message.CompletedDitherImages()),
       expect(role('slider', { name: 'Reading progress' })).toHaveAttr(
@@ -211,6 +229,7 @@ describe('reading furniture of a post', () => {
     scene(
       { update, view },
       given(postModel('thought', 'chaotic-pendulum')),
+      Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
       Mount.expectHas(DitherImages),
       Mount.resolve(DitherImages, Message.CompletedDitherImages()),
       keydown(role('slider', { name: 'Reading progress' }), 'PageDown'),
@@ -237,6 +256,7 @@ describe('reading furniture of a post', () => {
     scene(
       { update, view },
       given(postModel('thought', 'chaotic-pendulum')),
+      Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
       Mount.expectHas(DitherImages),
       Mount.resolve(DitherImages, Message.CompletedDitherImages()),
       expect(role('link', { name: 'Back to section' })).toHaveAttr(
@@ -253,6 +273,90 @@ describe('reading furniture of a post', () => {
         Message.CompletedWaitBeforeCopyReset({ revision: 1 }),
       ),
       expect(role('button', { name: 'Copy link to clipboard' })).toExist(),
+    )
+  })
+})
+
+describe('sea footer', () => {
+  const seaFooter = selector('#sea-footer')
+  const labLink = role('link', { name: 'lab' })
+
+  test('stays mounted across pages and ends when a page has no footer', () => {
+    const notFound = AppRoute.NotFound({ path: '/about' })
+    const thought = AppRoute.Section({ section: 'thought' })
+    scene(
+      { update, view },
+      given(homeModel),
+      Mount.expectHas(SeaFooter),
+      Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
+      Subscription.emit(
+        Message.ChangedUrl({
+          url: Option.getOrThrow(parseUrl('https://faah.me/thought/')),
+        }),
+      ),
+      Command.resolve(
+        SyncHead({ route: thought }),
+        Message.CompletedSyncHead(),
+      ),
+      Mount.expectNone(),
+      Subscription.emit(
+        Message.ChangedUrl({
+          url: Option.getOrThrow(parseUrl('https://faah.me/about')),
+        }),
+      ),
+      Command.resolve(
+        SyncHead({ route: notFound }),
+        Message.CompletedSyncHead(),
+      ),
+      Mount.expectEnded(SeaFooter),
+      expect(text('Not found')).toExist(),
+      expect(seaFooter).toBeAbsent(),
+    )
+  })
+
+  test('engages while the lab link is hovered or focused', () => {
+    scene(
+      { update, view },
+      given(homeModel),
+      Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
+      expect(seaFooter).toHaveAttr('data-lab-interaction', 'idle'),
+      hover(labLink),
+      expect(seaFooter).toHaveAttr('data-lab-interaction', 'hovered'),
+      blur(labLink),
+      expect(seaFooter).toHaveAttr('data-lab-interaction', 'idle'),
+      focus(labLink),
+      expect(seaFooter).toHaveAttr('data-lab-interaction', 'hovered'),
+    )
+  })
+
+  test('stays engaged on the lab section without the link', () => {
+    scene(
+      { update, view },
+      given(initialModel(AppRoute.Section({ section: 'lab' }))),
+      Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
+      expect(seaFooter).toHaveAttr('data-lab-interaction', 'hovered'),
+      blur(labLink),
+      expect(seaFooter).toHaveAttr('data-lab-interaction', 'hovered'),
+    )
+  })
+
+  test('an engaged lab link no longer counts once the page changes', () => {
+    const thought = AppRoute.Section({ section: 'thought' })
+    scene(
+      { update, view },
+      given(homeModel),
+      Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
+      focus(labLink),
+      Subscription.emit(
+        Message.ChangedUrl({
+          url: Option.getOrThrow(parseUrl('https://faah.me/thought/')),
+        }),
+      ),
+      Command.resolve(
+        SyncHead({ route: thought }),
+        Message.CompletedSyncHead(),
+      ),
+      expect(seaFooter).toHaveAttr('data-lab-interaction', 'idle'),
     )
   })
 })

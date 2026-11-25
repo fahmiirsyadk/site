@@ -56,6 +56,9 @@ export const ScrollTarget = defineTaggedUnion({
 })
 export type ScrollTarget = typeof ScrollTarget.Type
 
+export const LabLinkState = Schema.Literals(['Resting', 'Engaged'])
+export type LabLinkState = typeof LabLinkState.Type
+
 export const Model = Schema.Struct({
   route: AppRoute,
   failedPostSlug: Schema.Option(Schema.String),
@@ -67,6 +70,7 @@ export const Model = Schema.Struct({
   pageGeneration: Schema.Number,
   reading: ReadingProgress,
   copy: CopyState,
+  labLink: LabLinkState,
 })
 export type Model = typeof Model.Type
 
@@ -84,6 +88,7 @@ export const initialModel = (route: AppRoute): Model =>
     pageGeneration: 0,
     reading: emptyReadingProgress,
     copy: { status: CopyStatus.NotCopied(), revision: 0 },
+    labLink: 'Resting',
   })
 
 export const init: Runtime.RoutingApplicationInit<Model, Message> = url => ({
@@ -317,6 +322,7 @@ const routeUpdate = (model: Model, route: AppRoute): UpdateReturn => {
       status: CopyStatus.NotCopied(),
       revision: model.copy.revision + 1,
     }),
+    labLink: () => 'Resting',
   })
   const headCommand = SyncHead({ route })
   return AppRoute.match<UpdateReturn>(route, {
@@ -393,6 +399,13 @@ export const update = (model: Model, message: Message) =>
     CompletedNavigateInternal: ({ url }) => followedLinkUpdate(model, url),
     CompletedLoadExternal: () => ({ model }),
     CompletedDitherImages: () => ({ model }),
+    CompletedSeaFooter: () => ({ model }),
+    EnteredLabLink: () => ({
+      model: modifyFields(model, { labLink: () => 'Engaged' }),
+    }),
+    LeftLabLink: () => ({
+      model: modifyFields(model, { labLink: () => 'Resting' }),
+    }),
     CompletedScrollToTarget: () => ({ model }),
     CompletedSyncHead: () => ({ model }),
     UpdatedReadingProgress: ({ progress }) => ({

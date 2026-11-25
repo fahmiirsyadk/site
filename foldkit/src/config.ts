@@ -30,6 +30,7 @@ export const routeMotionIdle = 'idle'
 export const hollowMarkClass = 'hollow-mark'
 export const labInteractionKey = 'lab-interaction'
 export const labInteractionIdle = 'idle'
+export const labInteractionHovered = 'hovered'
 export const internalLinkKey = 'internal-link'
 
 export const darkClassName = 'dark'
