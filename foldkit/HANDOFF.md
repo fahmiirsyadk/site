@@ -30,8 +30,9 @@ The Haskell/Miso site it replaces is described in `../HANDOFF.md`.
 
 ## Remaining
 
-1. Sea, Hollow, Scribble and page animations. Deferred until the live site's
-   code is in the repository, so the widgets are not ported twice.
+1. Sea, Hollow, Scribble and page animations. The live site's code is now on
+   branch `live` (`619a9e0`, worktree `../../site-live`): port the widgets
+   from there, not from `main`.
 2. Social-card gap from review: an unreadable image or a title with a
    control character fails with ImageMagick's error, which names neither post
    nor field (as in Haskell).
