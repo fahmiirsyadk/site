@@ -70,6 +70,7 @@ export const Model = Schema.Struct({
   gitHubProfile: Schema.Option(GitHubProfile),
   gitHubContributions: Schema.Option(GitHubContributions),
   gitHubFailed: Schema.Boolean,
+  gitHubRequested: Schema.Boolean,
   pageGeneration: Schema.Number,
   reading: ReadingProgress,
   copy: CopyState,
@@ -90,6 +91,7 @@ export const initialModel = (route: AppRoute): Model =>
     gitHubProfile: Option.none(),
     gitHubContributions: Option.none(),
     gitHubFailed: false,
+    gitHubRequested: false,
     pageGeneration: 0,
     reading: emptyReadingProgress,
     copy: { status: CopyStatus.NotCopied(), revision: 0 },
@@ -100,7 +102,7 @@ export const initialModel = (route: AppRoute): Model =>
 
 export const init: Runtime.RoutingApplicationInit<Model, Message> = url => ({
   model: initialModel(urlToAppRoute(url)),
-  commands: [BootTheme(), LoadGitHubProfile(), LoadGitHubContributions()],
+  commands: [BootTheme()],
 })
 
 // COMMAND
@@ -523,6 +525,13 @@ export const update = (model: Model, message: Message) =>
       model: modifyFields(model, { theme: () => theme }),
     }),
     CompletedApplyTheme: () => ({ model }),
+    EngagedGitHubPreview: () =>
+      model.gitHubRequested
+        ? { model }
+        : {
+            model: modifyFields(model, { gitHubRequested: () => true }),
+            commands: [LoadGitHubProfile(), LoadGitHubContributions()],
+          },
     SucceededLoadGitHubProfile: ({ profile }) => ({
       model: modifyFields(model, { gitHubProfile: () => Option.some(profile) }),
     }),

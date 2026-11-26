@@ -34,6 +34,7 @@ export const Message = defineMessageUnion({
   CompletedBootTheme: { theme: Theme },
   ToggledTheme: {},
   CompletedApplyTheme: {},
+  EngagedGitHubPreview: {},
   SucceededLoadGitHubProfile: { profile: GitHubProfile },
   FailedLoadGitHubProfile: {},
   SucceededLoadGitHubContributions: { contributions: GitHubContributions },

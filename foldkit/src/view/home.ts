@@ -138,11 +138,15 @@ const activityView = (status: GitHubStatus, h: HtmlBuilder<Message>): Html =>
 
 const gitHubCard = (status: GitHubStatus, h: HtmlBuilder<Message>): Html =>
   h.span(
-    [h.Class('github-preview group/github relative inline-block')],
+    [
+      h.Class('github-preview group/github relative inline-block'),
+      h.OnMouseEnter(Message.EngagedGitHubPreview()),
+    ],
     [
       h.a(
         [
           h.Href(githubProfileUrl),
+          h.OnFocus(Message.EngagedGitHubPreview()),
           h.Target('_blank'),
           h.Rel('noreferrer'),
           h.Class(

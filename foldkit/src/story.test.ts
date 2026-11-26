@@ -8,6 +8,8 @@ import { loadPost } from './content'
 import {
   ApplyTheme,
   CopyLink,
+  LoadGitHubContributions,
+  LoadGitHubProfile,
   LoadPost,
   NavigateInternal,
   ScrollTarget,
@@ -17,6 +19,7 @@ import {
   WaitBeforeCopyReset,
   WaitBeforeNavigation,
   documentOf,
+  init,
   initialModel,
   update,
 } from './main'
@@ -293,6 +296,37 @@ describe('theme', () => {
 })
 
 describe('GitHub card data', () => {
+  test('waits for the reader to reach the card before fetching it', () => {
+    const { commands = [] } = init(urlFor('/'))
+    const names = commands.map(command => command.name)
+    expect(names).not.toContain(LoadGitHubProfile.name)
+    expect(names).not.toContain(LoadGitHubContributions.name)
+  })
+
+  test('fetches the card data the first time the reader reaches the card', () => {
+    story(
+      update,
+      given(homeModel),
+      message(Message.EngagedGitHubPreview()),
+      Command.expectExact(LoadGitHubProfile(), LoadGitHubContributions()),
+      Command.resolve(
+        LoadGitHubProfile(),
+        Message.SucceededLoadGitHubProfile({ profile: { followers: 7 } }),
+      ),
+      Command.resolve(
+        LoadGitHubContributions(),
+        Message.SucceededLoadGitHubContributions({
+          contributions: { total: { lastYear: 3 }, contributions: [] },
+        }),
+      ),
+      message(Message.EngagedGitHubPreview()),
+      Command.expectNone(),
+      model(current => {
+        expect(current.gitHubProfile).toEqual(Option.some({ followers: 7 }))
+      }),
+    )
+  })
+
   test('keeps the profile once it has loaded', () => {
     story(
       update,
