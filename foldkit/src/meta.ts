@@ -7,6 +7,9 @@ import {
   siteDescription,
   siteName,
   siteUrl,
+  socialCardHeight,
+  socialCardMime,
+  socialCardWidth,
 } from './config'
 import { findPost } from './content'
 import {
@@ -17,12 +20,19 @@ import {
 } from './post'
 import { AppRoute, canonicalForRoute } from './route'
 
+export type ImageDetails = Readonly<{
+  width: number
+  height: number
+  mime: string
+  alt: string
+}>
+
 export type Meta = Readonly<{
   title: string
   socialTitle: string
   description: string
   image: string
-  imageAlt: string
+  imageDetails: Option.Option<ImageDetails>
   type: 'website' | 'article'
   publishedAt: Option.Option<string>
   author: string
@@ -30,12 +40,20 @@ export type Meta = Readonly<{
 
 const absoluteAsset = (path: string): string => `${siteUrl}${path}`
 
+const cardDetails = (alt: string): Option.Option<ImageDetails> =>
+  Option.some({
+    width: socialCardWidth,
+    height: socialCardHeight,
+    mime: socialCardMime,
+    alt,
+  })
+
 const websiteMeta = (title: string, description: string): Meta => ({
   title,
   socialTitle: title,
   description,
   image: absoluteAsset(defaultSocialImage),
-  imageAlt: siteName,
+  imageDetails: cardDetails(siteName),
   type: 'website',
   publishedAt: Option.none(),
   author: githubDisplayName,
@@ -52,7 +70,7 @@ const postMeta = (post: PostSummary): Meta => ({
     siteDescription,
   ),
   image: absoluteAsset(socialCardPath(post)),
-  imageAlt: socialCardAlt(post),
+  imageDetails: cardDetails(socialCardAlt(post)),
   type: 'article',
   publishedAt: Option.some(post.date),
   author: githubDisplayName,
@@ -97,7 +115,18 @@ const jsonLdValue = (route: AppRoute, meta: Meta): Record<string, unknown> => {
       url: canonical,
       mainEntityOfPage: { '@type': 'WebPage', '@id': canonical },
       author: person,
-      image: meta.image,
+      image: Option.match(meta.imageDetails, {
+        onNone: () => meta.image,
+        onSome: ({ width, height, mime, alt }) => ({
+          '@type': 'ImageObject',
+          url: meta.image,
+          contentUrl: meta.image,
+          width,
+          height,
+          encodingFormat: mime,
+          caption: alt,
+        }),
+      }),
       datePublished,
     }),
   })

@@ -3,8 +3,11 @@ import { extname, resolve, sep } from 'node:path'
 
 import { socialDirectory } from '../src/config.ts'
 import { identifyFrames, runProgram } from './imageMagick.ts'
+import { SocialCardError } from './socialCardError.ts'
 
 export type AssetField = 'banner' | 'ogImage'
+
+type Describe = (problem: string, cause?: unknown) => Error
 
 export type LocalImage = Readonly<{
   kind: 'image'
@@ -41,7 +44,7 @@ const isWithin = (parent: string, child: string): boolean =>
 const resolveFile = (
   staticDirectory: string,
   path: string,
-  describe: (problem: string) => Error,
+  describe: Describe,
 ): string => {
   const root = resolve(staticDirectory)
   const file = resolve(root, path.slice(1))
@@ -58,16 +61,26 @@ const resolveFile = (
   return realFile
 }
 
+const attempt = <A>(describe: Describe, problem: string, run: () => A): A => {
+  try {
+    return run()
+  } catch (cause) {
+    throw describe(problem, cause)
+  }
+}
+
 const resolveVideo = (
   path: string,
   file: string,
   field: AssetField,
-  describe: (problem: string) => Error,
+  describe: Describe,
 ): SocialAsset => {
   if (field === 'ogImage') {
     throw describe(`cannot be an mp4 social image: ${path}`)
   }
-  const mime = runProgram('file', ['--brief', '--mime-type', file])
+  const mime = attempt(describe, `cannot be read: ${path}`, () =>
+    runProgram('file', ['--brief', '--mime-type', file]),
+  )
     .toString('utf8')
     .trim()
   if (!mime.startsWith('video/mp4')) {
@@ -81,13 +94,15 @@ const resolveImage = (
   file: string,
   extension: string,
   field: AssetField,
-  describe: (problem: string) => Error,
+  describe: Describe,
 ): SocialAsset => {
   const format = IMAGE_FORMATS.get(extension)
   if (format === undefined) {
     throw describe(`has an unsupported type: ${path}`)
   }
-  const frames = identifyFrames(file)
+  const frames = attempt(describe, `cannot be read as an image: ${path}`, () =>
+    identifyFrames(file),
+  )
   const [frame] = frames
   if (
     frame === undefined ||
@@ -113,12 +128,12 @@ const resolveImage = (
 
 export const resolveSocialAsset = (
   staticDirectory: string,
-  postPath: string,
+  slug: string,
   field: AssetField,
   path: string,
 ): SocialAsset | undefined => {
-  const describe = (problem: string): Error =>
-    new Error(`${postPath}: ${field} ${problem}`)
+  const describe: Describe = (problem, cause) =>
+    new SocialCardError(slug, field, problem, { cause })
   if (path === '') {
     return undefined
   }

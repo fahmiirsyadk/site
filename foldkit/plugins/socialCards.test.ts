@@ -13,8 +13,9 @@ import { build } from 'vite'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 
 import { runMagick } from './imageMagick.ts'
-import type { SocialAsset } from './socialAsset.ts'
+import { type SocialAsset, resolveSocialAsset } from './socialAsset.ts'
 import { cardSvg, ditherRgba, renderCard, wrapTitle } from './socialCard.ts'
+import { SocialCardError } from './socialCardError.ts'
 import { generateSocialCards, socialCards } from './socialCards.ts'
 import { staticFiles } from './staticFiles.ts'
 
@@ -50,6 +51,15 @@ const options = () => ({
 })
 
 const generate = () => generateSocialCards(options())
+
+const caught = (run: () => unknown): Error | undefined => {
+  try {
+    run()
+    return undefined
+  } catch (failure) {
+    return failure instanceof Error ? failure : undefined
+  }
+}
 
 const png = (): Buffer => runMagick(['-size', '8x8', 'xc:black', 'png:-'])
 
@@ -269,6 +279,7 @@ describe('cover', () => {
     }
     const card = renderCard(
       '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">{{COVER}}</svg>',
+      'swing',
       'Swing',
       bands,
     )
@@ -338,9 +349,7 @@ describe('asset validation', () => {
     (_, path, problem) => {
       ;['banner', 'ogImage'].forEach(field => {
         writePost('swing', { [field]: path })
-        expect(generate).toThrow(
-          new RegExp(`swing\\.md: ${field} .*${problem}`),
-        )
+        expect(generate).toThrow(new RegExp(`swing: ${field} .*${problem}`))
       })
     },
   )
@@ -363,11 +372,75 @@ describe('asset validation', () => {
     expect(generate).toThrow('named mp4 but has type text/plain')
   })
 
+  test.each([
+    ['banner', 'unreadable'],
+    ['ogImage', 'unreadable'],
+  ])('names the post and the %s when the image is %s', (field, _) => {
+    const whole = png()
+    write('static/assets/cut.png', whole.subarray(0, whole.length - 20))
+    writePost('swing', { [field]: '/assets/cut.png' })
+
+    const failure = caught(generate)
+
+    expect(failure).toBeInstanceOf(SocialCardError)
+    expect(failure).toMatchObject({
+      name: 'SocialCardError',
+      slug: 'swing',
+      field,
+    })
+    expect(failure?.message).toContain('swing: ')
+    expect(failure?.cause).toBeInstanceOf(Error)
+  })
+
   test('covers drafts', () => {
     writePost('unfinished', { status: 'draft', banner: '/assets/none.png' })
 
     expect(generate).toThrow('does not exist')
   })
+})
+
+describe('card rendering', () => {
+  test.each([
+    ['a control character', 'Swing\u0001 back', 'U+0001'],
+    ['a lone surrogate', 'Swing\ud800 back', 'U+D800'],
+  ])('names the post and the title when the title has %s', (_, title, code) => {
+    writePost('swing', { title })
+
+    const failure = caught(generate)
+
+    expect(failure).toBeInstanceOf(SocialCardError)
+    expect(failure).toMatchObject({ slug: 'swing', field: 'title' })
+    expect(failure?.message).toContain(`swing: title contains ${code}`)
+  })
+
+  test('names the post and the banner, with the cause, when the banner cannot be drawn', () => {
+    write('static/assets/ok.png', png())
+    writePost('swing', { banner: '/assets/ok.png' })
+    const asset = resolveSocialAsset(
+      inRoot('static'),
+      'swing',
+      'banner',
+      '/assets/ok.png',
+    )
+    if (asset?.kind !== 'image') {
+      throw new Error('expected a local image')
+    }
+    rmSync(asset.file)
+
+    const failure = caught(() =>
+      renderCard('{{TITLE_LINES}}{{COVER}}', 'swing', 'Swing', asset),
+    )
+
+    expect(failure).toBeInstanceOf(SocialCardError)
+    expect(failure).toMatchObject({ slug: 'swing', field: 'banner' })
+    expect(failure?.cause).toBeInstanceOf(Error)
+  })
+
+  test('accepts tabs and line breaks in a title, which wrap as spaces', () => {
+    writePost('swing', { title: 'Swing\tback\nand forth' })
+
+    expect(generate().has('/assets/social/thought/swing.png')).toBe(true)
+  }, 20_000)
 })
 
 describe('manifest', () => {

@@ -2,6 +2,7 @@ import { siteName, socialCardHeight, socialCardWidth } from '../src/config.ts'
 import { escapeMarkup } from '../src/markup.ts'
 import { identifyFrames, runMagick } from './imageMagick.ts'
 import type { SocialAsset } from './socialAsset.ts'
+import { type CardField, SocialCardError } from './socialCardError.ts'
 
 const GEOMETRY = `${socialCardWidth}x${socialCardHeight}`
 const COVER_INK = [255, 75, 38] as const
@@ -138,27 +139,65 @@ export const cardSvg = (
     placeholder === '{{COVER}}' ? cover : titleMarkup(title),
   )
 
+const INVALID_IN_MARKUP =
+  /[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/u
+
+const within = <A>(
+  slug: string,
+  field: CardField,
+  problem: string,
+  run: () => A,
+): A => {
+  try {
+    return run()
+  } catch (cause) {
+    throw new SocialCardError(slug, field, problem, { cause })
+  }
+}
+
+const requireDrawableTitle = (slug: string, title: string): void => {
+  const character = INVALID_IN_MARKUP.exec(title)?.[0]
+  if (character !== undefined) {
+    throw new SocialCardError(
+      slug,
+      'title',
+      `contains U+${(character.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')}, which a card cannot draw`,
+    )
+  }
+}
+
 export const renderCard = (
   template: string,
+  slug: string,
   title: string,
   cover: SocialAsset | undefined,
 ): Buffer => {
-  const svg = cardSvg(template, title, coverMarkup(cover))
-  const png = runMagick(
-    [
-      '-background',
-      'none',
-      'svg:-',
-      '-resize',
-      `${GEOMETRY}!`,
-      '-depth',
-      '8',
-      '-strip',
-      '-define',
-      'png:exclude-chunk=date,time',
-      'png:-',
-    ],
-    Buffer.from(svg, 'utf8'),
+  requireDrawableTitle(slug, title)
+  const coverField = cover?.kind === 'image' ? 'banner' : 'card'
+  const svg = cardSvg(
+    template,
+    title,
+    within(slug, coverField, 'could not be turned into the card cover', () =>
+      coverMarkup(cover),
+    ),
+  )
+  const png = within(slug, 'card', 'could not be rendered', () =>
+    runMagick(
+      [
+        '-background',
+        'none',
+        'svg:-',
+        '-resize',
+        `${GEOMETRY}!`,
+        '-depth',
+        '8',
+        '-strip',
+        '-define',
+        'png:exclude-chunk=date,time',
+        'png:-',
+      ],
+      Buffer.from(svg, 'utf8'),
+    ),
   )
   const [frame] = identifyFrames('-', png)
   if (
@@ -166,8 +205,10 @@ export const renderCard = (
     frame.width !== socialCardWidth ||
     frame.height !== socialCardHeight
   ) {
-    throw new Error(
-      `generated card for "${title}" has unexpected type or dimensions`,
+    throw new SocialCardError(
+      slug,
+      'card',
+      'was rendered with an unexpected type or dimensions',
     )
   }
   return png

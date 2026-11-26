@@ -138,7 +138,7 @@ export const generateSocialCards = ({
   ): SocialAsset | undefined =>
     resolveSocialAsset(
       staticDirectory,
-      entry.path,
+      entry.post.slug,
       field,
       Option.getOrElse(entry.post[field], () => ''),
     )
@@ -151,10 +151,10 @@ export const generateSocialCards = ({
     .filter(({ entry }) => entry.status === 'published')
     .sort(byText(({ entry: { post } }) => `${post.section}/${post.slug}`))
   return new Map<string, string | Uint8Array>([
-    [defaultSocialImage, renderCard(template, siteName, undefined)],
+    [defaultSocialImage, renderCard(template, 'default', siteName, undefined)],
     ...published.map(({ entry: { post }, banner }): [string, Uint8Array] => [
       socialCardPath(post),
-      renderCard(template, post.title, banner),
+      renderCard(template, post.slug, post.title, banner),
     ]),
     [`${socialDirectory}/manifest.json`, manifestOf(sources, published)],
   ])

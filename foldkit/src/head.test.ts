@@ -1,7 +1,8 @@
+import { Option } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { siteDescription, siteUrl } from './config'
-import { headMarkup, pageHeadOf } from './head'
+import { headMarkup, pageHeadFor, pageHeadOf } from './head'
 import { jsonLdScript, metaForRoute } from './meta'
 import { AppRoute } from './route'
 
@@ -38,7 +39,7 @@ describe('post head', () => {
 
     expect(contentOf(route, 'og:image')).toBe(card)
     expect(contentOf(route, 'twitter:image')).toBe(card)
-    expect(structuredDataOf(route)).toMatchObject({ image: card })
+    expect(structuredDataOf(route)).toMatchObject({ image: { url: card } })
     expect(contentOf(route, 'og:image:width')).toBe('1200')
     expect(contentOf(route, 'og:image:height')).toBe('630')
     expect(contentOf(route, 'og:image:type')).toBe('image/png')
@@ -48,6 +49,48 @@ describe('post head', () => {
     expect(contentOf(route, 'twitter:image:alt')).toBe(
       'Should we rely on LLMs? — Faah',
     )
+  })
+
+  test('writes the structured data image as an ImageObject describing the card', () => {
+    const route = AppRoute.Post({
+      section: 'thought',
+      slug: 'should-we-rely-on-llm',
+    })
+    const card = `${siteUrl}/assets/social/thought/should-we-rely-on-llm.png`
+
+    expect(structuredDataOf(route)).toMatchObject({
+      image: {
+        '@type': 'ImageObject',
+        url: card,
+        contentUrl: card,
+        width: 1200,
+        height: 630,
+        encodingFormat: 'image/png',
+        caption: 'Should we rely on LLMs? — Faah',
+      },
+    })
+  })
+
+  test('names no image size, type or description it does not know', () => {
+    const unknown = {
+      ...metaForRoute(chaoticPendulum),
+      imageDetails: Option.none(),
+    }
+    const head = pageHeadFor(chaoticPendulum, unknown)
+    const keys = head.meta.map(tag => tag.key)
+
+    expect(keys).toContain('og:image')
+    expect(keys).toContain('twitter:image')
+    ;[
+      'og:image:width',
+      'og:image:height',
+      'og:image:type',
+      'og:image:alt',
+      'twitter:image:alt',
+    ].forEach(key => expect(keys).not.toContain(key))
+    expect(JSON.parse(head.structuredData)).toMatchObject({
+      image: unknown.image,
+    })
   })
 
   test('describes the post as an article published on its date', () => {

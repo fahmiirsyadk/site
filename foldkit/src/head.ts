@@ -1,14 +1,6 @@
 import { Array, Option, Record } from 'effect'
 
-import {
-  feedPath,
-  githubProfileUrl,
-  hollowMeshPath,
-  siteName,
-  socialCardHeight,
-  socialCardMime,
-  socialCardWidth,
-} from './config'
+import { feedPath, githubProfileUrl, hollowMeshPath, siteName } from './config'
 import { escapeMarkup } from './markup'
 import { type Meta, jsonLdScript, metaForRoute } from './meta'
 import { type AppRoute } from './route'
@@ -77,17 +69,17 @@ const metaValues = (meta: Meta): Record<MetaSlot, Option.Option<string>> => ({
   ogTitle: Option.some(meta.socialTitle),
   ogDescription: Option.some(meta.description),
   ogImage: Option.some(meta.image),
-  ogImageWidth: Option.some(String(socialCardWidth)),
-  ogImageHeight: Option.some(String(socialCardHeight)),
-  ogImageType: Option.some(socialCardMime),
-  ogImageAlt: Option.some(meta.imageAlt),
+  ogImageWidth: Option.map(meta.imageDetails, ({ width }) => String(width)),
+  ogImageHeight: Option.map(meta.imageDetails, ({ height }) => String(height)),
+  ogImageType: Option.map(meta.imageDetails, ({ mime }) => mime),
+  ogImageAlt: Option.map(meta.imageDetails, ({ alt }) => alt),
   articlePublishedTime: meta.publishedAt,
   articleAuthor: Option.map(meta.publishedAt, () => githubProfileUrl),
   twitterCard: Option.some('summary_large_image'),
   twitterTitle: Option.some(meta.socialTitle),
   twitterDescription: Option.some(meta.description),
   twitterImage: Option.some(meta.image),
-  twitterImageAlt: Option.some(meta.imageAlt),
+  twitterImageAlt: Option.map(meta.imageDetails, ({ alt }) => alt),
 })
 
 const presentMetaTags = (meta: Meta): ReadonlyArray<MetaTag> => {
@@ -99,13 +91,13 @@ const presentMetaTags = (meta: Meta): ReadonlyArray<MetaTag> => {
   )
 }
 
-export const pageHeadOf = (route: AppRoute): PageHead => {
-  const meta = metaForRoute(route)
-  return {
-    meta: presentMetaTags(meta),
-    structuredData: jsonLdScript(route, meta),
-  }
-}
+export const pageHeadFor = (route: AppRoute, meta: Meta): PageHead => ({
+  meta: presentMetaTags(meta),
+  structuredData: jsonLdScript(route, meta),
+})
+
+export const pageHeadOf = (route: AppRoute): PageHead =>
+  pageHeadFor(route, metaForRoute(route))
 
 export const headTagSelectors: ReadonlyArray<string> = [
   ...Array.map(

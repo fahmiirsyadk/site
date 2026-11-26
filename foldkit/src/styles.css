@@ -397,6 +397,28 @@ html.dark .theme-sun {
 
 .js .dithered-image:not([data-dither-fallback='true']) .dithered-image-source {
   opacity: 0;
+  pointer-events: none;
+}
+
+.js .dithered-image::after {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  background:
+    radial-gradient(circle, var(--dither-ink) 0 0.7px, transparent 0.8px) 0 0 /
+      4px 4px,
+    radial-gradient(circle, var(--dither-ink) 0 0.55px, transparent 0.65px) 2px
+      2px / 4px 4px;
+  content: '';
+  opacity: 0;
+  pointer-events: none;
+}
+
+.js
+  .dithered-image:not([data-dither-ready='true']):not(
+    [data-dither-fallback='true']
+  )::after {
+  opacity: 0.28;
 }
 
 .dithered-image[data-dither-ready='true'] .dithered-image-source {

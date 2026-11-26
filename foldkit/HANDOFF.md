@@ -72,11 +72,25 @@ The Haskell/Miso site it replaces is described in `../HANDOFF.md`.
   Foldkit behaviour, which fragment links rely on). The old `entering` phase
   is gone, as in live. `#content-scroll` reserves its scrollbar gutter.
 
+- Gaps against `site-live`: the dot-grid placeholder
+  (`.js .dithered-image::after`, 0.28 opacity in `--dither-ink` until
+  `data-dither-ready` or `data-dither-fallback`; the source image is
+  `pointer-events: none` meanwhile). `Meta.imageDetails` (width, height, MIME,
+  alt) drives `og:image:width/height/type/alt` and `twitter:image:alt`, which
+  are left out when it is `None`, and the JSON-LD image is an `ImageObject`
+  (url, contentUrl, width, height, encodingFormat, caption). `og:url` was
+  already written by the document, not by `src/head.ts`.
+- Social-card failures are `SocialCardError` (`plugins/socialCardError.ts`):
+  post slug, field (`title`, `banner`, `ogImage` or `card`), problem, and the
+  underlying error as `cause`. A title with a character XML cannot carry is
+  refused before ImageMagick runs. The post `lab/fear` has its card at
+  `assets/social/lab/fear.png`; it is in the `lab` section, not `thought`.
+
 ## Remaining
 
-1. Social-card gap from review: an unreadable image or a title with a
-   control character fails with ImageMagick's error, which names neither post
-   nor field (as in Haskell).
+1. Image details are always known here, since a post always uses its own card;
+   the `None` case has no producer until a remote `ogImage` override exists.
+   Live leaves the details out for such an override.
 
 ## Verified
 
@@ -91,8 +105,16 @@ pixel-identical to the Haskell template's. The image tags were compared with
 the pages faah.me served on 2026-11-26. Its cards differ from these in 0.06 to
 1.1% of the image (ImageMagick AE, 10% fuzz).
 
-Not ported from the live head: `og:url` and the `ImageObject` form of the
-JSON-LD image.
+Gaps against live, in a copy of `foldkit/` beside `site-live`'s `content`,
+`static` and `shaders`: typecheck, `npm run lint`, `oxlint plugins`, build,
+and 276 of 276 tests. The new social-card and placeholder tests failed before
+the change (ImageMagick's own message on a title with U+0001 and on a cut
+PNG; the stylesheet without the rule). The built page `lab/fear/` has
+`og:url`, `og:image:width/height/type/alt` and an `ImageObject`; the built CSS
+has the placeholder rule; `dist/client/assets/social/lab/fear.png` exists.
+
+Not checked (gaps): the placeholder in a browser (only the stylesheet text and
+built CSS), `og:image` tags against faah.me after deploy, a remote `ogImage`.
 
 Not checked: Firefox, a real GPU, resizing, context loss, reduced motion in a
 browser, load time against the previous dither, the Haskell build after the
