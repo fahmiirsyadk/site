@@ -67,7 +67,6 @@ export const attachScribble = (
     if (!(path instanceof SVGPathElement)) {
       return
     }
-    path.style.visibility = 'hidden'
     const reduceMotion = yield* prefersReducedMotion
     const live: ScribbleLive = { maybePrevious: Option.none() }
     if (reduceMotion) {
