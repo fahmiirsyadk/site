@@ -8,7 +8,7 @@ describe('published posts', () => {
     const slugs = publishedPosts.map(post => post.slug)
 
     expect(slugs).not.toContain('everyone-is-narcissistic-today')
-    expect(slugs[0]).toBe('reconstruct')
+    expect(slugs[0]).toBe('fear')
     expect(slugs.at(-1)).toBe('should-we-rely-on-llm')
   })
 

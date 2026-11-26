@@ -3,7 +3,7 @@ title: Should we rely on LLMs?
 date: "2026-05-07T06:30:00+07:00"
 slug: should-we-rely-on-llm
 section: thought
-banner: "/assets/banners/should-we-rely-on-llm.webp"
+banner: "/assets/banners/should-we-rely-on-llm.png"
 status: published
 tags: ["llm", "development"]
 ---
