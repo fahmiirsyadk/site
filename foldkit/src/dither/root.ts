@@ -1,6 +1,5 @@
 import { Effect, FiberHandle, Option, type Scope } from 'effect'
 
-import { darkClassName } from '../config'
 import {
   type FrameOutcome,
   acquireFrameLoop,
@@ -18,11 +17,13 @@ import {
 } from './contract'
 import {
   type DitherGrid,
+  type Ink,
   coverCrop,
   ditherGrid,
   inkFromProperty,
   isSameGrid,
   revealProgress,
+  shouldDrawFrame,
 } from './layout'
 import { type DitherRenderer } from './webgl'
 
@@ -34,6 +35,9 @@ type RootState = {
   maybeGrid: Option.Option<DitherGrid>
   maybeUploadedGrid: Option.Option<DitherGrid>
   maybeRevealStart: Option.Option<number>
+  maybeLastFrame: Option.Option<number>
+  isForced: boolean
+  ink: Ink
   hasFailed: boolean
 }
 
@@ -74,6 +78,9 @@ const measureGrid = (element: HTMLElement): Option.Option<DitherGrid> => {
       )
     : Option.none()
 }
+
+const readInk = (element: HTMLElement): Ink =>
+  inkFromProperty(getComputedStyle(element).getPropertyValue(inkProperty))
 
 const acquireBitmap = (image: HTMLImageElement, grid: DitherGrid) => {
   const crop = coverCrop(
@@ -125,6 +132,9 @@ export const acquireDitheredRoot = (
       maybeGrid: Option.none(),
       maybeUploadedGrid: Option.none(),
       maybeRevealStart: Option.none(),
+      maybeLastFrame: Option.none(),
+      isForced: false,
+      ink: readInk(element),
       hasFailed: false,
     }
 
@@ -147,13 +157,12 @@ export const acquireDitheredRoot = (
         texture,
         time: reduceMotion ? 0 : timestamp / 1000,
         reveal,
-        ink: inkFromProperty(
-          getComputedStyle(element).getPropertyValue(inkProperty),
-        ),
-        darkPaper: document.documentElement.classList.contains(darkClassName),
+        ink: state.ink,
       })
       showCanvas(element)
-      return reduceMotion || reveal === 1 ? 'Settled' : 'Continue'
+      state.maybeLastFrame = Option.some(timestamp)
+      state.isForced = false
+      return reduceMotion ? 'Settled' : 'Continue'
     }
 
     const loop = yield* acquireFrameLoop(timestamp => {
@@ -164,14 +173,26 @@ export const acquireDitheredRoot = (
         showSource(element)
         return 'Settled'
       }
+      const isDue =
+        state.isForced ||
+        shouldDrawFrame(
+          reduceMotion,
+          timestamp,
+          Option.getOrElse(state.maybeLastFrame, () => -Infinity),
+        )
       return Option.match(
         Option.orElse(state.maybeUploadedGrid, () => state.maybeGrid),
         {
           onNone: (): FrameOutcome => 'Settled',
-          onSome: grid => draw(grid, timestamp),
+          onSome: grid => (isDue ? draw(grid, timestamp) : 'Continue'),
         },
       )
     })
+
+    const redrawNow = (): void => {
+      state.isForced = true
+      loop.invalidate()
+    }
 
     const uploading = yield* FiberHandle.make()
     const runUpload = yield* FiberHandle.runtime(uploading)<never>()
@@ -188,7 +209,7 @@ export const acquireDitheredRoot = (
           onFailure: fail,
           onSuccess: () => {
             state.maybeUploadedGrid = Option.some(grid)
-            loop.invalidate()
+            redrawNow()
           },
         }),
       )
@@ -209,7 +230,7 @@ export const acquireDitheredRoot = (
         return
       }
       state.maybeGrid = maybeGrid
-      loop.invalidate()
+      redrawNow()
       prepare()
     }
 
@@ -226,7 +247,11 @@ export const acquireDitheredRoot = (
     resizeObserver.observe(element)
 
     const themeObserver = yield* acquireObserver(
-      () => new MutationObserver(() => loop.invalidate()),
+      () =>
+        new MutationObserver(() => {
+          state.ink = readInk(element)
+          redrawNow()
+        }),
     )
     themeObserver.observe(document.documentElement, {
       attributeFilter: ['class'],
@@ -238,5 +263,12 @@ export const acquireDitheredRoot = (
     }
     resize()
 
-    return { setVisible: loop.setVisible }
+    return {
+      setVisible: visible => {
+        if (visible) {
+          state.isForced = true
+        }
+        loop.setVisible(visible)
+      },
+    }
   })

@@ -13,9 +13,17 @@ The Haskell/Miso site it replaces is described in `../HANDOFF.md`.
 - 404: `/404` is prerendered, then `plugins/notFoundPage.ts` moves it to
   `404.html`. Hydration replaces the path with the visited one.
 - Dithered images (`src/dither`): one WebGL2 context per article, a 2D canvas
-  per image, the image scaled to the dot grid with `createImageBitmap`, drawing
-  stops after the reveal. Shaders are in `src/dither/shaders`; `../shaders` is
-  now used by the Haskell build only.
+  per image, the image scaled to the dot grid with `createImageBitmap`. The look
+  and the loop are live's: `shaders/dithered-image.frag` ported to GLSL 300 es
+  (4x4 Bayer texture, animated noise and flicker on the threshold, edge fade,
+  loading noise stepping at 20 fps, rank-based 900 ms reveal, ink from
+  `--dither-ink` refreshed on theme change), one dot per device pixel at a
+  ratio clamped to 1..2 as `Site.Canvas.rasterLayout`. The loop keeps
+  drawing after the reveal at most every 50 ms (`shouldDrawFrame`), pauses
+  off screen and resumes in view, and draws one frame per invalidation under
+  reduced motion. Resize, theme change, upload and coming into view draw at
+  once, as live's `redrawNow`. Shaders are in `src/dither/shaders`;
+  `../shaders` is now used by the Haskell build only.
 - Social cards (`plugins/socialCards.ts`): the client build renders
   `plugins/social/card.svg` with `magick` into `assets/social` (the default
   card, one card per published post, `manifest.json`). A post's head always
@@ -115,6 +123,19 @@ has the placeholder rule; `dist/client/assets/social/lab/fear.png` exists.
 
 Not checked (gaps): the placeholder in a browser (only the stylesheet text and
 built CSS), `og:image` tags against faah.me after deploy, a remote `ogImage`.
+
+Dither look and loop, in a copy of `foldkit/` beside `site-live`'s `content`,
+`static` and `shaders`: typecheck, lint, build, 282 of 282 tests; glslang accepts
+`image.frag`. The tests for the
+loop drawing after the reveal and for the 50 ms gate failed before the change;
+the hidden and reduced-motion tests describe behaviour the old loop already
+had and passed before it. The old test that drawing stops after the reveal
+was replaced.
+
+Dither tests also pin the ink refresh on theme change, the reveal starting at first visible draw, and the Bayer matrix (mutation-checked).
+
+Not checked, dither: the shader rank constants under test, the look in a browser beside live, the built page in a browser,
+frame rate on a real GPU, Firefox, context loss after this change.
 
 Not checked: Firefox, a real GPU, resizing, context loss, reduced motion in a
 browser, load time against the previous dither, the Haskell build after the

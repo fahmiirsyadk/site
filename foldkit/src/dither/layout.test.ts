@@ -8,6 +8,7 @@ import {
   inkFromProperty,
   parseInk,
   revealProgress,
+  shouldDrawFrame,
 } from './layout'
 
 describe('parseInk', () => {
@@ -33,21 +34,28 @@ describe('parseInk', () => {
 })
 
 describe('ditherGrid', () => {
-  const box = { width: 101, height: 50, devicePixelRatio: 1 }
+  const box = { width: 101.4, height: 50, devicePixelRatio: 1 }
 
-  test('covers the whole box with dots, the last one hanging over', () => {
+  test('gives every device pixel a dot, as the canvas of the live site does', () => {
     expect(ditherGrid(box)).toEqual({
-      columns: 51,
-      rows: 25,
-      cssWidth: 102,
+      columns: 101,
+      rows: 50,
+      cssWidth: 101,
       cssHeight: 50,
     })
   })
 
-  test('makes every dot a whole number of device pixels', () => {
-    const { columns, cssWidth } = ditherGrid({ ...box, devicePixelRatio: 1.25 })
-    expect((cssWidth * 1.25) / columns).toBeCloseTo(2)
-    expect(cssWidth).toBeGreaterThanOrEqual(box.width)
+  test('keeps the pixel ratio between one and two', () => {
+    expect(ditherGrid({ ...box, devicePixelRatio: 0.5 }).columns).toBe(101)
+    expect(ditherGrid({ ...box, devicePixelRatio: 3 }).columns).toBe(203)
+  })
+})
+
+describe('shouldDrawFrame', () => {
+  test('waits 50 ms after the previous frame, except under reduced motion', () => {
+    expect(shouldDrawFrame(false, 1049, 1000)).toBe(false)
+    expect(shouldDrawFrame(false, 1050, 1000)).toBe(true)
+    expect(shouldDrawFrame(true, 1001, 1000)).toBe(true)
   })
 })
 
@@ -76,7 +84,7 @@ describe('coverCrop', () => {
 describe('revealProgress', () => {
   test('is zero before the reveal starts and stops at one', () => {
     expect(revealProgress(Option.none(), 5000)).toBe(0)
-    expect(revealProgress(Option.some(1000), 1350)).toBe(0.5)
+    expect(revealProgress(Option.some(1000), 1450)).toBe(0.5)
     expect(revealProgress(Option.some(1000), 9000)).toBe(1)
   })
 })

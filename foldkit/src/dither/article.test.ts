@@ -37,6 +37,7 @@ const rootsIn = (article: Element): ReadonlyArray<HTMLElement> =>
 
 const recordingWebGl = () => {
   const calls: Array<string> = []
+  const invocations: Array<{ name: string; args: ReadonlyArray<unknown> }> = []
   const results: Record<string, (...args: ReadonlyArray<unknown>) => unknown> =
     {
       createShader: () => ({}),
@@ -60,12 +61,13 @@ const recordingWebGl = () => {
         }
         return (...args: ReadonlyArray<unknown>) => {
           calls.push(property)
+          invocations.push({ name: property, args })
           return property in results ? results[property]?.(...args) : undefined
         }
       },
     },
   )
-  return { gl, calls }
+  return { gl, calls, invocations }
 }
 
 const originalGetContext = HTMLCanvasElement.prototype.getContext
@@ -239,22 +241,6 @@ describe('with WebGL', () => {
     ])
   })
 
-  test('stops drawing once the image has been revealed', async () => {
-    const close = vi.fn()
-    vi.stubGlobal('createImageBitmap', () => Promise.resolve({ close }))
-    const { article, calls } = mountInView()
-    const [cover, inline] = rootsIn(article)
-    inline?.remove()
-    finishLoading(sourceOf(cover))
-    await vi.waitFor(() => expect(close).toHaveBeenCalled())
-    await new Promise(resolve => setTimeout(resolve, 900))
-    const drawn = calls.filter(call => call === 'drawArrays').length
-    await new Promise(resolve => setTimeout(resolve, 200))
-
-    expect(drawn).toBeGreaterThan(0)
-    expect(calls.filter(call => call === 'drawArrays')).toHaveLength(drawn)
-  })
-
   test('reveals the source image when its pixels cannot be read', async () => {
     vi.stubGlobal('createImageBitmap', () =>
       Promise.reject(new Error('unreadable')),
@@ -286,7 +272,7 @@ describe('with WebGL', () => {
 
     detach()
 
-    expect(calls.filter(call => call === 'deleteTexture')).toHaveLength(2)
+    expect(calls.filter(call => call === 'deleteTexture')).toHaveLength(3)
     expect(calls.filter(call => call === 'deleteProgram')).toHaveLength(1)
     expect(calls.filter(call => call === 'deleteShader')).toHaveLength(2)
     expect(calls.filter(call => call === 'loseContext')).toHaveLength(1)
@@ -295,5 +281,216 @@ describe('with WebGL', () => {
       null,
     ])
     expect(attributesOf(article, 'data-dither-ready')).toEqual([null, null])
+  })
+})
+
+describe('frame loop', () => {
+  type FrameDriver = {
+    run: (timestamp: number) => void
+    pending: () => number
+  }
+
+  const driveFrames = (): FrameDriver => {
+    const queue = new Map<number, FrameRequestCallback>()
+    let next = 1
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      queue.set(next, callback)
+      next += 1
+      return next - 1
+    })
+    vi.stubGlobal('cancelAnimationFrame', (handle: number) => {
+      queue.delete(handle)
+    })
+    return {
+      run: timestamp => {
+        const due = [...queue.values()]
+        queue.clear()
+        due.forEach(callback => callback(timestamp))
+      },
+      pending: () => queue.size,
+    }
+  }
+
+  const setReducedMotion = (matches: boolean): void => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }))
+  }
+
+  const mountLoaded = async () => {
+    const close = vi.fn()
+    vi.stubGlobal('createImageBitmap', () => Promise.resolve({ close }))
+    const recording = recordingWebGl()
+    stubContexts(recording.gl)
+    const article = mountArticle()
+    attach(article)
+    const [cover, inline] = rootsIn(article)
+    inline?.remove()
+    if (cover === undefined) {
+      throw new Error('cover missing')
+    }
+    comeIntoView([cover])
+    finishLoading(sourceOf(cover))
+    await vi.waitFor(() => expect(close).toHaveBeenCalled())
+    const draws = () =>
+      recording.calls.filter(call => call === 'drawArrays').length
+    return { cover, draws, invocations: recording.invocations }
+  }
+
+  const play = (frames: FrameDriver, from: number, to: number): void => {
+    for (let timestamp = from; timestamp <= to; timestamp += 50) {
+      frames.run(timestamp)
+    }
+  }
+
+  test('keeps drawing after the reveal while the image is in view', async () => {
+    const frames = driveFrames()
+    setReducedMotion(false)
+    const { draws } = await mountLoaded()
+    play(frames, 0, 2000)
+    const afterReveal = draws()
+    play(frames, 2050, 3000)
+
+    expect(afterReveal).toBeGreaterThan(0)
+    expect(draws() - afterReveal).toBeGreaterThanOrEqual(15)
+  })
+
+  test('stops while the image is out of view and resumes when it returns', async () => {
+    const frames = driveFrames()
+    setReducedMotion(false)
+    const { cover, draws } = await mountLoaded()
+    play(frames, 0, 1500)
+    report(cover, false)
+    const hiddenAt = draws()
+    play(frames, 1550, 2500)
+
+    expect(frames.pending()).toBe(0)
+    expect(draws()).toBe(hiddenAt)
+
+    report(cover, true)
+    play(frames, 2550, 3000)
+
+    expect(draws()).toBeGreaterThan(hiddenAt)
+  })
+
+  test('draws one frame per invalidation under reduced motion', async () => {
+    const frames = driveFrames()
+    setReducedMotion(true)
+    const { draws } = await mountLoaded()
+    play(frames, 0, 1000)
+    const drawn = draws()
+    play(frames, 1050, 3000)
+
+    expect(drawn).toBeGreaterThan(0)
+    expect(draws()).toBe(drawn)
+    expect(frames.pending()).toBe(0)
+  })
+
+  test('skips frames less than 50 ms after the last drawn one', async () => {
+    const frames = driveFrames()
+    setReducedMotion(false)
+    const { draws } = await mountLoaded()
+    frames.run(1000)
+    frames.run(1050)
+    const before = draws()
+    frames.run(1070)
+    frames.run(1099)
+
+    expect(draws()).toBe(before)
+
+    frames.run(1100)
+
+    expect(draws()).toBe(before + 1)
+  })
+
+  test('starts the reveal when the image first comes into view, not at upload', async () => {
+    const frames = driveFrames()
+    setReducedMotion(false)
+    const close = vi.fn()
+    vi.stubGlobal('createImageBitmap', () => Promise.resolve({ close }))
+    const recording = recordingWebGl()
+    stubContexts(recording.gl)
+    const article = mountArticle()
+    attach(article)
+    const [cover, inline] = rootsIn(article)
+    inline?.remove()
+    if (cover === undefined) {
+      throw new Error('cover missing')
+    }
+    comeIntoView([cover])
+    report(cover, false)
+    finishLoading(sourceOf(cover))
+    await vi.waitFor(() => expect(close).toHaveBeenCalled())
+    frames.run(3000)
+    expect(recording.calls.filter(call => call === 'drawArrays')).toHaveLength(
+      0,
+    )
+
+    report(cover, true)
+    const revealAt = (timestamp: number): unknown => {
+      frames.run(timestamp)
+      const lastDraw = recording.invocations
+        .map(({ name }) => name)
+        .lastIndexOf('drawArrays')
+      return recording.invocations
+        .slice(0, lastDraw)
+        .filter(({ name }) => name === 'uniform1f')
+        .at(-1)?.args[1]
+    }
+
+    expect(revealAt(5000)).toBe(0)
+    expect(revealAt(5050)).toBeCloseTo(50 / 900)
+  })
+
+  test('draws the next frame with the ink of the new theme', async () => {
+    const frames = driveFrames()
+    setReducedMotion(false)
+    vi.spyOn(
+      CSSStyleDeclaration.prototype,
+      'getPropertyValue',
+    ).mockImplementation(() =>
+      document.documentElement.classList.contains('dark')
+        ? '#00ff00'
+        : '#ff0000',
+    )
+    const { invocations } = await mountLoaded()
+    const inkOfLastFrame = (timestamp: number): ReadonlyArray<unknown> => {
+      frames.run(timestamp)
+      return (
+        invocations.filter(({ name }) => name === 'uniform3f').at(-1)?.args ??
+        []
+      ).slice(1)
+    }
+
+    expect(inkOfLastFrame(1000)).toEqual([1, 0, 0])
+
+    document.documentElement.classList.add('dark')
+    await new Promise(resolve => setTimeout(resolve, 20))
+
+    expect(inkOfLastFrame(1100)).toEqual([0, 1, 0])
+    document.documentElement.classList.remove('dark')
+  })
+})
+
+describe('Bayer texture', () => {
+  test('uploads the 4x4 threshold matrix', () => {
+    const recording = recordingWebGl()
+    stubContexts(recording.gl)
+    const article = mountArticle()
+    attach(article)
+    comeIntoView(rootsIn(article))
+    const upload = recording.invocations.find(
+      ({ name, args }) =>
+        name === 'texImage2D' && args.length === 9 && args[3] === 4,
+    )
+
+    const data = upload?.args[8]
+
+    expect(data instanceof Uint8Array ? Array.from(data) : []).toEqual([
+      0, 192, 48, 240, 128, 64, 176, 112, 32, 224, 16, 208, 160, 96, 144, 80,
+    ])
   })
 })

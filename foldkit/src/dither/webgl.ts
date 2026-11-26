@@ -19,7 +19,6 @@ export type DitherFrame = Readonly<{
   time: number
   reveal: number
   ink: Ink
-  darkPaper: boolean
 }>
 
 export type DitherRenderer = Readonly<{
@@ -140,11 +139,7 @@ const prepareTexture = (
   texture: WebGLTexture,
 ): void => {
   gl.bindTexture(gl.TEXTURE_2D, texture)
-  gl.texParameteri(
-    gl.TEXTURE_2D,
-    gl.TEXTURE_MIN_FILTER,
-    gl.NEAREST_MIPMAP_NEAREST,
-  )
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
   gl.texImage2D(
     gl.TEXTURE_2D,
@@ -157,6 +152,34 @@ const prepareTexture = (
     gl.UNSIGNED_BYTE,
     null,
   )
+}
+
+const bayerMatrix = new Uint8Array([
+  0, 192, 48, 240, 128, 64, 176, 112, 32, 224, 16, 208, 160, 96, 144, 80,
+])
+
+const bayerUnit = 1
+
+const prepareBayer = (
+  gl: WebGL2RenderingContext,
+  texture: WebGLTexture,
+): void => {
+  gl.activeTexture(gl.TEXTURE0 + bayerUnit)
+  gl.bindTexture(gl.TEXTURE_2D, texture)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
+  gl.texImage2D(
+    gl.TEXTURE_2D,
+    0,
+    gl.R8,
+    4,
+    4,
+    0,
+    gl.RED,
+    gl.UNSIGNED_BYTE,
+    bayerMatrix,
+  )
+  gl.activeTexture(gl.TEXTURE0)
 }
 
 const coverGrid = (canvas: HTMLCanvasElement, grid: DitherGrid): void => {
@@ -216,8 +239,11 @@ export const acquireDitherRenderer: Effect.Effect<
   const timeLocation = gl.getUniformLocation(program, 'u_time')
   const revealLocation = gl.getUniformLocation(program, 'u_reveal')
   const inkLocation = gl.getUniformLocation(program, 'u_ink')
-  const darkPaperLocation = gl.getUniformLocation(program, 'u_darkPaper')
   gl.useProgram(program)
+  const bayer = yield* acquireTexture(gl)
+  prepareBayer(gl, bayer)
+  gl.uniform1i(gl.getUniformLocation(program, 'u_image'), 0)
+  gl.uniform1i(gl.getUniformLocation(program, 'u_bayer'), bayerUnit)
 
   return {
     isLost: () => gl.isContextLost(),
@@ -227,9 +253,8 @@ export const acquireDitherRenderer: Effect.Effect<
     upload: (texture, image) => {
       gl.bindTexture(gl.TEXTURE_2D, texture)
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
-      gl.generateMipmap(gl.TEXTURE_2D)
     },
-    draw: (target, { grid, texture, time, reveal, ink, darkPaper }) => {
+    draw: (target, { grid, texture, time, reveal, ink }) => {
       coverGrid(surface, grid)
       gl.viewport(0, 0, grid.columns, grid.rows)
       gl.bindTexture(gl.TEXTURE_2D, texture)
@@ -237,7 +262,6 @@ export const acquireDitherRenderer: Effect.Effect<
       gl.uniform1f(timeLocation, time)
       gl.uniform1f(revealLocation, reveal)
       gl.uniform3f(inkLocation, ink.red, ink.green, ink.blue)
-      gl.uniform1f(darkPaperLocation, darkPaper ? 1 : 0)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       copyDots(surface, target, grid)
     },

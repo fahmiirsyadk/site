@@ -3,84 +3,51 @@ precision highp float;
 precision highp int;
 
 uniform sampler2D u_image;
+uniform sampler2D u_bayer;
 uniform ivec2 u_grid;
 uniform float u_time;
 uniform float u_reveal;
 uniform vec3 u_ink;
-uniform float u_darkPaper;
 
 out vec4 fragColor;
 
-float hash(vec2 p) {
-  vec3 q = fract(vec3(p.xyx) * 0.1031);
-  q += dot(q, q.yzx + 33.33);
-  return fract((q.x + q.y) * q.z);
+float hash(vec2 value) {
+  vec3 point = fract(vec3(value.xyx) * 0.1031);
+  point += dot(point, point.yzx + 33.33);
+  return fract((point.x + point.y) * point.z);
 }
 
-float noise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
-    mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
-    f.y
-  );
-}
-
-float order(vec2 cell) {
-  return fract(dot(cell, vec2(0.7548776662, 0.5698402910)));
-}
-
-float order2(vec2 cell) {
-  return fract(dot(cell, vec2(0.5698402910, 0.7548776662)));
-}
-
-vec4 sampleAt(ivec2 cell) {
-  return texelFetch(u_image, clamp(cell, ivec2(0), textureSize(u_image, 0) - 1), 0);
-}
-
-float luminance(vec3 color) {
-  return dot(color, vec3(0.2126, 0.7152, 0.0722));
-}
-
-float toneAt(ivec2 cell) {
-  return luminance(sampleAt(cell).rgb);
-}
-
-float meanTone() {
-  return luminance(textureLod(u_image, vec2(0.5), 16.0).rgb);
-}
-
-float imageInk(ivec2 cell) {
-  float tone = toneAt(cell);
-  float around = 0.25 * (
-    toneAt(cell + ivec2(1, 0)) + toneAt(cell - ivec2(1, 0)) +
-    toneAt(cell + ivec2(0, 1)) + toneAt(cell - ivec2(0, 1))
-  );
-  tone = clamp(tone + 0.6 * (tone - around), 0.0, 1.0);
-  float mean = meanTone();
-  tone = pow(tone, clamp(log(0.5) / log(clamp(mean, 0.05, 0.95)), 0.75, 1.8));
-  tone = mix(tone, smoothstep(0.0, 1.0, tone), 0.5);
-  float inkIsLight = u_darkPaper * step(mean, 0.6);
-  return mix(1.0 - tone, tone, inkIsLight) * sampleAt(cell).a;
-}
-
-float loadingInk(vec2 cell) {
-  vec2 drift = vec2(u_time * 0.5, u_time * -0.3);
-  float cloud = 0.65 * noise(cell * 0.045 + drift) + 0.35 * noise(cell * 0.11 - drift);
-  return 0.45 * smoothstep(0.25, 0.85, cloud);
+float animatedNoise(vec2 value, float time) {
+  float current = hash(value + floor(time));
+  float next = hash(value + floor(time) + 1.0);
+  return mix(current, next, smoothstep(0.0, 1.0, fract(time)));
 }
 
 void main() {
-  ivec2 cell = ivec2(int(gl_FragCoord.x), u_grid.y - 1 - int(gl_FragCoord.y));
-  vec2 point = vec2(cell);
-  vec2 toEdge = min(point + 0.5, vec2(u_grid) - point - 0.5) / vec2(u_grid);
-  float edge = smoothstep(0.0, 0.05, toEdge.x) * smoothstep(0.0, 0.05, toEdge.y);
-
-  float rank = 0.65 * noise(point * 0.06) + 0.3 * order2(point);
-  bool resolved = rank < u_reveal;
-  float wanted = (resolved ? imageInk(cell) : loadingInk(point)) * edge;
-  float inked = wanted > order(point) ? 1.0 : 0.0;
-  fragColor = vec4(u_ink, 1.0) * inked;
+  ivec2 pixel = ivec2(gl_FragCoord.xy);
+  vec4 source = texelFetch(u_image, ivec2(pixel.x, u_grid.y - 1 - pixel.y), 0);
+  float gray = dot(source.rgb, vec3(0.299, 0.587, 0.114));
+  vec2 uv = gl_FragCoord.xy / vec2(u_grid);
+  float edge = smoothstep(0.0, 0.08, uv.x)
+    * smoothstep(0.0, 0.08, 1.0 - uv.x)
+    * smoothstep(0.0, 0.08, uv.y)
+    * smoothstep(0.0, 0.08, 1.0 - uv.y);
+  gray = mix(1.0, gray, edge);
+  float noise = animatedNoise(gl_FragCoord.xy * 0.15, u_time * 0.8) - 0.5;
+  float flicker = 0.08 * sin(u_time * 2.0 + hash(gl_FragCoord.xy * 0.2) * 6.28);
+  float threshold = clamp(
+    texelFetch(u_bayer, pixel & 3, 0).r - 0.1
+      + (noise * 0.1 + flicker) * smoothstep(0.05, 0.3, gray),
+    0.001,
+    0.999
+  );
+  float dithered = step(threshold, gray);
+  float inkAlpha = (1.0 - dithered) * source.a;
+  vec2 cell = floor(gl_FragCoord.xy);
+  float rank = hash(cell);
+  float loadingGray = hash(cell + vec2(floor(u_time * 20.0) * 37.0));
+  float loadingInk = 1.0 - step(threshold, loadingGray);
+  float resolved = smoothstep(rank * 0.75, rank * 0.75 + 0.25, u_reveal);
+  float alpha = mix(loadingInk, inkAlpha, resolved);
+  fragColor = vec4(u_ink * alpha, alpha);
 }

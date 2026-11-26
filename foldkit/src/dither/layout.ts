@@ -26,9 +26,13 @@ export type Crop = Readonly<{
 
 export const fallbackInk: Ink = { red: 1, green: 75 / 255, blue: 38 / 255 }
 
-const revealDurationMilliseconds = 700
+const revealDurationMilliseconds = 900
 
-const dotCssPixels = 1.5
+const frameIntervalMilliseconds = 50
+
+const minimumPixelRatio = 1
+
+const maximumPixelRatio = 2
 
 const channelAt = (hex: string, start: number): number =>
   parseInt(hex.slice(start, start + 2), 16) / 255
@@ -54,18 +58,15 @@ export const inkFromProperty = (value: string): Ink =>
   Option.getOrElse(parseInk(value), () => fallbackInk)
 
 export const ditherGrid = (box: DitherBox): DitherGrid => {
-  const dotDevicePixels = Math.max(
-    1,
-    Math.round(dotCssPixels * box.devicePixelRatio),
+  const ratio = Math.min(
+    maximumPixelRatio,
+    Math.max(minimumPixelRatio, box.devicePixelRatio),
   )
-  const dotSize = dotDevicePixels / box.devicePixelRatio
-  const columns = Math.max(1, Math.ceil(box.width / dotSize))
-  const rows = Math.max(1, Math.ceil(box.height / dotSize))
   return {
-    columns,
-    rows,
-    cssWidth: columns * dotSize,
-    cssHeight: rows * dotSize,
+    columns: Math.max(1, Math.round(box.width * ratio)),
+    rows: Math.max(1, Math.round(box.height * ratio)),
+    cssWidth: Math.round(box.width),
+    cssHeight: Math.round(box.height),
   }
 }
 
@@ -98,3 +99,10 @@ export const revealProgress = (
         Math.max(0, timestamp - started) / revealDurationMilliseconds,
       ),
   })
+
+export const shouldDrawFrame = (
+  reduceMotion: boolean,
+  timestamp: number,
+  previousTimestamp: number,
+): boolean =>
+  reduceMotion || timestamp - previousTimestamp >= frameIntervalMilliseconds
