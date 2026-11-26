@@ -15,6 +15,7 @@ import {
   ScrollToTarget,
   SyncHead,
   WaitBeforeCopyReset,
+  WaitBeforeNavigation,
   documentOf,
   initialModel,
   update,
@@ -101,6 +102,11 @@ describe('following a link', () => {
       update,
       given(homeModel),
       message(Message.ClickedLink({ request: UrlRequest.Internal({ url }) })),
+      Command.expectExact(WaitBeforeNavigation({ url, revision: 1 })),
+      Command.resolve(
+        WaitBeforeNavigation({ url, revision: 1 }),
+        Message.CompletedWaitBeforeNavigation({ url, revision: 1 }),
+      ),
       Command.expectExact(NavigateInternal({ url })),
       Command.resolve(
         NavigateInternal({ url }),

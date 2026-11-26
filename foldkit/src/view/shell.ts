@@ -12,12 +12,14 @@ import {
   pageViewId,
   routeMotionIdle,
   routeMotionKey,
+  routeMotionLeaving,
   seaCanvasId,
   seaFooterId,
 } from '../config'
 import { attachHollowMark, hollowStateAttribute } from '../hollow/mark'
 import { type Model } from '../main'
 import { Message } from '../message'
+import { Navigation } from '../navigation'
 import { type Section } from '../post'
 import { AppRoute } from '../route'
 import { attachSeaFooter, seaStateAttribute } from '../sea/footer'
@@ -122,12 +124,18 @@ const hollowMark = (model: Model, h: HtmlBuilder<Message>): Html =>
     h.OnMount(HollowMark()),
   ])
 
+const routeMotionOf = (model: Model): string =>
+  Navigation.match(model.navigation, {
+    Settled: () => routeMotionIdle,
+    Leaving: () => routeMotionLeaving,
+  })
+
 const siteHeader = (model: Model, h: HtmlBuilder<Message>): Html => {
   const active = activeSectionOf(model.route)
   return h.header(
     [
       h.Class(
-        '[&_a:focus-visible]:text-coral-deep [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-4 [&_a:focus-visible]:outline-coral-deep dark:[&_a:focus-visible]:text-coral-bright dark:[&_a:focus-visible]:outline-coral-bright',
+        'reveal-step reveal-step-1 [&_a:focus-visible]:text-coral-deep [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-4 [&_a:focus-visible]:outline-coral-deep dark:[&_a:focus-visible]:text-coral-bright dark:[&_a:focus-visible]:outline-coral-bright',
       ),
     ],
     [
@@ -171,7 +179,7 @@ const siteFooter = (model: Model, h: HtmlBuilder<Message>): Html =>
           h.Id(seaFooterId),
           h.DataAttribute(labInteractionKey, labInteractionOf(model)),
           h.Class(
-            'relative mt-10 flex min-h-0 w-[calc(100%+4rem)] -mx-8 max-w-none flex-1 overflow-hidden rounded-lg bg-transparent dark:bg-ink',
+            'reveal-step reveal-step-4 relative mt-10 flex min-h-0 w-[calc(100%+4rem)] -mx-8 max-w-none flex-1 overflow-hidden rounded-lg bg-transparent dark:bg-ink',
           ),
         ],
         [
@@ -223,7 +231,7 @@ export const standardBody = (
                       h.div(
                         [
                           h.Id(pageViewId),
-                          h.DataAttribute(routeMotionKey, routeMotionIdle),
+                          h.DataAttribute(routeMotionKey, routeMotionOf(model)),
                           h.Class('route-content mt-7'),
                         ],
                         [page],
@@ -248,16 +256,27 @@ export const notFoundBody = (path: string, h: HtmlBuilder<Message>): Html =>
       ),
     ],
     [
-      h.h1([h.Class('text-2xl font-semibold tracking-tight')], ['Not found']),
+      h.h1(
+        [
+          h.Class(
+            'reveal-step reveal-step-2 text-2xl font-semibold tracking-tight',
+          ),
+        ],
+        ['Not found'],
+      ),
       h.p(
-        [h.Class('mt-2 text-sm text-neutral-500 dark:text-neutral-400')],
+        [
+          h.Class(
+            'reveal-step reveal-step-2 mt-2 text-sm text-neutral-500 dark:text-neutral-400',
+          ),
+        ],
         [path],
       ),
       internalLink(
         AppRoute.Home(),
         [
           h.Class(
-            'mt-6 text-xs uppercase tracking-[0.2em] text-neutral-500 transition-colors hover:text-coral dark:text-neutral-400 dark:hover:text-coral-bright',
+            'reveal-step reveal-step-2 mt-6 text-xs uppercase tracking-[0.2em] text-neutral-500 transition-colors hover:text-coral dark:text-neutral-400 dark:hover:text-coral-bright',
           ),
         ],
         ['Back to the start'],

@@ -17,9 +17,11 @@ import {
   contentScrollSelector,
   darkClassName,
   prefersDarkQuery,
+  routeLeaveMilliseconds,
   themeStorageKey,
 } from './config'
 import { findLoadedPost, findPost, loadPost } from './content'
+import { reducedMotionQuery } from './dither/contract'
 import { syncDocumentHead } from './documentHead'
 import {
   GitHubContributions,
@@ -30,6 +32,7 @@ import {
 import { pageHeadOf } from './head'
 import { Message } from './message'
 import { metaForRoute } from './meta'
+import { Navigation } from './navigation'
 import { CopyState, CopyStatus } from './post'
 import {
   ProgressCommand,
@@ -71,6 +74,8 @@ export const Model = Schema.Struct({
   reading: ReadingProgress,
   copy: CopyState,
   labLink: LabLinkState,
+  navigation: Navigation,
+  navigationRevision: Schema.Int,
 })
 export type Model = typeof Model.Type
 
@@ -89,6 +94,8 @@ export const initialModel = (route: AppRoute): Model =>
     reading: emptyReadingProgress,
     copy: { status: CopyStatus.NotCopied(), revision: 0 },
     labLink: 'Resting',
+    navigation: Navigation.Settled(),
+    navigationRevision: 0,
   })
 
 export const init: Runtime.RoutingApplicationInit<Model, Message> = url => ({
@@ -105,6 +112,22 @@ export const NavigateInternal = Command.define('NavigateInternal', {
     Effect.sync(() => {
       window.history.pushState({}, '', urlToString(url))
     }).pipe(Effect.as(Message.CompletedNavigateInternal({ url }))),
+})
+
+const prefersReducedMotion: Effect.Effect<boolean> = Effect.try(
+  () => window.matchMedia(reducedMotionQuery).matches,
+).pipe(Effect.catch(() => Effect.succeed(false)))
+
+export const WaitBeforeNavigation = Command.define('WaitBeforeNavigation', {
+  args: { url: Url, revision: Schema.Int },
+  messages: [Message.CompletedWaitBeforeNavigation],
+  execute: ({ url, revision }) =>
+    prefersReducedMotion.pipe(
+      Effect.flatMap(reduced =>
+        reduced ? Effect.void : Effect.sleep(routeLeaveMilliseconds),
+      ),
+      Effect.as(Message.CompletedWaitBeforeNavigation({ url, revision })),
+    ),
 })
 
 const LoadExternal = Command.define('LoadExternal', {
@@ -287,6 +310,8 @@ export const LoadGitHubContributions = Command.define(
 
 type UpdateReturn = Update.Return<Model, Message>
 
+const isSameRoute = Schema.toEquivalence(AppRoute)
+
 const scrollReadingTo = (model: Model, percent: number): UpdateReturn => ({
   model,
   commands: [ScrollToReadingProgress({ percent: clampProgress(percent) })],
@@ -323,6 +348,8 @@ const routeUpdate = (model: Model, route: AppRoute): UpdateReturn => {
       revision: model.copy.revision + 1,
     }),
     labLink: () => 'Resting',
+    navigation: () => Navigation.Settled(),
+    navigationRevision: revision => revision + 1,
   })
   const headCommand = SyncHead({ route })
   return AppRoute.match<UpdateReturn>(route, {
@@ -382,10 +409,24 @@ export const update = (model: Model, message: Message) =>
   Message.match<UpdateReturn>(message, {
     ClickedLink: ({ request }) =>
       UrlRequest.match<UpdateReturn>(request, {
-        Internal: ({ url }) => ({
-          model,
-          commands: [NavigateInternal({ url })],
-        }),
+        Internal: ({ url }) => {
+          const revision = model.navigationRevision + 1
+          return isSameRoute(urlToAppRoute(url), model.route)
+            ? {
+                model: modifyFields(model, {
+                  navigation: () => Navigation.Settled(),
+                  navigationRevision: () => revision,
+                }),
+                commands: [NavigateInternal({ url })],
+              }
+            : {
+                model: modifyFields(model, {
+                  navigation: () => Navigation.Leaving({ url, revision }),
+                  navigationRevision: () => revision,
+                }),
+                commands: [WaitBeforeNavigation({ url, revision })],
+              }
+        },
         External: ({ href }) => ({
           model,
           commands: [LoadExternal({ href })],
@@ -396,11 +437,20 @@ export const update = (model: Model, message: Message) =>
         modifyFields(model, { pendingScroll: () => Option.none() }),
         urlToAppRoute(url),
       ),
+    CompletedWaitBeforeNavigation: ({ url, revision }) =>
+      Navigation.match<UpdateReturn>(model.navigation, {
+        Settled: () => ({ model }),
+        Leaving: leaving =>
+          leaving.revision === revision
+            ? { model, commands: [NavigateInternal({ url })] }
+            : { model },
+      }),
     CompletedNavigateInternal: ({ url }) => followedLinkUpdate(model, url),
     CompletedLoadExternal: () => ({ model }),
     CompletedDitherImages: () => ({ model }),
     CompletedSeaFooter: () => ({ model }),
     CompletedHollowMark: () => ({ model }),
+    CompletedRandomScribble: () => ({ model }),
     EnteredLabLink: () => ({
       model: modifyFields(model, { labLink: () => 'Engaged' }),
     }),

@@ -29,7 +29,9 @@ import {
   view,
 } from './main'
 import { Message } from './message'
+import { Navigation } from './navigation'
 import { AppRoute } from './route'
+import { RandomScribble } from './view/home'
 import { DitherImages } from './view/post'
 import { HollowMark, SeaFooter } from './view/shell'
 
@@ -51,6 +53,7 @@ describe('home page', () => {
       given(homeModel),
       Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
       Mount.resolve(HollowMark, Message.CompletedHollowMark()),
+      Mount.resolve(RandomScribble, Message.CompletedRandomScribble()),
       expect(text('Reconstruct', { exact: false })).toExist(),
       expect(text('Chaotic pendulum', { exact: false })).toExist(),
       expect(
@@ -65,6 +68,7 @@ describe('home page', () => {
       given({ ...homeModel, gitHubFailed: true }),
       Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
       Mount.resolve(HollowMark, Message.CompletedHollowMark()),
+      Mount.resolve(RandomScribble, Message.CompletedRandomScribble()),
       expect(text('GitHub activity is unavailable.')).toExist(),
     )
   })
@@ -120,6 +124,7 @@ describe('header', () => {
       given(homeModel),
       Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
       Mount.resolve(HollowMark, Message.CompletedHollowMark()),
+      Mount.resolve(RandomScribble, Message.CompletedRandomScribble()),
       expect(role('button', { name: 'Use dark theme' })).toExist(),
     )
   })
@@ -130,6 +135,7 @@ describe('header', () => {
       given({ ...homeModel, theme: 'dark' }),
       Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
       Mount.resolve(HollowMark, Message.CompletedHollowMark()),
+      Mount.resolve(RandomScribble, Message.CompletedRandomScribble()),
       expect(role('button', { name: 'Use light theme' })).toExist(),
     )
   })
@@ -150,6 +156,23 @@ describe('post page', () => {
       Mount.resolve(DitherImages, Message.CompletedDitherImages()),
       expect(role('heading', { name: 'Chaotic pendulum', level: 1 })).toExist(),
       expect(role('navigation', { name: 'Post navigation' })).toExist(),
+    )
+  })
+
+  test('reveals the rail with the action bar and the post navigation, after the title', () => {
+    scene(
+      { update, view },
+      given(postModel('thought', 'chaotic-pendulum')),
+      Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
+      Mount.resolve(HollowMark, Message.CompletedHollowMark()),
+      Mount.resolve(DitherImages, Message.CompletedDitherImages()),
+      expect(selector('aside')).toHaveClass('reveal-step'),
+      expect(selector('aside')).toHaveClass('reveal-step-4'),
+      expect(selector('.post-action-bar')).toHaveClass('reveal-step-4'),
+      expect(role('navigation', { name: 'Post navigation' })).toHaveClass(
+        'reveal-step-4',
+      ),
+      expect(selector('.post-prose')).toHaveClass('reveal-prose'),
     )
   })
 
@@ -304,6 +327,7 @@ describe('sea footer', () => {
       Mount.expectHas(HollowMark),
       Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
       Mount.resolve(HollowMark, Message.CompletedHollowMark()),
+      Mount.resolve(RandomScribble, Message.CompletedRandomScribble()),
       Subscription.emit(
         Message.ChangedUrl({
           url: Option.getOrThrow(parseUrl('https://faah.me/thought/')),
@@ -313,6 +337,7 @@ describe('sea footer', () => {
         SyncHead({ route: thought }),
         Message.CompletedSyncHead(),
       ),
+      Mount.expectEnded(RandomScribble),
       Mount.expectNone(),
       Subscription.emit(
         Message.ChangedUrl({
@@ -337,6 +362,7 @@ describe('sea footer', () => {
       given(homeModel),
       Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
       Mount.resolve(HollowMark, Message.CompletedHollowMark()),
+      Mount.resolve(RandomScribble, Message.CompletedRandomScribble()),
       expect(seaFooter).toHaveAttr('data-lab-interaction', 'idle'),
       hover(labLink),
       expect(seaFooter).toHaveAttr('data-lab-interaction', 'hovered'),
@@ -366,6 +392,7 @@ describe('sea footer', () => {
       given(homeModel),
       Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
       Mount.resolve(HollowMark, Message.CompletedHollowMark()),
+      Mount.resolve(RandomScribble, Message.CompletedRandomScribble()),
       focus(labLink),
       Subscription.emit(
         Message.ChangedUrl({
@@ -376,6 +403,7 @@ describe('sea footer', () => {
         SyncHead({ route: thought }),
         Message.CompletedSyncHead(),
       ),
+      Mount.expectEnded(RandomScribble),
       expect(seaFooter).toHaveAttr('data-lab-interaction', 'idle'),
     )
   })
@@ -391,12 +419,52 @@ describe('hollow mark', () => {
       given(homeModel),
       Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
       Mount.resolve(HollowMark, Message.CompletedHollowMark()),
+      Mount.resolve(RandomScribble, Message.CompletedRandomScribble()),
       expect(hollowMark).toHaveAttr('data-hollow', 'starting'),
       expect(hollowMark).toHaveAttr('data-lab-interaction', 'idle'),
       hover(labLink),
       expect(hollowMark).toHaveAttr('data-lab-interaction', 'hovered'),
       blur(labLink),
       expect(hollowMark).toHaveAttr('data-lab-interaction', 'idle'),
+    )
+  })
+})
+
+describe('route motion', () => {
+  const pageView = selector('#page-view')
+  const thoughtUrl = Option.getOrThrow(parseUrl('https://faah.me/thought/'))
+
+  test('the page is at rest when nothing is being followed', () => {
+    scene(
+      { update, view },
+      given(homeModel),
+      Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
+      Mount.resolve(HollowMark, Message.CompletedHollowMark()),
+      Mount.resolve(RandomScribble, Message.CompletedRandomScribble()),
+      expect(pageView).toHaveAttr('data-route-motion', 'idle'),
+    )
+  })
+
+  test('a page being left fades, and the page that replaces it arrives at rest', () => {
+    scene(
+      { update, view },
+      given({
+        ...homeModel,
+        navigation: Navigation.Leaving({ url: thoughtUrl, revision: 1 }),
+        navigationRevision: 1,
+      }),
+      Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
+      Mount.resolve(HollowMark, Message.CompletedHollowMark()),
+      Mount.resolve(RandomScribble, Message.CompletedRandomScribble()),
+      expect(pageView).toHaveAttr('data-route-motion', 'leaving'),
+      Subscription.emit(Message.ChangedUrl({ url: thoughtUrl })),
+      Command.resolve(
+        SyncHead({ route: AppRoute.Section({ section: 'thought' }) }),
+        Message.CompletedSyncHead(),
+      ),
+      Mount.expectEnded(RandomScribble),
+      expect(pageView).toHaveAttr('data-route-motion', 'idle'),
+      expect(role('heading', { name: 'thought', level: 1 })).toExist(),
     )
   })
 })

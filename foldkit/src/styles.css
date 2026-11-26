@@ -76,6 +76,12 @@
     color-scheme: dark;
   }
 
+  /* The page shell scrolls this panel rather than the document. Reserve its
+     scrollbar gutter so route changes cannot shift the canvas width. */
+  #content-scroll {
+    scrollbar-gutter: stable;
+  }
+
   body {
     min-height: 100%;
     overflow-x: clip;
@@ -105,44 +111,92 @@
 /* ---------------------------------------------------------------------------
    Route transition.
 
-   The whole mechanism: Site.Model.RouteMotion names a phase, Site.View writes
-   it to data-route-motion, and these three rules decide what each phase looks
-   like. No JavaScript animation, no View Transitions API.
+   The Model's navigation names a phase and the shell writes it to
+   data-route-motion. The incoming page is visible as soon as it is rendered.
 
-   The leaving duration is duplicated in Site.Config.routeLeaveMs, which is how
+   The leaving duration is duplicated in routeLeaveMilliseconds, which is how
    long the update waits before pushing history. A test asserts the number.
    --------------------------------------------------------------------------- */
 
 .route-content {
   opacity: 1;
-  filter: blur(0);
   transform: translateY(0);
-  transition:
-    opacity 300ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    filter 300ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .route-content[data-route-motion='leaving'] {
   opacity: 0;
-  filter: blur(2px);
+  filter: blur(4px);
   transform: translateY(-3px);
   pointer-events: none;
-  transition-duration: 250ms;
-}
-
-/* No transition here on purpose: the incoming page must arrive already
-   hidden, then transition once the phase flips to idle. */
-.route-content[data-route-motion='entering'] {
-  opacity: 0;
-  filter: blur(2px);
-  transform: translateY(5px);
-  transition: none;
+  transition:
+    opacity 250ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    filter 250ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .route-content {
+  .route-content[data-route-motion='leaving'] {
+    filter: none;
+    transform: none;
     transition-duration: 0.01ms;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Entrance sequence.
+
+   Major regions fade from blur and differ only by delay.
+   The sequence is CSS-only, so it starts with prerendered markup and never
+   waits for hydration. It deliberately avoids scale and translation because
+   canvas widgets measure their boxes with getBoundingClientRect.
+   --------------------------------------------------------------------------- */
+
+@keyframes reveal-step {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+.reveal-step {
+  animation: reveal-step 560ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.reveal-step-1 {
+  animation-delay: 0ms;
+}
+.reveal-step-2 {
+  animation-delay: 80ms;
+}
+.reveal-step-3 {
+  animation-delay: 160ms;
+}
+.reveal-step-4 {
+  animation-delay: 240ms;
+}
+
+/* Every block of the post body participates. Cap the stagger so a long
+   article does not accumulate entrance delays. */
+.reveal-prose > * {
+  animation: reveal-step 560ms cubic-bezier(0.22, 1, 0.36, 1) 360ms backwards;
+}
+
+.reveal-prose > :nth-child(1) {
+  animation-delay: 240ms;
+}
+
+.reveal-prose > :nth-child(2) {
+  animation-delay: 300ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-step,
+  .reveal-prose > * {
+    animation: none;
   }
 }
 

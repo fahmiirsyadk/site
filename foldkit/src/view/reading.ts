@@ -133,7 +133,7 @@ export const readingRailView = (
   return h.aside(
     [
       h.Class(
-        'absolute inset-y-0 right-[calc((100%-100vw)/2+0.25rem)] z-20 w-2.5 lg:right-[calc((100%-100vw)/2+2rem)] lg:w-4',
+        'reveal-step reveal-step-4 absolute inset-y-0 right-[calc((100%-100vw)/2+0.25rem)] z-20 w-2.5 lg:right-[calc((100%-100vw)/2+2rem)] lg:w-4',
       ),
     ],
     [
@@ -174,7 +174,7 @@ export const actionBarView = (
   h: HtmlBuilder<Message>,
 ): Html =>
   h.div(
-    [h.Class('post-action-bar')],
+    [h.Class('reveal-step reveal-step-4 post-action-bar')],
     [
       internalLink(
         AppRoute.Section({ section: post.section }),

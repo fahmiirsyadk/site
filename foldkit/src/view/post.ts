@@ -30,7 +30,11 @@ const coverView = (
   const path = mediaPath(banner)
   if (path.endsWith('.mp4')) {
     return h.div(
-      [h.Class('post-cover overflow-hidden rounded-lg')],
+      [
+        h.Class(
+          'reveal-step reveal-step-2 post-cover overflow-hidden rounded-lg',
+        ),
+      ],
       [
         h.video([
           h.Src(banner),
@@ -47,7 +51,11 @@ const coverView = (
   }
   if (path.endsWith('.gif')) {
     return h.div(
-      [h.Class('post-cover overflow-hidden rounded-lg')],
+      [
+        h.Class(
+          'reveal-step reveal-step-2 post-cover overflow-hidden rounded-lg',
+        ),
+      ],
       [
         h.img([
           h.Src(banner),
@@ -62,7 +70,9 @@ const coverView = (
   return h.div(
     [
       h.DataAttribute('dithered-image', ''),
-      h.Class('dithered-image relative overflow-hidden post-cover rounded-lg'),
+      h.Class(
+        'reveal-step reveal-step-2 dithered-image relative overflow-hidden post-cover rounded-lg',
+      ),
     ],
     [
       h.img([
@@ -88,7 +98,7 @@ const titleRowView = (post: Post, h: HtmlBuilder<Message>): Html =>
   h.div(
     [
       h.Class(
-        'flex w-full min-w-0 items-center gap-3 text-[12px] leading-[1.7]',
+        'reveal-step reveal-step-3 flex w-full min-w-0 items-center gap-3 text-[12px] leading-[1.7]',
       ),
     ],
     [
@@ -157,7 +167,7 @@ const postNavigationView = (
     [
       h.AriaLabel('Post navigation'),
       h.Class(
-        'mt-12 grid grid-cols-2 gap-3 border-t border-hairline pt-6 dark:border-neutral-800',
+        'reveal-step reveal-step-4 mt-12 grid grid-cols-2 gap-3 border-t border-hairline pt-6 dark:border-neutral-800',
       ),
     ],
     [
@@ -193,7 +203,7 @@ const articleView = (model: Model, post: Post, h: HtmlBuilder<Message>): Html =>
           titleRowView(post, h),
           h.div([
             h.Class(
-              'post-prose prose prose-neutral dark:prose-invert max-w-none prose-headings:font-instrument',
+              'reveal-prose post-prose prose prose-neutral dark:prose-invert max-w-none prose-headings:font-instrument',
             ),
             h.DataAttribute('post-body', post.slug),
             h.InnerHTML(post.html),

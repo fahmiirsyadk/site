@@ -51,12 +51,30 @@ The Haskell/Miso site it replaces is described in `../HANDOFF.md`.
   `starting`, `retrying`, `ready`, `lost` or `failed`; `data-dragging` drives
   the grab cursor. Lost context stops drawing; a restored one is rebuilt.
 
+- Scribble (`src/scribble`, ported from `site-live`): `plan.ts` is
+  `Site.Scribble` (the four variants, the no-repeat choice, the 2.8 s
+  keyframes); `widget.ts` is `Site.Widgets.Scribble`, run by the
+  `RandomScribble` Mount on the home page's "thinking about". One Web
+  Animations cycle at a time, the next variant staged when it finishes;
+  reduced motion (read once at mount, as live) shows one variant fully
+  drawn. Leaving the page cancels the running cycle. There is no GL context,
+  so there is no context loss to handle; it does not pause off screen or in
+  a hidden tab, as live does not.
+- Page animations, from `site-live/styles/input.css`: the entrance sequence
+  (`reveal-step-1..4` on the same regions as live, the reading rail
+  included, `reveal-prose` on the post body) and the route leave. A link to another page sets
+  `navigation: Leaving` (`src/navigation.ts`), which the shell writes as
+  `data-route-motion="leaving"`; `WaitBeforeNavigation` waits
+  `routeLeaveMilliseconds` (250, skipped under reduced motion) before
+  history is pushed. A newer click, back/forward or a link to the shown page
+  supersedes a pending wait through `navigationRevision`. Unlike live, a
+  link to the page already shown still pushes history at once (the earlier
+  Foldkit behaviour, which fragment links rely on). The old `entering` phase
+  is gone, as in live. `#content-scroll` reserves its scrollbar gutter.
+
 ## Remaining
 
-1. Scribble and page animations. The live site's code is now on
-   branch `live` (`619a9e0`, worktree `../../site-live`): port the widgets
-   from there, not from `main`.
-2. Social-card gap from review: an unreadable image or a title with a
+1. Social-card gap from review: an unreadable image or a title with a
    control character fails with ImageMagick's error, which names neither post
    nor field (as in Haskell).
 
@@ -113,6 +131,24 @@ Hollow not checked: Firefox, Safari, a real GPU, touch, `visibilitychange`
 in a browser, running out of context retries in a browser, a change of
 device pixel ratio after load (neither live nor this port listens for one),
 a side-by-side with the live site.
+
+Scribble and page animations, in the same kind of copy beside `site-live`'s
+`content`, `static` and `shaders`: typecheck, `npm run lint`,
+`oxlint plugins`, build, and 264 of 265 tests (`content.test.ts` as above).
+A test without the cancel on cleanup fails. In headless Chrome with
+SwiftShader on the build: the scribble draws a variant, a new one after a
+cycle, and holds at most two `Animation`s over 12 s; under reduced motion it
+shows one variant at offset 0 with no animation; leaving home removes it;
+the reveal delays are 0/80/160/240 ms and the prose 240/300/360 ms, and
+`none` under reduced motion; a click shows `leaving`, then `/thought/` at
+`idle` about 230 ms later; under reduced motion it navigates at once; back,
+forward and clicks between home and sections all land on the right page.
+
+Scribble and page animations not checked: Firefox, Safari, a real GPU, a
+side-by-side with the live site, a change of the reduced-motion setting
+while a page is open (neither live nor this port listens). In SwiftShader
+some popstate renders took up to 3 s, on pages without the scribble as
+well; I did not find out why.
 
 ## Commands
 

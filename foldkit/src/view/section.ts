@@ -45,7 +45,7 @@ export const sectionView = (section: Section, h: HtmlBuilder<Message>): Html =>
       h.h1(
         [
           h.Class(
-            'text-[12px] font-semibold leading-[1.7] text-ink dark:text-neutral-100',
+            'reveal-step reveal-step-2 text-[12px] font-semibold leading-[1.7] text-ink dark:text-neutral-100',
           ),
         ],
         [section],
@@ -53,12 +53,16 @@ export const sectionView = (section: Section, h: HtmlBuilder<Message>): Html =>
       Array.match(postsInSection(section), {
         onEmpty: () =>
           h.p(
-            [h.Class('text-[12px] text-neutral-600 dark:text-neutral-400')],
+            [
+              h.Class(
+                'reveal-step reveal-step-3 text-[12px] text-neutral-600 dark:text-neutral-400',
+              ),
+            ],
             ['Nothing here yet.'],
           ),
         onNonEmpty: posts =>
           h.div(
-            [h.Class('flex w-full flex-col')],
+            [h.Class('reveal-step reveal-step-3 flex w-full flex-col')],
             posts.map(post => postPreview(post, h)),
           ),
       }),

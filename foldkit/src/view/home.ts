@@ -1,4 +1,5 @@
-import { Array } from 'effect'
+import { Array, Effect } from 'effect'
+import { Mount } from 'foldkit'
 import { type Html, type HtmlBuilder } from 'foldkit/html'
 
 import {
@@ -15,12 +16,27 @@ import { type Model } from '../main'
 import { Message } from '../message'
 import { type PostSummary } from '../post'
 import { AppRoute } from '../route'
+import {
+  attachScribble,
+  scribbleKey,
+  scribblePathKey,
+} from '../scribble/widget'
 import { githubIcon, mailIcon } from './icons'
 import { internalLinkAttributes } from './link'
 
+export const RandomScribble = Mount.define('RandomScribble', {
+  messages: [Message.CompletedRandomScribble],
+  execute: ({ element }) =>
+    attachScribble(element).pipe(Effect.as(Message.CompletedRandomScribble())),
+})
+
 const thinkingAbout = (h: HtmlBuilder<Message>): Html =>
   h.span(
-    [h.DataAttribute('random-scribble', 'true'), h.Class('thinking-scribble')],
+    [
+      h.DataAttribute(scribbleKey, 'true'),
+      h.Class('thinking-scribble'),
+      h.OnMount(RandomScribble()),
+    ],
     [
       h.span([h.Class('thinking-scribble-text')], ['thinking about']),
       h.svg(
@@ -31,7 +47,7 @@ const thinkingAbout = (h: HtmlBuilder<Message>): Html =>
         ],
         [
           h.path([
-            h.DataAttribute('random-scribble-path', 'true'),
+            h.DataAttribute(scribblePathKey, 'true'),
             h.D(
               'M8 38Q12 8 43 12 76 16 57 45 38 70 20 48 0 24 47 6 92-4 111 25 128 52 83 51 35 49 61 13 84-12 105 36 118 72 68 61 17 50 31 17 41-8 79 17 112 38 75 66 35 82 14 43-2 13 49 20 103 27 88 55 73 78 42 47 12 17 55 5 98-5 119 31 129 60 82 42 37 24 47 59 55 79 91 53 122 32 97 14 71-4 28 31 5 54 52 67 100 76 109 38 116 6 66 25 22 43 41 8 62-10 89 30 108 58 65 55 26 52 21 31 17 9 60 16 104 22 93 48 80 70 48 40 22 15 71 7 116 1 119 39 120 68 72 48 29 31 8 38',
             ),
@@ -173,7 +189,7 @@ const gitHubCard = (status: GitHubStatus, h: HtmlBuilder<Message>): Html =>
 
 const introduction = (status: GitHubStatus, h: HtmlBuilder<Message>): Html =>
   h.section(
-    [h.Class('w-full')],
+    [h.Class('reveal-step reveal-step-2 w-full')],
     [
       h.div(
         [
@@ -259,7 +275,7 @@ const postRow = (post: PostSummary, h: HtmlBuilder<Message>): Html =>
 
 const latestPosts = (h: HtmlBuilder<Message>): Html =>
   h.section(
-    [h.Class('space-y-6')],
+    [h.Class('reveal-step reveal-step-3 space-y-6')],
     [
       h.p([h.Class('text-[12px] text-neutral-500')], ['Latest posts']),
       Array.match(publishedPosts, {
