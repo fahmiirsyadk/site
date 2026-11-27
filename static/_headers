@@ -1,0 +1,20 @@
+# Cloudflare Pages cache policy.
+# Pages revalidate in the browser so a deploy never pairs stale HTML with new
+# bundles; the edge keeps them briefly and Pages purges it on every deploy.
+# Bundles carry a content hash in their names, so they cache for a year.
+# Fonts keep their names across changes, so they get a bounded TTL.
+# No catch-all rule: overlapping rules join Cache-Control values.
+/
+  Cache-Control: public, max-age=0, must-revalidate, s-maxage=300
+
+/thought/*
+  Cache-Control: public, max-age=0, must-revalidate, s-maxage=300
+
+/lab/*
+  Cache-Control: public, max-age=0, must-revalidate, s-maxage=300
+
+/bundle/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/fonts/*
+  Cache-Control: public, max-age=604800, must-revalidate

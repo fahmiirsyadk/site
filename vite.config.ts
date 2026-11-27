@@ -12,9 +12,13 @@ import { staticFiles } from './plugins/staticFiles.ts'
 
 const contentDirectory = fileURLToPath(new URL('./content', import.meta.url))
 const staticDirectory = fileURLToPath(new URL('./static', import.meta.url))
+const bundleDirectory = 'bundle'
 
 export default defineConfig({
   publicDir: false,
+  build: {
+    assetsDir: bundleDirectory,
+  },
   plugins: [
     siteContent({ directory: contentDirectory }),
     staticFiles({ directory: staticDirectory }),
