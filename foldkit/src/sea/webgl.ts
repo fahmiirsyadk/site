@@ -267,6 +267,7 @@ export const acquireSeaRenderer = (
     const labHover = gl.getUniformLocation(scene, 'labHover')
     const outputSize = gl.getUniformLocation(composite, 'outputSize')
     const ditherPixelSize = gl.getUniformLocation(composite, 'ditherPx')
+    const compositeDark = gl.getUniformLocation(composite, 'uiDark')
 
     gl.useProgram(scene)
     gl.uniform1f(gl.getUniformLocation(scene, 'cloudQ'), cloudQuality)
@@ -297,6 +298,7 @@ export const acquireSeaRenderer = (
         gl.bindFramebuffer(gl.FRAMEBUFFER, null)
         gl.viewport(0, 0, layout.canvasWidth, layout.canvasHeight)
         gl.useProgram(composite)
+        gl.uniform1f(compositeDark, uniforms.dark)
         gl.activeTexture(gl.TEXTURE0)
         gl.bindTexture(gl.TEXTURE_2D, texture)
         gl.drawArrays(gl.TRIANGLES, 0, 3)

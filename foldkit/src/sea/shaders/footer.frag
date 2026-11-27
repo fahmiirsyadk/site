@@ -346,6 +346,9 @@ void main(){
   // as a gray halo on wide-gamut mobile displays.
   vec3 pageBg=vec3(0.0);
   vec3 skyPaper=mix(vec3(1.0),pageBg,D);
+  vec3 brightSurface=mix(vec3(1.0),vec3(1.0,0.36,0.44),D);
+  vec3 cloudSurface=mix(vec3(1.0),vec3(0.55,0.07,0.13),D);
+  vec3 cubeSurface=mix(vec3(1.0),vec3(0.039216),D);
   vec3 col=skyPaper;
   float isSea=0.0;
   float seaCov=0.0;
@@ -353,6 +356,7 @@ void main(){
   float wetFragments=0.0;
   float foam=0.0;
   float foamCoverage=0.0;
+  float foamLace=0.0;
   float coverage=0.0;
   int surface=-1;
   float surfaceDistance=0.0;
@@ -468,6 +472,12 @@ void main(){
     foam=mix(clamp(max(impactFoam,max(movingFoam,residualFoam)),0.0,1.0),wakeFoam(p),worldMode);
     float shoreFoamCoverage=clamp(max(impactFoam*0.94,max(movingFoam*0.72,residualFoam*0.56)),0.0,0.96);
     foamCoverage=mix(shoreFoamCoverage,foam*0.98,worldMode);
+    float frothGrain=n(p*vec2(5.0,9.0)+vec2(time*0.21,-time*0.34))*0.62+n(p*vec2(13.0,22.0)-vec2(time*0.17,time*0.12))*0.38;
+    float frothThreshold=mix(0.30+frothGrain*0.12,0.08+frothGrain*0.40,D);
+    float frothSolid=smoothstep(frothThreshold-0.05,frothThreshold+0.05,foam);
+    foamLace=(1.0-worldMode)*foam*(1.0-frothSolid);
+    foamCoverage=mix(min(foamCoverage,frothSolid*0.96),foamCoverage,worldMode);
+    foam=mix(frothSolid,foam,worldMode);
     float depthTint=clamp(dist*0.42,0.,3.);
     seaOnly=mix(vec3(1.0,0.38,0.48),vec3(0.97,0.22,0.33),smoothstep(0.0,0.7,depthTint));
     seaOnly=mix(seaOnly,vec3(0.82,0.11,0.19),smoothstep(0.7,2.1,depthTint));
@@ -540,7 +550,7 @@ void main(){
     surfaceDistance=tBest;
     vec3 Lsun=normalize(vec3(0.3,0.8,0.4));
     if(hid==1){
-      col=vec3(1.0);
+      col=cubeSurface;
       coverage=1.0;
       isSea=0.0;
     }
@@ -665,15 +675,17 @@ void main(){
         col=mix(col,sea,faceShade*0.72);
         coverage=seaCov*seaDensity;
         coverage=mix(coverage,0.98,faceShade*0.52);
-        vec3 foamCol=vec3(1.0);
+        vec3 foamCol=brightSurface;
         col=mix(col,foamCol,foam);
+        col=mix(col,mix(col,foamCol,0.45),foamLace);
         coverage=max(coverage,foam*0.98);
       }
       else{
         float wetShade=mix(0.18,0.45,wetSand);
-        col=mix(sand,sand*0.78+mix(vec3(0.04,0.03,0.03),vec3(0.10,0.06,0.06),D),wetSand*0.72);
+        vec3 wetTint=mix(vec3(0.95,0.50,0.52),vec3(0.40,0.09,0.12),D);
+        col=mix(sand,wetTint,wetSand*0.85);
         coverage=wetSand*wetShade;
-        vec3 foamCol=vec3(1.0);
+        vec3 foamCol=brightSurface;
         col=mix(col,foamCol,foam);
         coverage=max(coverage,foam*0.98);
       }
@@ -702,9 +714,9 @@ void main(){
     float heightGrad=1.0-smoothstep(0.025,0.16,cloudH);
     vec3 seaTint=col;
     float lowerW=(1.0-heightGrad);
-    vec3 cloudBot=vec3(0.90,0.88,0.91);
+    vec3 cloudBot=mix(vec3(0.90,0.88,0.91),vec3(0.42,0.05,0.10),D);
     vec3 botCol=mix(cloudBot,seaTint,isSea*0.20*lowerW);
-    vec3 cloudTop=mix(vec3(1.0),seaTint,isSea*0.06);
+    vec3 cloudTop=mix(cloudSurface,seaTint,isSea*0.06);
     vec3 cc0=mix(botCol,cloudTop,heightGrad);
     float cMask=cloudBand*mix(0.5,1.0,cq);
     float cw=mix(0.62,1.0,cq);
@@ -714,7 +726,7 @@ void main(){
     vec3 cc2=mix(botCol*0.94,cloudTop*0.96,heightGrad)*(1.0-sa0*0.16)*(1.0-sa1*0.14);
     col=mix(col,cc2,sa2*(1.0-sa0*0.45)*(1.0-sa1*0.35)*cMask*0.48*cw);
     float cCore=smoothstep(0.82,0.97,sd0)*cMask*mix(0.35,1.0,cq);
-    vec3 coreCol=mix(vec3(1.0),seaTint,isSea*0.04);
+    vec3 coreCol=mix(cloudSurface,seaTint,isSea*0.04);
     col=mix(col,coreCol,cCore*0.62);
     col+=seaTint*sa0*cMask*isSea*0.035*lowerW;
     float cloudCov=cMask*clamp(sa0*0.72*cw+sa1*(1.0-sa0*0.55)*0.58*cw+sa2*(1.0-sa0*0.45)*(1.0-sa1*0.35)*0.48*cw+cCore*0.62,0.0,1.0);
@@ -732,13 +744,13 @@ void main(){
       float waterInk=1.0-smoothstep(0.16,0.88,luminance);
       float detailRate=smoothstep(0.035,0.16,fwidth(luminance));
       waterInk=mix(waterInk,0.5+(waterInk-0.5)*0.62,detailRate);
-      float tonalCoverage=mix(0.16,0.96,pow(waterInk,0.82));
+      float tonalCoverage=mix(mix(0.46,0.16,D),mix(0.985,0.97,D),pow(waterInk,mix(0.55,0.82,D)));
       coverage=seaCov*tonalCoverage;
-      coverage=max(coverage,foamCoverage);
+      coverage=max(coverage,max(foamCoverage,foam*0.92*D));
     }
     else{
-      float wetInk=mix(0.12,0.42,wetSand)*mix(1.0,0.10,D)*mix(0.18,1.0,wetFragments);
-      coverage=max(wetSand*wetInk,foamCoverage);
+      float wetInk=mix(0.12,0.42,wetSand)*mix(1.0,0.45,D)*mix(0.55,1.0,wetFragments);
+      coverage=max(wetSand*wetInk,max(foamCoverage,foam*0.92*D));
     }
   }
   if(surface==0){
@@ -765,7 +777,7 @@ void main(){
     o=vec4(col,coverage);
   }else{
     vec2 ditherCoord=gl_FragCoord.xy/max(ditherPx,1.0);
-    float thresholdJitter=(ditherHash(floor(ditherCoord))-0.5)*0.07;
+    float thresholdJitter=(ditherHash(floor(ditherCoord))-0.5)*mix(0.02,0.07,D);
     float threshold=clamp(atkinson4(ditherCoord)+thresholdJitter,0.001,0.999);
     o=vec4(col,step(threshold,coverage));
   }
