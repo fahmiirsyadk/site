@@ -23,7 +23,7 @@ const mediaPath = (source: string): string =>
   source.split(/[?#]/, 1)[0]?.toLowerCase() ?? ''
 
 const coverView = (
-  post: Post,
+  post: PostSummary,
   banner: string,
   h: HtmlBuilder<Message>,
 ): Html => {
@@ -94,7 +94,7 @@ const coverView = (
   )
 }
 
-const titleRowView = (post: Post, h: HtmlBuilder<Message>): Html =>
+const titleRowView = (post: PostSummary, h: HtmlBuilder<Message>): Html =>
   h.div(
     [
       h.Class(
@@ -225,6 +225,54 @@ const articleView = (model: Model, post: Post, h: HtmlBuilder<Message>): Html =>
     ],
   )
 
+const bodyPlaceholderWidths: ReadonlyArray<string> = [
+  'w-full',
+  'w-11/12',
+  'w-4/5',
+  'w-full',
+  'w-10/12',
+  'w-2/3',
+]
+
+const pendingArticleView = (
+  summary: PostSummary,
+  h: HtmlBuilder<Message>,
+): Html =>
+  h.div(
+    [
+      h.DataAttribute('post-layout', 'true'),
+      h.Class('post-layout relative w-full'),
+      h.Attribute('aria-busy', 'true'),
+    ],
+    [
+      h.article(
+        [h.Class('min-w-0 space-y-6')],
+        [
+          Option.match(summary.banner, {
+            onNone: () => h.empty,
+            onSome: banner => coverView(summary, banner, h),
+          }),
+          titleRowView(summary, h),
+          h.div(
+            [h.Class('space-y-3 pt-2')],
+            [
+              h.span([h.Class('sr-only')], ['Loading post…']),
+              ...bodyPlaceholderWidths.map(width =>
+                h.div(
+                  [
+                    h.Class(
+                      `h-3 rounded bg-neutral-200 motion-safe:animate-pulse dark:bg-neutral-800 ${width}`,
+                    ),
+                    h.Attribute('aria-hidden', 'true'),
+                  ]),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+  )
+
 export const postView = (
   model: Model,
   summary: PostSummary,
@@ -238,7 +286,7 @@ export const postView = (
     onNone: () =>
       loadFailed
         ? h.p([h.Class('text-neutral-600')], ['This post could not be loaded.'])
-        : h.p([h.Class('text-neutral-600')], ['Loading post…']),
+        : pendingArticleView(summary, h),
     onSome: post => articleView(model, post, h),
   })
 }

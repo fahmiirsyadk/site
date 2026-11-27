@@ -57,6 +57,12 @@ export const registerLoadedPost = (post: Post): void => {
   loadedPosts.set(post.slug, post)
 }
 
+export const prefetchPosts = (): void => {
+  publishedPosts.forEach(post => {
+    loadPost(post.slug).catch(() => undefined)
+  })
+}
+
 export const loadPost = async (slug: string): Promise<void> => {
   if (loadedPosts.has(slug)) {
     return
