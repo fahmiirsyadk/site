@@ -193,6 +193,13 @@
   margin-bottom: 0;
 }
 
+.post-prose
+  > .post-slice:has(> :is(h2, h3, h4, hr):last-child)
+  + .post-slice
+  > :first-child {
+  margin-top: 0;
+}
+
 .reveal-prose > .post-slice > * {
   animation: reveal-step 560ms cubic-bezier(0.22, 1, 0.36, 1) 360ms backwards;
 }
