@@ -11,7 +11,7 @@ uniform float seaIntro;
 uniform float ditherPx;
 uniform float seaColorPass;
 uniform float labHover;
-uniform float worldMode;
+const float worldMode=0.0;
 uniform vec3 worldCamera;
 uniform vec2 worldRotation;
 uniform float worldSpeed;
