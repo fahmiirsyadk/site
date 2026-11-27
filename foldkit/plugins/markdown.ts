@@ -9,6 +9,7 @@ import {
   seaFooterId,
 } from '../src/config.ts'
 import { type TocEntry } from '../src/post.ts'
+import { sliceBlocks, topLevelBlocks } from './slices.ts'
 
 type Tokens = ReturnType<InstanceType<typeof MarkdownIt>['parse']>
 
@@ -166,12 +167,12 @@ const applyHeadings = (tokens: Tokens): Array<TocEntry> => {
 
 export const renderMarkdown = (
   source: string,
-): Readonly<{ html: string; toc: Array<TocEntry> }> => {
+): Readonly<{ slices: Array<string>; toc: Array<TocEntry> }> => {
   const environment = {}
   const tokens = markdown.parse(source, environment)
   const toc = applyHeadings(tokens)
-  return {
-    html: markdown.renderer.render(tokens, markdown.options, environment),
-    toc,
-  }
+  const slices = sliceBlocks(topLevelBlocks(tokens)).map(blocks =>
+    markdown.renderer.render(blocks.flat(), markdown.options, environment),
+  )
+  return { slices, toc }
 }

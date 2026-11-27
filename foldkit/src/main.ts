@@ -16,6 +16,7 @@ import { Url, toString as urlToString } from 'foldkit/url'
 import {
   contentScrollSelector,
   darkClassName,
+  postSliceMilliseconds,
   prefersDarkQuery,
   routeLeaveMilliseconds,
   themeStorageKey,
@@ -33,7 +34,14 @@ import { pageHeadOf } from './head'
 import { Message } from './message'
 import { metaForRoute } from './meta'
 import { Navigation } from './navigation'
-import { CopyState, CopyStatus } from './post'
+import {
+  CopyState,
+  CopyStatus,
+  type Post,
+  PostReveal,
+  isRevealPending,
+  revealNextSlice,
+} from './post'
 import {
   ProgressCommand,
   ReadingProgress,
@@ -74,6 +82,7 @@ export const Model = Schema.Struct({
   pageGeneration: Schema.Number,
   reading: ReadingProgress,
   copy: CopyState,
+  postReveal: PostReveal,
   labLink: LabLinkState,
   navigation: Navigation,
   navigationRevision: Schema.Int,
@@ -95,6 +104,7 @@ export const initialModel = (route: AppRoute): Model =>
     pageGeneration: 0,
     reading: emptyReadingProgress,
     copy: { status: CopyStatus.NotCopied(), revision: 0 },
+    postReveal: PostReveal.Complete(),
     labLink: 'Resting',
     navigation: Navigation.Settled(),
     navigationRevision: 0,
@@ -340,7 +350,23 @@ const isRouteRendered = (route: AppRoute): boolean =>
       Option.isSome(findLoadedPost(slug)),
   })
 
-const routeUpdate = (model: Model, route: AppRoute): UpdateReturn => {
+const revealOf = (route: AppRoute, target: ScrollTarget): PostReveal =>
+  AppRoute.match<PostReveal>(route, {
+    Home: () => PostReveal.Complete(),
+    Section: () => PostReveal.Complete(),
+    NotFound: () => PostReveal.Complete(),
+    Post: () =>
+      ScrollTarget.match<PostReveal>(target, {
+        Top: () => PostReveal.Revealing({ shown: 1 }),
+        Fragment: () => PostReveal.Complete(),
+      }),
+  })
+
+const routeUpdate = (
+  model: Model,
+  route: AppRoute,
+  target: ScrollTarget,
+): UpdateReturn => {
   const routed = modifyFields(model, {
     route: () => route,
     pageGeneration: generation => generation + 1,
@@ -349,6 +375,7 @@ const routeUpdate = (model: Model, route: AppRoute): UpdateReturn => {
       status: CopyStatus.NotCopied(),
       revision: model.copy.revision + 1,
     }),
+    postReveal: () => revealOf(route, target),
     labLink: () => 'Resting',
     navigation: () => Navigation.Settled(),
     navigationRevision: revision => revision + 1,
@@ -392,7 +419,7 @@ const decodeFragment = (fragment: string): string => {
 
 const followedLinkUpdate = (model: Model, url: Url): UpdateReturn => {
   const target = scrollTargetOf(url)
-  const navigated = routeUpdate(model, urlToAppRoute(url))
+  const navigated = routeUpdate(model, urlToAppRoute(url), target)
   const isRendered = isRouteRendered(navigated.model.route)
   const scrollsNow = ScrollTarget.match(target, {
     Top: () => true,
@@ -438,6 +465,7 @@ export const update = (model: Model, message: Message) =>
       routeUpdate(
         modifyFields(model, { pendingScroll: () => Option.none() }),
         urlToAppRoute(url),
+        scrollTargetOf(url),
       ),
     CompletedWaitBeforeNavigation: ({ url, revision }) =>
       Navigation.match<UpdateReturn>(model.navigation, {
@@ -450,6 +478,15 @@ export const update = (model: Model, message: Message) =>
     CompletedNavigateInternal: ({ url }) => followedLinkUpdate(model, url),
     CompletedLoadExternal: () => ({ model }),
     CompletedDitherImages: () => ({ model }),
+    ElapsedPostSliceInterval: () => ({
+      model: modifyFields(model, {
+        postReveal: reveal =>
+          Option.match(loadedPostOf(model.route), {
+            onNone: () => reveal,
+            onSome: post => revealNextSlice(reveal, post.slices),
+          }),
+      }),
+    }),
     CompletedSeaFooter: () => ({ model }),
     CompletedHollowMark: () => ({ model }),
     CompletedRandomScribble: () => ({ model }),
@@ -550,6 +587,19 @@ export const update = (model: Model, message: Message) =>
 
 // SUBSCRIPTION
 
+const loadedPostOf = (route: AppRoute): Option.Option<Post> =>
+  AppRoute.match<Option.Option<Post>>(route, {
+    Home: () => Option.none(),
+    Section: () => Option.none(),
+    NotFound: () => Option.none(),
+    Post: ({ slug }) => findLoadedPost(slug),
+  })
+
+const isRevealingPost = (model: Model): boolean =>
+  Option.exists(loadedPostOf(model.route), post =>
+    isRevealPending(model.postReveal, post.slices),
+  )
+
 const hasReadingRail = (model: Model): boolean =>
   AppRoute.match(model.route, {
     Home: () => false,
@@ -573,6 +623,22 @@ export const subscriptions = Subscription.make<Model, Message>()(entry => ({
         readingProgressStream.pipe(
           Stream.map(progress => Message.UpdatedReadingProgress({ progress })),
         ),
+    },
+  ),
+  postReveal: entry(
+    { pageGeneration: Schema.Number, isRevealing: Schema.Boolean },
+    {
+      modelToDependencies: model => ({
+        pageGeneration: model.pageGeneration,
+        isRevealing: isRevealingPost(model),
+      }),
+      dependenciesToStream: ({ isRevealing }) =>
+        isRevealing
+          ? Stream.tick(postSliceMilliseconds).pipe(
+              Stream.drop(1),
+              Stream.map(() => Message.ElapsedPostSliceInterval()),
+            )
+          : Stream.empty,
     },
   ),
 }))

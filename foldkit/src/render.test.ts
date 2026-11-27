@@ -3,6 +3,7 @@ import { Server } from 'foldkit/experimental'
 import { fromString as parseUrl } from 'foldkit/url'
 import { beforeAll, describe, expect, test } from 'vitest'
 
+import { findLoadedPost } from './content'
 import { init, preloadRoute, view } from './main'
 import { urlToAppRoute } from './route'
 
@@ -31,5 +32,18 @@ describe('rendered post page', () => {
     )
     expect(page.title).toBe('Chaotic pendulum')
     expect(page.canonical).toBe('https://faah.me/thought/chaotic-pendulum/')
+  })
+
+  test('renders every slice of a post that was loaded directly', async () => {
+    const post = Option.getOrThrow(findLoadedPost('chaotic-pendulum'))
+    const page = await Effect.runPromise(
+      renderedPage('/thought/chaotic-pendulum/'),
+    )
+
+    expect(post.slices.length).toBeGreaterThan(1)
+    post.slices.forEach((_, index) => {
+      expect(page.html).toContain(`data-post-slice="${index}"`)
+    })
+    expect(page.html).not.toContain(`data-post-slice="${post.slices.length}"`)
   })
 })

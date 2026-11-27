@@ -18,7 +18,7 @@ import {
 import { fromString as parseUrl } from 'foldkit/url'
 import { beforeAll, describe, test } from 'vitest'
 
-import { loadPost } from './content'
+import { findLoadedPost, loadPost } from './content'
 import {
   CopyLink,
   ScrollToReadingProgress,
@@ -30,12 +30,18 @@ import {
 } from './main'
 import { Message } from './message'
 import { Navigation } from './navigation'
+import { PostReveal } from './post'
 import { AppRoute } from './route'
 import { RandomScribble } from './view/home'
 import { DitherImages } from './view/post'
 import { HollowMark, SeaFooter } from './view/shell'
 
 const homeModel = initialModel(AppRoute.Home())
+
+const lastSliceOf = (slug: string): number =>
+  Option.getOrThrow(findLoadedPost(slug)).slices.length - 1
+
+const sliceAt = (index: number) => selector(`[data-post-slice="${index}"]`)
 
 const postModel = (
   section: 'thought' | 'lab',
@@ -173,6 +179,42 @@ describe('post page', () => {
         'reveal-step-4',
       ),
       expect(selector('.post-prose')).toHaveClass('reveal-prose'),
+    )
+  })
+
+  test('a post reached by navigation shows the opening slice, then one more per tick', () => {
+    const tick = Subscription.emit(Message.ElapsedPostSliceInterval())
+    scene(
+      { update, view },
+      given({
+        ...postModel('thought', 'chaotic-pendulum'),
+        postReveal: PostReveal.Revealing({ shown: 1 }),
+        pageGeneration: 1,
+      }),
+      Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
+      Mount.resolve(HollowMark, Message.CompletedHollowMark()),
+      Mount.resolve(DitherImages, Message.CompletedDitherImages()),
+      expect(sliceAt(0)).toExist(),
+      expect(sliceAt(1)).toBeAbsent(),
+      tick,
+      expect(sliceAt(0)).toExist(),
+      expect(sliceAt(1)).toExist(),
+      expect(sliceAt(2)).toBeAbsent(),
+      tick,
+      expect(sliceAt(2)).toExist(),
+      expect(sliceAt(3)).toBeAbsent(),
+    )
+  })
+
+  test('a post loaded directly shows every slice', () => {
+    scene(
+      { update, view },
+      given(postModel('thought', 'chaotic-pendulum')),
+      Mount.resolve(SeaFooter, Message.CompletedSeaFooter()),
+      Mount.resolve(HollowMark, Message.CompletedHollowMark()),
+      Mount.resolve(DitherImages, Message.CompletedDitherImages()),
+      expect(sliceAt(0)).toExist(),
+      expect(sliceAt(lastSliceOf('chaotic-pendulum'))).toExist(),
     )
   })
 

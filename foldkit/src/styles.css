@@ -181,21 +181,33 @@
 
 /* Every block of the post body participates. Cap the stagger so a long
    article does not accumulate entrance delays. */
-.reveal-prose > * {
+.post-slice {
+  display: contents;
+}
+
+.post-prose > .post-slice:first-child > :first-child {
+  margin-top: 0;
+}
+
+.post-prose > .post-slice:last-child > :last-child {
+  margin-bottom: 0;
+}
+
+.reveal-prose > .post-slice > * {
   animation: reveal-step 560ms cubic-bezier(0.22, 1, 0.36, 1) 360ms backwards;
 }
 
-.reveal-prose > :nth-child(1) {
+.reveal-prose > .post-slice:first-child > :nth-child(1) {
   animation-delay: 240ms;
 }
 
-.reveal-prose > :nth-child(2) {
+.reveal-prose > .post-slice:first-child > :nth-child(2) {
   animation-delay: 300ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .reveal-step,
-  .reveal-prose > * {
+  .reveal-prose > .post-slice > * {
     animation: none;
   }
 }

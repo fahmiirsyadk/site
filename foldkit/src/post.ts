@@ -35,7 +35,7 @@ export type PostSummary = typeof PostSummary.Type
 
 export const Post = Schema.Struct({
   ...postFields,
-  html: Schema.String,
+  slices: Schema.Array(Schema.String),
 })
 export type Post = typeof Post.Type
 
@@ -75,3 +75,39 @@ export const CopyState = Schema.Struct({
   revision: Schema.Int,
 })
 export type CopyState = typeof CopyState.Type
+
+export const PostReveal = defineTaggedUnion({
+  Complete: {},
+  Revealing: { shown: Schema.Int },
+})
+export type PostReveal = typeof PostReveal.Type
+
+export const visibleSlices = (
+  reveal: PostReveal,
+  slices: ReadonlyArray<string>,
+): ReadonlyArray<string> =>
+  PostReveal.match(reveal, {
+    Complete: () => slices,
+    Revealing: ({ shown }) => slices.slice(0, shown),
+  })
+
+export const isRevealPending = (
+  reveal: PostReveal,
+  slices: ReadonlyArray<string>,
+): boolean =>
+  PostReveal.match(reveal, {
+    Complete: () => false,
+    Revealing: ({ shown }) => shown < slices.length,
+  })
+
+export const revealNextSlice = (
+  reveal: PostReveal,
+  slices: ReadonlyArray<string>,
+): PostReveal =>
+  PostReveal.match<PostReveal>(reveal, {
+    Complete: () => PostReveal.Complete(),
+    Revealing: ({ shown }) =>
+      shown + 1 < slices.length
+        ? PostReveal.Revealing({ shown: shown + 1 })
+        : PostReveal.Complete(),
+  })

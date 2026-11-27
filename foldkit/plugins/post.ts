@@ -54,7 +54,7 @@ export const compilePost = (path: string, source: string): CompiledPost => {
     ogDescription: Option.fromUndefinedOr(frontmatter.ogDescription),
     ogImage: Option.fromUndefinedOr(frontmatter.ogImage),
     toc: rendered.toc,
-    html: rendered.html,
+    slices: rendered.slices,
   }
   return { path, status: frontmatter.status, post }
 }

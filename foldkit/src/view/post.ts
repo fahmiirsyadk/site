@@ -6,7 +6,7 @@ import { findLoadedPost, neighboringPosts } from '../content'
 import { attachDitheredImages } from '../dither/article'
 import { type Model } from '../main'
 import { Message } from '../message'
-import { type Post, type PostSummary } from '../post'
+import { type Post, type PostSummary, visibleSlices } from '../post'
 import { AppRoute } from '../route'
 import { internalLink } from './link'
 import { actionBarView, readingRailView } from './reading'
@@ -201,13 +201,23 @@ const articleView = (model: Model, post: Post, h: HtmlBuilder<Message>): Html =>
             onSome: banner => coverView(post, banner, h),
           }),
           titleRowView(post, h),
-          h.div([
-            h.Class(
-              'reveal-prose post-prose prose prose-neutral dark:prose-invert max-w-none prose-headings:font-instrument',
+          h.div(
+            [
+              h.Class(
+                'reveal-prose post-prose prose prose-neutral dark:prose-invert max-w-none prose-headings:font-instrument',
+              ),
+              h.DataAttribute('post-body', post.slug),
+            ],
+            Array.map(
+              visibleSlices(model.postReveal, post.slices),
+              (slice, index) =>
+                h.div([
+                  h.Class('post-slice'),
+                  h.DataAttribute('post-slice', String(index)),
+                  h.InnerHTML(slice),
+                ]),
             ),
-            h.DataAttribute('post-body', post.slug),
-            h.InnerHTML(post.html),
-          ]),
+          ),
           actionBarView(post, model.copy, h),
           postNavigationView(post, h),
         ],

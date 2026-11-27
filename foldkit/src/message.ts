@@ -14,6 +14,7 @@ export const Message = defineMessageUnion({
   CompletedWaitBeforeNavigation: { url: Url, revision: Schema.Int },
   CompletedLoadExternal: {},
   CompletedDitherImages: {},
+  ElapsedPostSliceInterval: {},
   CompletedSeaFooter: {},
   CompletedHollowMark: {},
   CompletedRandomScribble: {},

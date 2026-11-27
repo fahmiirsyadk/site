@@ -94,6 +94,22 @@ The Haskell/Miso site it replaces is described in `../HANDOFF.md`.
   refused before ImageMagick runs. The post `lab/fear` has its card at
   `assets/social/lab/fear.png`; it is in the `lab` section, not `thought`.
 
+- Progressive post body (`site-live` `Site.PostBody`): `plugins/markdown.ts`
+  renders the post as slices of top-level blocks (`plugins/slices.ts`: the
+  first 4 blocks, then 6 each; a block is balanced by token nesting, so a
+  list, a fence and the whole footnote section stay in one slice and heading
+  ids and the toc are those of the whole body). `Post.slices` replaces
+  `Post.html`; the view renders one `div.post-slice` (`display: contents`)
+  per visible slice. The Model's `postReveal` is `Complete` (generation zero,
+  so prerendering and hydration render every slice) or `Revealing { shown }`
+  (set to 1 on in-app navigation to a post). The `postReveal` subscription
+  runs only while a loaded post has slices left, restarts with
+  `pageGeneration`, and sends `ElapsedPostSliceInterval` every 60 ms
+  (`postSliceMilliseconds`); leaving the post ends it. A route with a
+  heading fragment starts `Complete`: live has no fragment scrolling at all,
+  here a hash link must find its heading. `adoptRenderedPost` reads the
+  slices back from the server markup.
+
 ## Remaining
 
 1. Image details are always known here, since a post always uses its own card;
@@ -192,6 +208,22 @@ side-by-side with the live site, a change of the reduced-motion setting
 while a page is open (neither live nor this port listens). In SwiftShader
 some popstate renders took up to 3 s, on pages without the scribble as
 well; I did not find out why.
+
+Progressive post body, in a copy beside `site-live`'s `content`, `static` and
+`shaders`: typecheck, `npm run lint`, `oxlint plugins`, build, and 301 of 301
+tests. Each new test fails when the behaviour it covers is broken: direct
+load revealing progressively (render, story and scene tests), navigation
+showing everything at once, ticks that never stop, a slice size of 5, a first
+tick with no wait. The built `thought/chaotic-pendulum/index.html` holds
+every slice.
+
+Progressive post body not checked: a real browser (hydration of the slice
+wrappers, the 60 ms cadence on screen, a hash link into a later slice, the
+reading rail and a dithered image in a slice that appears late; the dither
+mount of a late image is only tested against a fake observer), the typography
+rules that use `.prose > ...` (the wrapper `div`s sit between `.prose` and
+its blocks; first and last margins and the reveal delays were restated for
+them), Firefox and Safari.
 
 ## Commands
 

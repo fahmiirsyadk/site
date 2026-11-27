@@ -202,6 +202,31 @@ describe('without WebGL', () => {
   })
 })
 
+describe('images added after the first render', () => {
+  test('are mounted and revealed like the first ones', async () => {
+    stubContexts(null)
+    const article = mountArticle()
+    attach(article)
+    const slice = document.createElement('div')
+    slice.innerHTML = `
+      <span data-dithered-image="" class="dithered-image dithered-image-inline">
+        <img data-dithered-source="" src="/assets/images/late.webp" alt="late">
+        <canvas data-dithered-canvas="" aria-hidden="true"></canvas>
+      </span>`
+    article.append(slice)
+
+    await vi.waitFor(() => {
+      expect(rootsIn(article)).toHaveLength(3)
+      comeIntoView(rootsIn(article))
+      expect(attributesOf(article, 'data-dither-fallback')).toEqual([
+        'true',
+        'true',
+        'true',
+      ])
+    })
+  })
+})
+
 describe('with WebGL', () => {
   const mountInView = () => {
     const recording = recordingWebGl()
