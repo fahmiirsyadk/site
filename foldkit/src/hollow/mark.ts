@@ -10,6 +10,7 @@ import {
   acquireFrameLoop,
   acquireListener,
   acquireObserver,
+  waitForIdle,
 } from '../dither/browser'
 import { reducedMotionQuery } from '../dither/contract'
 import { decodeHollowMesh } from './mesh'
@@ -277,6 +278,7 @@ export const attachHollowMark = (
     }
     const canvas = element
     markStatus(canvas, 'starting')
+    yield* waitForIdle
     const moon = yield* acquireMoon
     const maybeVertices = yield* loadMesh
     if (Option.isNone(maybeVertices)) {

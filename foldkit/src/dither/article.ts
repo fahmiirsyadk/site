@@ -6,6 +6,7 @@ import { type DitheredRoot, acquireDitheredRoot } from './root'
 import { type DitherRenderer, acquireDitherRenderer } from './webgl'
 
 const reachMargin = '100% 0px'
+const mountSpacingMilliseconds = 180
 
 type MountedRoot = Readonly<{
   root: DitheredRoot
@@ -34,6 +35,10 @@ export const attachDitheredImages = (
     const scroller = document.querySelector(contentScrollSelector)
     const observed = new Set<Element>()
     const mounted = new Map<Element, MountedRoot>()
+    const waiting = new Set<Element>()
+    const mountPass: { timer: Option.Option<number> } = {
+      timer: Option.none(),
+    }
     const renderer: { current: Option.Option<Option.Option<DitherRenderer>> } =
       { current: Option.none() }
 
@@ -55,8 +60,40 @@ export const attachDitheredImages = (
       visibility.observe(element)
     }
 
+    const mountNextWaiting = (): void => {
+      mountPass.timer = Option.none()
+      const next = [...observed].find(
+        (element): element is HTMLElement =>
+          element instanceof HTMLElement && waiting.has(element),
+      )
+      if (next !== undefined) {
+        waiting.delete(next)
+        reach.unobserve(next)
+        mountRoot(next)
+      }
+      scheduleMountPass()
+    }
+
+    const scheduleMountPass = (): void => {
+      if (Option.isNone(mountPass.timer) && waiting.size > 0) {
+        mountPass.timer = Option.some(
+          window.setTimeout(mountNextWaiting, mountSpacingMilliseconds),
+        )
+      }
+    }
+
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        Option.match(mountPass.timer, {
+          onNone: () => undefined,
+          onSome: timer => window.clearTimeout(timer),
+        })
+      }),
+    )
+
     const forget = (element: Element): void => {
       observed.delete(element)
+      waiting.delete(element)
       reach.unobserve(element)
       visibility.unobserve(element)
       Option.match(Option.fromNullishOr(mounted.get(element)), {
@@ -98,15 +135,13 @@ export const attachDitheredImages = (
         new IntersectionObserver(
           entries => {
             entries.forEach(({ target, isIntersecting }) => {
-              if (
-                isIntersecting &&
-                target instanceof HTMLElement &&
-                !mounted.has(target)
-              ) {
-                reach.unobserve(target)
-                mountRoot(target)
+              if (isIntersecting && !mounted.has(target)) {
+                waiting.add(target)
+              } else {
+                waiting.delete(target)
               }
             })
+            scheduleMountPass()
           },
           { root: scroller, rootMargin: reachMargin },
         ),

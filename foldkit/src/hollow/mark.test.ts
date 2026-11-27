@@ -267,6 +267,34 @@ afterEach(() => {
 })
 
 describe('the hollow mark', () => {
+  test('loads and asks for nothing until the browser is idle', async () => {
+    reduceMotion(false)
+    const idleCallbacks: Array<IdleRequestCallback> = []
+    vi.stubGlobal('requestIdleCallback', (callback: IdleRequestCallback) =>
+      idleCallbacks.push(callback),
+    )
+    vi.stubGlobal('cancelIdleCallback', () => undefined)
+    const context = fakeWebGl()
+    serveContexts(() => context.gl)
+    const canvas = mountMark()
+    await settle()
+
+    expect(meshRequests).toEqual([])
+    expect(moons).toEqual([])
+    expect(context.calls).toEqual([])
+
+    idleCallbacks
+      .splice(0)
+      .forEach(callback =>
+        callback({ didTimeout: false, timeRemaining: () => 50 }),
+      )
+    await settle()
+    scrollIntoView(true)
+    await settle()
+
+    expect(canvas.getAttribute('data-hollow')).toBe('ready')
+  })
+
   test('shows the mark once its first frame is drawn', async () => {
     const { canvas, calls } = await startInView(false)
 

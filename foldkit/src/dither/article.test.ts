@@ -127,11 +127,19 @@ const report = (element: Element, isIntersecting: boolean): void => {
     })
 }
 
-const comeIntoView = (elements: ReadonlyArray<Element>): void => {
-  elements.forEach(element => {
-    report(element, true)
-    report(element, true)
-  })
+const mountPassMilliseconds = 180
+
+const waitForMountPasses = (count: number): Promise<void> =>
+  new Promise(resolve =>
+    setTimeout(resolve, mountPassMilliseconds * count + 40),
+  )
+
+const comeIntoView = async (
+  elements: ReadonlyArray<Element>,
+): Promise<void> => {
+  elements.forEach(element => report(element, true))
+  await waitForMountPasses(elements.length)
+  elements.forEach(element => report(element, true))
 }
 
 const finishLoading = (image: Element): void => {
@@ -188,11 +196,11 @@ const attributesOf = (
   rootsIn(article).map(root => root.getAttribute(name))
 
 describe('without WebGL', () => {
-  test('reveals every source image', () => {
+  test('reveals every source image', async () => {
     stubContexts(null)
     const article = mountArticle()
     attach(article)
-    comeIntoView(rootsIn(article))
+    await comeIntoView(rootsIn(article))
 
     expect(attributesOf(article, 'data-dither-fallback')).toEqual([
       'true',
@@ -217,23 +225,95 @@ describe('images added after the first render', () => {
 
     await vi.waitFor(() => {
       expect(rootsIn(article)).toHaveLength(3)
-      comeIntoView(rootsIn(article))
-      expect(attributesOf(article, 'data-dither-fallback')).toEqual([
-        'true',
-        'true',
-        'true',
-      ])
     })
+    await comeIntoView(rootsIn(article))
+
+    expect(attributesOf(article, 'data-dither-fallback')).toEqual([
+      'true',
+      'true',
+      'true',
+    ])
+  })
+})
+
+describe('mounting', () => {
+  test('mounts one image per pause, in page order, whichever came into reach first', async () => {
+    stubContexts(null)
+    const article = mountArticle()
+    attach(article)
+    const [cover, inline] = rootsIn(article)
+    if (cover === undefined || inline === undefined) {
+      throw new Error('roots missing')
+    }
+    report(inline, true)
+    report(cover, true)
+
+    expect(attributesOf(article, 'data-dither-fallback')).toEqual([null, null])
+
+    await waitForMountPasses(1)
+
+    expect(attributesOf(article, 'data-dither-fallback')).toEqual([
+      'true',
+      null,
+    ])
+
+    await waitForMountPasses(1)
+
+    expect(attributesOf(article, 'data-dither-fallback')).toEqual([
+      'true',
+      'true',
+    ])
+  })
+
+  test('mounts the cover on time while later slices keep arriving', async () => {
+    stubContexts(null)
+    const article = mountArticle()
+    attach(article)
+    const [cover] = rootsIn(article)
+    if (cover === undefined) {
+      throw new Error('cover missing')
+    }
+    report(cover, true)
+    const arrivals = [0, 60, 120, 180].map(
+      delay =>
+        new Promise<void>(resolve =>
+          setTimeout(() => {
+            const slice = document.createElement('p')
+            slice.textContent = 'slice'
+            article.append(slice)
+            resolve()
+          }, delay),
+        ),
+    )
+    await Promise.all(arrivals)
+    await waitForMountPasses(1)
+
+    expect(cover.getAttribute('data-dither-fallback')).toBe('true')
+  })
+
+  test('leaves an image alone that left reach before its turn', async () => {
+    stubContexts(null)
+    const article = mountArticle()
+    attach(article)
+    const [cover] = rootsIn(article)
+    if (cover === undefined) {
+      throw new Error('cover missing')
+    }
+    report(cover, true)
+    report(cover, false)
+    await waitForMountPasses(2)
+
+    expect(cover.getAttribute('data-dither-fallback')).toBeNull()
   })
 })
 
 describe('with WebGL', () => {
-  const mountInView = () => {
+  const mountInView = async () => {
     const recording = recordingWebGl()
     stubContexts(recording.gl)
     const article = mountArticle()
     attach(article)
-    comeIntoView(rootsIn(article))
+    await comeIntoView(rootsIn(article))
     return { ...recording, article }
   }
 
@@ -246,7 +326,7 @@ describe('with WebGL', () => {
     })
 
   test('covers an image that is still loading', async () => {
-    const { article } = mountInView()
+    const { article } = await mountInView()
     await ready(article)
 
     expect(attributesOf(article, 'data-dither-fallback')).toEqual([null, null])
@@ -270,7 +350,7 @@ describe('with WebGL', () => {
     vi.stubGlobal('createImageBitmap', () =>
       Promise.reject(new Error('unreadable')),
     )
-    const { article } = mountInView()
+    const { article } = await mountInView()
     const [cover] = rootsIn(article)
     finishLoading(sourceOf(cover))
 
@@ -280,7 +360,7 @@ describe('with WebGL', () => {
   })
 
   test('leaves an image that failed to load to the browser', async () => {
-    const { article } = mountInView()
+    const { article } = await mountInView()
     await ready(article)
     const [cover] = rootsIn(article)
     sourceOf(cover).dispatchEvent(new Event('error'))
@@ -291,7 +371,7 @@ describe('with WebGL', () => {
   })
 
   test('draws every image with one context and releases it on unmount', async () => {
-    const { article, calls } = mountInView()
+    const { article, calls } = await mountInView()
     await ready(article)
     expect(calls.filter(call => call === 'linkProgram')).toHaveLength(1)
 
@@ -357,7 +437,7 @@ describe('frame loop', () => {
     if (cover === undefined) {
       throw new Error('cover missing')
     }
-    comeIntoView([cover])
+    await comeIntoView([cover])
     finishLoading(sourceOf(cover))
     await vi.waitFor(() => expect(close).toHaveBeenCalled())
     const draws = () =>
@@ -445,7 +525,7 @@ describe('frame loop', () => {
     if (cover === undefined) {
       throw new Error('cover missing')
     }
-    comeIntoView([cover])
+    await comeIntoView([cover])
     report(cover, false)
     finishLoading(sourceOf(cover))
     await vi.waitFor(() => expect(close).toHaveBeenCalled())
@@ -501,12 +581,12 @@ describe('frame loop', () => {
 })
 
 describe('Bayer texture', () => {
-  test('uploads the 4x4 threshold matrix', () => {
+  test('uploads the 4x4 threshold matrix', async () => {
     const recording = recordingWebGl()
     stubContexts(recording.gl)
     const article = mountArticle()
     attach(article)
-    comeIntoView(rootsIn(article))
+    await comeIntoView(rootsIn(article))
     const upload = recording.invocations.find(
       ({ name, args }) =>
         name === 'texImage2D' && args.length === 9 && args[3] === 4,

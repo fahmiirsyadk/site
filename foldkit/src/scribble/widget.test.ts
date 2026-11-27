@@ -35,6 +35,17 @@ const reduceMotion = (reduce: boolean): void => {
 const nextTask = (): Promise<void> =>
   new Promise(resolve => setTimeout(resolve, 0))
 
+const idleCallbacks: Array<IdleRequestCallback> = []
+
+const becomeIdle = async (): Promise<void> => {
+  idleCallbacks
+    .splice(0)
+    .forEach(callback =>
+      callback({ didTimeout: false, timeRemaining: () => 50 }),
+    )
+  await nextTask()
+}
+
 let scope: Scope.Closeable
 let mounted: Fiber.Fiber<void>
 
@@ -44,7 +55,9 @@ const attach = async (container: Element): Promise<void> => {
   await nextTask()
 }
 
-const mountScribble = async (): Promise<SVGPathElement> => {
+const mountScribble = async (
+  { idle }: { idle: boolean } = { idle: true },
+): Promise<SVGPathElement> => {
   document.body.innerHTML = `
     <span data-random-scribble="true" class="thinking-scribble">
       <span class="thinking-scribble-text">thinking about</span>
@@ -57,6 +70,9 @@ const mountScribble = async (): Promise<SVGPathElement> => {
     throw new Error('scribble fixture missing')
   }
   await attach(container)
+  if (idle) {
+    await becomeIdle()
+  }
   return path
 }
 
@@ -75,7 +91,12 @@ const running = (): ReadonlyArray<FakeAnimation> =>
 
 beforeEach(() => {
   animations.length = 0
+  idleCallbacks.length = 0
   vi.restoreAllMocks()
+  vi.stubGlobal('requestIdleCallback', (callback: IdleRequestCallback) =>
+    idleCallbacks.push(callback),
+  )
+  vi.stubGlobal('cancelIdleCallback', () => undefined)
   Object.defineProperty(SVGPathElement.prototype, 'getTotalLength', {
     configurable: true,
     value: () => totalLength,
@@ -103,9 +124,22 @@ beforeEach(() => {
 
 afterEach(async () => {
   await unmount()
+  vi.unstubAllGlobals()
 })
 
 describe('the scribble', () => {
+  test('waits for the browser to be idle before it draws', async () => {
+    reduceMotion(false)
+    const path = await mountScribble({ idle: false })
+
+    expect(running()).toHaveLength(0)
+    expect(path.style.visibility).toBe('')
+
+    await becomeIdle()
+
+    expect(running()).toHaveLength(1)
+  })
+
   test('draws one of its variants around the words', async () => {
     reduceMotion(false)
     const path = await mountScribble()

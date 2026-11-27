@@ -1,5 +1,6 @@
 import { Effect, Option, Random, type Scope } from 'effect'
 
+import { waitForIdle } from '../dither/browser'
 import { reducedMotionQuery } from '../dither/contract'
 import {
   scribbleCycleMilliseconds,
@@ -67,6 +68,7 @@ export const attachScribble = (
     if (!(path instanceof SVGPathElement)) {
       return
     }
+    yield* waitForIdle
     const reduceMotion = yield* prefersReducedMotion
     const live: ScribbleLive = { maybePrevious: Option.none() }
     if (reduceMotion) {

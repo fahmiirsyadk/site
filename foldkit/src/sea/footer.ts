@@ -10,6 +10,7 @@ import {
   acquireFrameLoop,
   acquireListener,
   acquireObserver,
+  waitForIdle,
 } from '../dither/browser'
 import { reducedMotionQuery } from '../dither/contract'
 import {
@@ -39,22 +40,8 @@ const markStatus = (canvas: HTMLCanvasElement, status: SeaStatus): void => {
 
 const labInteractionAttribute = `data-${labInteractionKey}`
 const visibilityMargin = '120px'
-const idleDeadlineMilliseconds = 250
 const contextRetrySpacing = '500 millis'
 const contextRetryTimes = 40
-
-const waitForIdle = Effect.callback<void>(resume => {
-  const requestIdle: typeof window.requestIdleCallback | undefined =
-    window.requestIdleCallback
-  if (requestIdle !== undefined) {
-    const handle = window.requestIdleCallback(() => resume(Effect.void), {
-      timeout: idleDeadlineMilliseconds,
-    })
-    return Effect.sync(() => window.cancelIdleCallback(handle))
-  }
-  const frame = window.requestAnimationFrame(() => resume(Effect.void))
-  return Effect.sync(() => window.cancelAnimationFrame(frame))
-})
 
 const readLabHover = (parent: Option.Option<HTMLElement>): number =>
   Option.exists(

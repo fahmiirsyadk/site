@@ -25,6 +25,21 @@ export const acquireObserver = <Observer extends { disconnect(): void }>(
     }),
   )
 
+const idleDeadlineMilliseconds = 250
+
+export const waitForIdle = Effect.callback<void>(resume => {
+  const requestIdle: typeof window.requestIdleCallback | undefined =
+    window.requestIdleCallback
+  if (requestIdle !== undefined) {
+    const handle = window.requestIdleCallback(() => resume(Effect.void), {
+      timeout: idleDeadlineMilliseconds,
+    })
+    return Effect.sync(() => window.cancelIdleCallback(handle))
+  }
+  const frame = window.requestAnimationFrame(() => resume(Effect.void))
+  return Effect.sync(() => window.cancelAnimationFrame(frame))
+})
+
 export type FrameOutcome = 'Continue' | 'Settled'
 
 export type FrameLoop = Readonly<{
