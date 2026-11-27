@@ -1,0 +1,13 @@
+package:
+  name: site-ps
+  dependencies:
+    - effect
+    - functions
+    - integers
+    - maybe
+    - numbers
+    - prelude
+workspace:
+  packageSet:
+    registry: 82.0.1
+  extraPackages: {}
