@@ -3,6 +3,22 @@ import { describe, expect, test } from 'vitest'
 import { renderMarkdown } from './markdown.ts'
 
 describe('renderMarkdown', () => {
+  test('gives a heading named after a page landmark an id the page does not already use', () => {
+    const { html, toc } = renderMarkdown(
+      '## Sea footer\n\n## Page view\n\n## Sea canvas\n\n## Content scroll',
+    )
+
+    expect(toc.map(entry => entry.id)).toEqual([
+      'sea-footer-2',
+      'page-view-2',
+      'sea-canvas-2',
+      'content-scroll-2',
+    ])
+    expect(html).not.toMatch(
+      /id="(sea-footer|page-view|sea-canvas|content-scroll)"/u,
+    )
+  })
+
   test('wraps a dithered image in the cover markup the prose views use', () => {
     const { html } = renderMarkdown('![power](/assets/images/power.webp)')
 

@@ -2,6 +2,12 @@ import hljs from 'highlight.js'
 import MarkdownIt from 'markdown-it'
 import footnote from 'markdown-it-footnote'
 
+import {
+  contentScrollId,
+  pageViewId,
+  seaCanvasId,
+  seaFooterId,
+} from '../src/config.ts'
 import { type TocEntry } from '../src/post.ts'
 
 type Tokens = ReturnType<InstanceType<typeof MarkdownIt>['parse']>
@@ -95,6 +101,13 @@ markdown.renderer.rules.image = (tokens, index, options, environment) => {
 
 const HEADING_ID_LEVELS = new Set([2, 3, 4])
 
+const PAGE_LANDMARK_IDS: ReadonlyArray<string> = [
+  contentScrollId,
+  pageViewId,
+  seaFooterId,
+  seaCanvasId,
+]
+
 const slugifyHeading = (label: string): string => {
   const slug = label
     .normalize('NFKD')
@@ -125,7 +138,7 @@ const labelOf = (tokens: Tokens, openIndex: number): string =>
     .join('')
 
 const applyHeadings = (tokens: Tokens): Array<TocEntry> => {
-  const used = new Set<string>()
+  const used = new Set<string>(PAGE_LANDMARK_IDS)
   return tokens.flatMap((token, index) => {
     if (token.type !== 'heading_open') {
       return []
