@@ -37,8 +37,9 @@ the repository root; its handoff was the root `HANDOFF.md` at `8362444`.
   `plugins/social/fonts.conf` gives ImageMagick the fonts in `static/fonts`.
   The dev server does not serve the cards.
 
-- Sea footer (`src/sea`, ported from `site-live`): the shaders are byte
-  copies of `../../site-live/shaders/sea-*`; `simulation.ts` is
+- Sea footer (`src/sea`, ported from `site-live`): the shaders started as
+  `../../site-live/shaders/sea-*`, with live's world mode removed, since it
+  made the scene shader take seconds to link; `simulation.ts` is
   `Site.Sea`; `webgl.ts` and `footer.ts` are `Site.Widgets.Sea` with the
   parts of `Gl.hs`, `Browser.hs` and `FrameLoop.hs` it uses. Mounted by the
   `SeaFooter` Mount on `#sea-canvas` in `src/view/shell.ts`; its scope ends

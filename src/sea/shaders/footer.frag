@@ -11,21 +11,6 @@ uniform float seaIntro;
 uniform float ditherPx;
 uniform float seaColorPass;
 uniform float labHover;
-const float worldMode=0.0;
-uniform vec3 worldCamera;
-uniform vec2 worldRotation;
-uniform float worldSpeed;
-uniform vec4 worldWake0;
-uniform vec2 worldWakeDirection0;
-uniform vec4 worldWake1;
-uniform vec2 worldWakeDirection1;
-uniform vec4 worldWake2;
-uniform vec2 worldWakeDirection2;
-uniform vec4 worldWake3;
-uniform vec2 worldWakeDirection3;
-uniform vec4 worldToriiLeft;
-uniform vec4 worldToriiRight;
-uniform vec4 worldToriiCenter;
 #ifdef USE_TEXTURE_NOISE
 uniform sampler2D uNoise;
 #endif
@@ -231,64 +216,15 @@ float shorelineWarp(float x,float tm){
   float lobe=sin(x*0.31+sin(x*0.08-tm*0.04)*1.9)*0.72;
   return (broad-0.5)*1.35+(medium-0.5)*0.82+(fine-0.5)*0.24+lobe-scallop*0.95;
 }
-vec2 wakeDirection(vec2 direction){
-  float directionLength=length(direction);
-  return directionLength>1e-4?direction/directionLength:vec2(0.0,1.0);
-}
-vec4 wakeShape(vec2 p,vec4 wake,vec2 direction){
-  vec2 dir=wakeDirection(direction);
-  vec2 side=vec2(-dir.y,dir.x);
-  vec2 rel=p-wake.xy;
-  float along=dot(rel,dir);
-  float behind=max(-along,0.0);
-  float lateral=abs(dot(rel,side));
-  float reach=0.45+wake.z*2.35;
-  float rearMask=1.0-smoothstep(-0.04,0.18,along);
-  float reachMask=1.0-smoothstep(reach*0.72,reach,behind);
-  float armDistance=abs(lateral-behind*0.52);
-  float armWidth=0.065+wake.z*0.025+behind*0.012;
-  float arms=exp(-pow(armDistance/armWidth,2.0));
-  float centerWidth=0.10+behind*0.16;
-  float transverse=exp(-pow(lateral/centerWidth,2.0))*0.42;
-  return vec4(arms,transverse,behind,rearMask*reachMask);
-}
-float wakeWave(vec2 p,vec4 wake,vec2 direction){
-  float life=exp(-wake.z*0.82)*wake.w;
-  vec4 shape=wakeShape(p,wake,direction);
-  float armWave=sin(shape.z*17.0-wake.z*6.2);
-  float transverseWave=sin(shape.z*10.0-wake.z*4.5);
-  return (shape.x*armWave+shape.y*transverseWave)*shape.w*life;
-}
-float wakeField(vec2 p){
-  return wakeWave(p,worldWake0,worldWakeDirection0)
-    +wakeWave(p,worldWake1,worldWakeDirection1)
-    +wakeWave(p,worldWake2,worldWakeDirection2)
-    +wakeWave(p,worldWake3,worldWakeDirection3);
-}
-float wakeFoam(vec2 p){
-  vec4 wakes[4]=vec4[4](worldWake0,worldWake1,worldWake2,worldWake3);
-  vec2 directions[4]=vec2[4](worldWakeDirection0,worldWakeDirection1,worldWakeDirection2,worldWakeDirection3);
-  float foamValue=0.0;
-  for(int index=0;index<4;index++){
-    vec4 wake=wakes[index];
-    float life=exp(-wake.z*0.55)*wake.w;
-    vec4 shape=wakeShape(p,wake,directions[index]);
-    float brokenArms=smoothstep(0.28,0.92,shape.x)*(0.58+0.42*n(p*3.7+wake.z));
-    foamValue=max(foamValue,brokenArms*shape.w*life);
-  }
-  return foamValue;
-}
 float surfaceHeight(vec2 p,float tm){
-  vec3 sh=shoalParams(mix(depthAt(p.y),H_DEEP,worldMode));
+  vec3 sh=shoalParams(depthAt(p.y));
   float base=clamp(wave(p*0.65,tm,sh)*WAVE_K*0.28,-0.34,0.52);
   vec4 breaker=breakerState(p.x,tm);
   float ridgeLife=smoothstep(0.08,0.22,breaker.x)*(1.0-smoothstep(0.56,0.76,breaker.x));
   float ridgeStrength=clamp((breaker.w-0.12)/1.38,0.0,1.0);
   float ridgeDistance=(p.y-breaker.y)/mix(0.18,0.42,ridgeStrength);
-  float ridge=exp(-ridgeDistance*ridgeDistance)*BREAKER_HEIGHT*ridgeLife*breaker.w*(1.0-worldMode);
-  float wake=worldMode*wakeField(p)*mix(0.08,0.24,clamp(worldSpeed/6.2,0.0,1.0));
-  float distantWaves=1.0-smoothstep(45.0,220.0,length(p-worldCamera.xz));
-  return (base+ridge+wake)*mix(1.0,distantWaves,worldMode);
+  float ridge=exp(-ridgeDistance*ridgeDistance)*BREAKER_HEIGHT*ridgeLife*breaker.w;
+  return base+ridge;
 }
 vec3 surfaceNormal(vec2 p,float tm){
   vec2 e=vec2(0.018,0.0);
@@ -326,19 +262,11 @@ void main(){
   // All apparent size changes come from perspective as the camera advances.
   float cameraT=smoothstep(0.0,1.0,clamp(seaIntro,0.0,1.0));
   vec3 footerCamera=vec3(0.0,1.8,mix(-45.0,-7.5,cameraT));
-  vec3 ro=mix(footerCamera,worldCamera,worldMode);
+  vec3 ro=footerCamera;
   vec3 cameraRay=normalize(vec3(uv,1.6));
   vec3 footerRay=rotX(0.05)*cameraRay;
-  vec3 worldForward=normalize(vec3(
-    -sin(worldRotation.x)*cos(worldRotation.y),
-    sin(worldRotation.y),
-    cos(worldRotation.x)*cos(worldRotation.y)
-  ));
-  vec3 worldRight=normalize(vec3(cos(worldRotation.x),0.0,sin(worldRotation.x)));
-  vec3 worldUp=normalize(cross(worldForward,worldRight));
-  vec3 worldRay=normalize(worldForward*1.6+worldRight*uv.x+worldUp*uv.y);
-  vec3 rd=normalize(mix(footerRay,worldRay,worldMode));
-  float isSky=step(mix(0.26,0.0,worldMode),rd.y);
+  vec3 rd=normalize(footerRay);
+  float isSky=step(0.26,rd.y);
   float time=t*0.85;
   float D=uiDark;
   // Keep the transparent sky in lockstep with the CSS surfaces. The WebGL
@@ -361,15 +289,14 @@ void main(){
   int surface=-1;
   float surfaceDistance=0.0;
   vec3 seaOnly=vec3(0.95,0.22,0.30);
-  if(isSky<0.5||worldMode>0.5){
+  if(isSky<0.5){
     float th=-1.0;
     vec3 cubePos=vec3(0.0);
     mat3 cubeRot=mat3(1.0);
     float size=1.0;
-    if(worldMode<0.5){
     vec2 cubeDrift=vec2(sin(time*0.18)*0.32+sin(time*0.07+1.3)*0.10,cos(time*0.14)*0.18+sin(time*0.05)*0.08);
     vec2 cubeXZ=vec2(0.0,13.2)+cubeDrift+cubeOff;
-    vec3 cubeSh=shoalParams(mix(depthAt(cubeXZ.y),H_DEEP,worldMode));
+    vec3 cubeSh=shoalParams(depthAt(cubeXZ.y));
     float wCube = wave(cubeXZ*0.65,time,cubeSh);
     float waterAtCube=surfaceHeight(cubeXZ,time);
     float perspZ=clamp((cubeXZ.y-4.0)/12.0,0.0,1.0);
@@ -386,32 +313,14 @@ void main(){
     float tiltX=clamp(cubeVel.y*0.10,-0.20,0.20)*mix(0.2,1.0,seaDepth);
     float waveTilt=bobY*0.8*seaDepth;
     cubeRot=rotY(ang)*rotX(0.14+sin(time*0.8)*0.06*seaDepth+waveTilt+tiltX)*rotZ(0.09+cos(time*0.6)*0.04*seaDepth+tiltZ);
-    }
     vec3 hit=ro+rd*1e-3;
     if(rd.y<-0.001){
       th=-ro.y/rd.y;
       hit=ro+rd*th;
-      if(worldMode>0.5){
-        float nearDistance=max(0.0,(1.6-ro.y)/rd.y);
-        float farDistance=min(500.0,(-1.6-ro.y)/rd.y);
-        for(int i=0;i<12;i++){
-          float middleDistance=(nearDistance+farDistance)*0.5;
-          vec3 samplePoint=ro+rd*middleDistance;
-          float aboveSurface=samplePoint.y-surfaceHeight(samplePoint.xz,time);
-          if(aboveSurface>0.0){
-            nearDistance=middleDistance;
-          }else{
-            farDistance=middleDistance;
-          }
-        }
-        th=(nearDistance+farDistance)*0.5;
+      for(int i=0;i<3;i++){
+        float waterY=surfaceHeight(hit.xz,time);
+        th=(waterY-ro.y)/rd.y;
         hit=ro+rd*th;
-      }else{
-        for(int i=0;i<3;i++){
-          float waterY=surfaceHeight(hit.xz,time);
-          th=(waterY-ro.y)/rd.y;
-          hit=ro+rd*th;
-        }
       }
     }
     float seaClip=(th>0.0)?th:1e9;
@@ -420,7 +329,7 @@ void main(){
     float breakerDistance=0.0;
     float collapse=0.0;
     if(rd.y<-0.001){
-    float waterDepth=mix(depthAt(p.y),H_DEEP,worldMode);
+    float waterDepth=depthAt(p.y);
     vec3 sh=shoalParams(waterDepth);
     float wSea = wave(p*0.65,time,sh);
     float seaSurf=wSea*WAVE_K;
@@ -437,10 +346,10 @@ void main(){
     float shoreZ=SHORE_PARAM+shoreWarp-runup*RUNUP_EXTENT+seaSurf*0.14;
     dist=p.y-shoreZ;
     float edgeWidth=mix(0.025+0.018*sh.x,0.012,D);
-    seaCov=mix(smoothstep(-edgeWidth,edgeWidth,dist),1.0,worldMode);
-    isSea=mix(step(0.0,dist),1.0,worldMode);
+    seaCov=smoothstep(-edgeWidth,edgeWidth,dist);
+    isSea=step(0.0,dist);
     float maxRunupZ=SHORE_PARAM+shoreWarp-amp*RUNUP_EXTENT*0.74;
-    wetSand=(1.0-worldMode)*(1.0-seaCov)*smoothstep(maxRunupZ-0.06,maxRunupZ+0.04,p.y)*(1.0-smoothstep(shoreZ-0.04,shoreZ+0.04,p.y));
+    wetSand=(1.0-seaCov)*smoothstep(maxRunupZ-0.06,maxRunupZ+0.04,p.y)*(1.0-smoothstep(shoreZ-0.04,shoreZ+0.04,p.y));
     float wetPattern=fbm(vec2(p.x*0.56+time*0.025,p.y*1.75-time*0.04));
     wetFragments=smoothstep(0.34,0.70,wetPattern+0.18*n(vec2(p.x*1.4,p.y*2.2)));
     breakerDistance=p.y-breakerZ;
@@ -469,23 +378,19 @@ void main(){
     float impactFoam=max(crestFoam,plungingFace*0.52);
     float movingFoam=max(brokenWater*0.78,leadingFoam*0.82);
     float residualFoam=max(backwashPatches*0.72,foamTrail*0.42);
-    foam=mix(clamp(max(impactFoam,max(movingFoam,residualFoam)),0.0,1.0),wakeFoam(p),worldMode);
+    foam=clamp(max(impactFoam,max(movingFoam,residualFoam)),0.0,1.0);
     float shoreFoamCoverage=clamp(max(impactFoam*0.94,max(movingFoam*0.72,residualFoam*0.56)),0.0,0.96);
-    foamCoverage=mix(shoreFoamCoverage,foam*0.98,worldMode);
+    foamCoverage=shoreFoamCoverage;
     float frothGrain=n(p*vec2(5.0,9.0)+vec2(time*0.21,-time*0.34))*0.62+n(p*vec2(13.0,22.0)-vec2(time*0.17,time*0.12))*0.38;
     float frothThreshold=mix(0.30+frothGrain*0.12,0.08+frothGrain*0.40,D);
     float frothSolid=smoothstep(frothThreshold-0.05,frothThreshold+0.05,foam);
-    foamLace=(1.0-worldMode)*foam*(1.0-frothSolid);
-    foamCoverage=mix(min(foamCoverage,frothSolid*0.96),foamCoverage,worldMode);
-    foam=mix(frothSolid,foam,worldMode);
+    foamLace=foam*(1.0-frothSolid);
+    foamCoverage=min(foamCoverage,frothSolid*0.96);
+    foam=frothSolid;
     float depthTint=clamp(dist*0.42,0.,3.);
     seaOnly=mix(vec3(1.0,0.38,0.48),vec3(0.97,0.22,0.33),smoothstep(0.0,0.7,depthTint));
     seaOnly=mix(seaOnly,vec3(0.82,0.11,0.19),smoothstep(0.7,2.1,depthTint));
     }
-    float tN=1e9;
-    float tF=-1e9;
-    bool hitCubeV=false;
-    if(worldMode<0.5){
     vec3 roC=transpose(cubeRot)*(ro-cubePos);
     vec3 rdC=transpose(cubeRot)*rd;
     vec3 b=vec3(size);
@@ -494,13 +399,12 @@ void main(){
     vec3 t2=(b-roC)*m;
     vec3 tmin2=min(t1,t2);
     vec3 tmax2=max(t1,t2);
-    tN=max(max(tmin2.x,tmin2.y),tmin2.z);
-    tF=min(min(tmax2.x,tmax2.y),tmax2.z);
-    hitCubeV=(tN<tF&&tF>0.0&&tN>0.0&&tN<seaClip);
-    }
-    vec4 tor0=mix(vec4(-10.8,26.2,1.0,0.62),worldToriiLeft,worldMode);
-    vec4 tor1=mix(vec4(10.8,26.2,1.0,-0.58),worldToriiRight,worldMode);
-    vec4 tor2=mix(vec4(0.0,35.0,TOR2_SC,0.04),worldToriiCenter,worldMode);
+    float tN=max(max(tmin2.x,tmin2.y),tmin2.z);
+    float tF=min(min(tmax2.x,tmax2.y),tmax2.z);
+    bool hitCubeV=(tN<tF&&tF>0.0&&tN>0.0&&tN<seaClip);
+    vec4 tor0=vec4(-10.8,26.2,1.0,0.62);
+    vec4 tor1=vec4(10.8,26.2,1.0,-0.58);
+    vec4 tor2=vec4(0.0,35.0,TOR2_SC,0.04);
     vec2 tor0XZ=tor0.xy;
     vec2 tor1XZ=tor1.xy;
     vec2 tor2XZ=tor2.xy;
@@ -583,7 +487,7 @@ void main(){
       col=base*(0.48+top*0.42);
       col+=vec3(0.78,0.22,0.14)*side*0.28;
       col+=vec3(0.88,0.42,0.32)*fres*0.36;
-      float wetLine=ch.y-mix(wTw,surfaceHeight(ch.xz,time),worldMode);
+      float wetLine=ch.y-wTw;
       float subm=1.0-smoothstep(-0.02,0.04,wetLine);
       col=mix(col,col*0.82+vec3(0.07,0.02,0.02),subm*0.42);
       col+=exp(-abs(wetLine)*80.0)*0.09*vec3(0.98,0.55,0.42);
@@ -598,7 +502,7 @@ void main(){
       vec3 sand=mix(vec3(1.0),pageBg*1.02,D);
       sand+=(fbm(p*11.0)-0.5)*0.008;
       if(seaCov>0.001){
-        float depth=mix(clamp(dist*0.42,0.,3.),2.2,worldMode);
+        float depth=clamp(dist*0.42,0.,3.);
         vec3 seaShallow=vec3(0.99,0.28,0.36);
         vec3 seaMid=vec3(0.93,0.16,0.26);
         vec3 seaDeep=vec3(0.80,0.10,0.18);
@@ -621,38 +525,13 @@ void main(){
         float sdSea0=cloudDensity(seaC0,time,cloudQ);
         float sdSea1=cloudDensity(seaC1,time+4.5,cloudQ);
         float cMix=max(sdSea0,sdSea1);
-        float openW=mix(smoothstep(0.08,1.4,dist*0.42),1.0,worldMode);
+        float openW=smoothstep(0.08,1.4,dist*0.42);
         float cMix2=cMix*cMix;
         float cSh=smoothstep(0.42,0.92,cMix)*(0.42+0.58*cMix2)*openW;
         float cRf=max(smoothstep(0.32,0.62,cMix)*(1.0-cSh*0.75),0.0)*openW;
         col*=mix(vec3(1.0),vec3(0.72,0.58,0.62),cSh*0.62);
         col+=cRf*vec3(0.08+0.04*cMix,0.05+0.03*cMix,0.06+0.03*cMix);
         vec3 seaN=surfaceNormal(p,time);
-        if(worldMode>0.5){
-          vec2 postOffset=vec2(0.52,0.0);
-          vec2 post0=(tor0Rot*vec3(postOffset.x*tor0.z,0.0,0.0)).xz;
-          vec2 post1=(tor1Rot*vec3(postOffset.x*tor1.z,0.0,0.0)).xz;
-          vec2 post2=(tor2Rot*vec3(postOffset.x*tor2.z,0.0,0.0)).xz;
-          float contactDistance=min(
-            min(length(p-tor0XZ-post0),length(p-tor0XZ+post0)),
-            min(min(length(p-tor1XZ-post1),length(p-tor1XZ+post1)),
-                min(length(p-tor2XZ-post2),length(p-tor2XZ+post2))));
-          float contactRipple=pow(0.5+0.5*sin(contactDistance*19.0-time*2.2),8.0)
-            *exp(-contactDistance*2.8)*smoothstep(0.04,0.14,contactDistance);
-          col=mix(col,vec3(1.0,0.72,0.72),contactRipple*0.35);
-          vec3 reflectedRay=reflect(rd,seaN);
-          if(reflectedRay.y>0.02&&th<100.0){
-            vec3 reflectionOrigin=hit+seaN*0.025;
-            float reflection0=rayToriiTSc(reflectionOrigin,reflectedRay,tor0Pos,tor0Rot,tor0.z);
-            float reflection1=rayToriiTSc(reflectionOrigin,reflectedRay,tor1Pos,tor1Rot,tor1.z);
-            float reflection2=rayToriiTSc(reflectionOrigin,reflectedRay,tor2Pos,tor2Rot,tor2.z);
-            float reflectedLeft=step(0.0,reflection0)*(1.0-smoothstep(2.0,8.0,length(p-tor0XZ)));
-            float reflectedRight=step(0.0,reflection1)*(1.0-smoothstep(2.0,8.0,length(p-tor1XZ)));
-            float reflectedCenter=step(0.0,reflection2)*(1.0-smoothstep(3.0,10.0,length(p-tor2XZ)));
-            float reflectedGate=max(reflectedLeft,max(reflectedRight,reflectedCenter));
-            col=mix(col,vec3(0.32,0.035,0.025),reflectedGate*0.16*(1.0-smoothstep(65.0,100.0,th)));
-          }
-        }
         float nearRipple=1.0-smoothstep(0.0,1.5,depth);
         seaN=normalize(seaN+vec3(n(p*6.3+time*0.25)-0.5,0.0,n(p*5.1-time*0.2)-0.5)*0.45*nearRipple);
         vec3 Hsun=Lsun+(-rd);
@@ -666,11 +545,11 @@ void main(){
         float Dggx=ggxD(NdotH,rough);
         float Gggx=ggxG(NdotV,NdotL,rough);
         float Fggx=ggxF0(NdotH,NdotV,NdotL,f0);
-        float specGlint=Dggx*Gggx*Fggx*0.9*mix(smoothstep(0.0,0.55,dist),1.0,worldMode);
+        float specGlint=Dggx*Gggx*Fggx*0.9*smoothstep(0.0,0.55,dist);
         col+=specGlint*vec3(1.0,0.92,0.88);
         float shade=clamp(0.58+0.34*NdotL+0.18*specGlint,0.45,1.0);
         float seaDensity=mix(0.55,0.92,smoothstep(0.0,2.4,depth))*shade;
-        float faceShade=smoothstep(-0.72,-0.06,breakerDistance)*(1.0-smoothstep(0.10,0.34,breakerDistance))*collapse*(1.0-worldMode);
+        float faceShade=smoothstep(-0.72,-0.06,breakerDistance)*(1.0-smoothstep(0.10,0.34,breakerDistance))*collapse;
         sea=mix(sea,vec3(0.42,0.025,0.065),faceShade*0.76);
         col=mix(col,sea,faceShade*0.72);
         coverage=seaCov*seaDensity;
@@ -691,17 +570,11 @@ void main(){
       }
     }
   }
-  float footerCloudH=-uv.y;
-  float worldCloudH=rd.y;
-  float cloudH=mix(footerCloudH,worldCloudH,worldMode);
-  float openSky=surface==-1?1.0:0.0;
+  float cloudH=-uv.y;
   float cloudBand=smoothstep(0.0,0.018,cloudH)*(1.0-smoothstep(0.055,0.20,cloudH));
-  cloudBand*=mix(1.0,openSky,worldMode);
   if(cloudBand>0.0){
     float cq=clamp(cloudQ,0.2,1.0);
-    vec2 footerCloudPosition=vec2(uv.x*7.5,cloudH*22.0);
-    vec2 worldCloudPosition=vec2(atan(rd.x,rd.z)*4.8,worldCloudH*22.0);
-    vec2 scBase=mix(footerCloudPosition,worldCloudPosition,worldMode);
+    vec2 scBase=vec2(uv.x*7.5,cloudH*22.0);
     vec2 cd0UV=scBase+vec2(time*0.055,-time*0.02);
     vec2 cd1UV=scBase*0.92+vec2(-time*0.048,time*0.015);
     vec2 cd2UV=scBase*0.84+vec2(time*0.034,time*0.011);
@@ -754,23 +627,12 @@ void main(){
     }
   }
   if(surface==0){
-    float horizonAngle=atan(rd.x,rd.z);
-    float horizonGrain=n(vec2(horizonAngle*7.0,19.4))-0.5;
-    float horizonSwell=sin(horizonAngle*11.0+time*0.22)*0.5+sin(horizonAngle*23.0-time*0.13)*0.25;
-    float horizonOffset=(horizonGrain+horizonSwell)*0.0045*worldMode;
-    float horizonFade=1.0-smoothstep(-0.055+horizonOffset,0.006+horizonOffset,rd.y);
-    float worldHorizonFade=1.0-smoothstep(-0.018+horizonOffset,0.002+horizonOffset,rd.y);
-    coverage=clamp(coverage*mix(horizonFade,worldHorizonFade,worldMode),0.0,1.0);
-  }
-  if(worldMode>0.5&&(surface==0||surface==2)){
-    float sceneDistance=surfaceDistance;
-    float atmosphere=1.0-exp(-sceneDistance*0.004);
-    col=mix(col,mix(vec3(0.960784),vec3(0.039216),D),atmosphere*0.55);
-    coverage*=1.0-smoothstep(80.0,480.0,sceneDistance);
+    float horizonFade=1.0-smoothstep(-0.055,0.006,rd.y);
+    coverage=clamp(coverage*horizonFade,0.0,1.0);
   }
   // Distant water is lost in haze at the start and comes into view as the
   // camera approaches. Depth, rather than screen position, controls reveal.
-  float fogDensity=0.075*(1.0-cameraT)/max(cameraT,0.15)*(1.0-worldMode);
+  float fogDensity=0.075*(1.0-cameraT)/max(cameraT,0.15);
   float viewDistance=surface<0?100.0:surfaceDistance;
   coverage*=exp(-fogDensity*viewDistance);
   if(seaColorPass>0.5){
