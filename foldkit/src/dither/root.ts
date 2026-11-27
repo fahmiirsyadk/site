@@ -62,8 +62,12 @@ const showSource = (element: HTMLElement): void => {
 }
 
 const showCanvas = (element: HTMLElement): void => {
-  element.removeAttribute(fallbackAttribute)
-  element.setAttribute(readyAttribute, 'true')
+  if (element.hasAttribute(fallbackAttribute)) {
+    element.removeAttribute(fallbackAttribute)
+  }
+  if (!element.hasAttribute(readyAttribute)) {
+    element.setAttribute(readyAttribute, 'true')
+  }
 }
 
 const measureGrid = (element: HTMLElement): Option.Option<DitherGrid> => {

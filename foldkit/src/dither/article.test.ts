@@ -494,6 +494,23 @@ describe('frame loop', () => {
     expect(frames.pending()).toBe(0)
   })
 
+  test('marks the image ready once, not on every frame', async () => {
+    const frames = driveFrames()
+    setReducedMotion(false)
+    const { cover } = await mountLoaded()
+    const readyWrites: Array<MutationRecord> = []
+    const watcher = new MutationObserver(records => {
+      readyWrites.push(...records)
+    })
+    watcher.observe(cover, { attributeFilter: ['data-dither-ready'] })
+    play(frames, 0, 1000)
+    await Promise.resolve()
+    watcher.disconnect()
+
+    expect(cover.getAttribute('data-dither-ready')).toBe('true')
+    expect(readyWrites).toHaveLength(1)
+  })
+
   test('skips frames less than 50 ms after the last drawn one', async () => {
     const frames = driveFrames()
     setReducedMotion(false)
