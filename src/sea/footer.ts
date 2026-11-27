@@ -13,6 +13,7 @@ import {
   waitForIdle,
 } from '../dither/browser'
 import { reducedMotionQuery } from '../dither/contract'
+import { waitForHollowSetup } from '../hollow/mark'
 import {
   type PointerKind,
   type RenderLayout,
@@ -42,6 +43,7 @@ const labInteractionAttribute = `data-${labInteractionKey}`
 const visibilityMargin = '120px'
 const contextRetrySpacing = '500 millis'
 const contextRetryTimes = 40
+const hollowSetupWaitLimit = '3 seconds'
 
 const readLabHover = (parent: Option.Option<HTMLElement>): number =>
   Option.exists(
@@ -265,6 +267,7 @@ export const attachSeaFooter = (
     const canvas = element
     markStatus(canvas, 'starting')
     yield* waitForIdle
+    yield* waitForHollowSetup.pipe(Effect.timeoutOption(hollowSetupWaitLimit))
     const maybeGl = yield* Effect.option(acquireContextWithRetry(canvas))
     if (Option.isNone(maybeGl)) {
       markStatus(canvas, 'failed')

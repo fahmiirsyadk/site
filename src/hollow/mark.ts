@@ -1,6 +1,7 @@
 import { Effect, FiberHandle, Option, Schedule, type Scope } from 'effect'
 
 import {
+  hollowMarkClass,
   hollowMeshPath,
   labInteractionHovered,
   labInteractionKey,
@@ -34,6 +35,25 @@ import {
 export const hollowStateAttribute = 'data-hollow'
 export const hollowDraggingAttribute = 'data-dragging'
 export const moonTexturePath = '/assets/images/lroc-color-1k.webp'
+
+const isHollowStarting = (canvas: Element): boolean =>
+  canvas.getAttribute(hollowStateAttribute) === 'starting'
+
+export const waitForHollowSetup = Effect.callback<void>(resume => {
+  const canvas = document.querySelector(`.${hollowMarkClass}`)
+  if (canvas === null || !isHollowStarting(canvas)) {
+    resume(Effect.void)
+    return
+  }
+  const observer = new MutationObserver(() => {
+    if (!isHollowStarting(canvas)) {
+      observer.disconnect()
+      resume(Effect.void)
+    }
+  })
+  observer.observe(canvas, { attributeFilter: [hollowStateAttribute] })
+  return Effect.sync(() => observer.disconnect())
+})
 
 export type HollowStatus = 'starting' | 'retrying' | 'ready' | 'lost' | 'failed'
 
