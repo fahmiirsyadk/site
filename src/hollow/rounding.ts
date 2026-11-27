@@ -1,11 +1,6 @@
-export const roundHalfEven = (value: number): number => {
-  const floor = Math.floor(value)
-  const fraction = value - floor
-  if (fraction > 0.5) {
-    return floor + 1
-  }
-  if (fraction < 0.5) {
-    return floor
-  }
-  return floor % 2 === 0 ? floor : floor + 1
-}
+import * as Rounding from '../../ps/output/Site.Hollow.Rounding/index.js'
+
+// Implementasinya ditulis di PureScript (ps/src/Site/Hollow/Rounding.purs). Anotasi di
+// bawah adalah kontraknya: tsc menolak bila tipe hasil generator
+// (ps/output/*/index.d.ts) tidak cocok dengan API yang dipakai modul lain.
+export const roundHalfEven: (value: number) => number = Rounding.roundHalfEven

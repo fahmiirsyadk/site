@@ -1,7 +1,7 @@
 import { Option, Schema } from 'effect'
 import { defineTaggedUnion } from 'foldkit/schema'
 
-import { siteName, socialDirectory } from './config.ts'
+import * as PostPs from '../ps/output/Site.Post/index.js'
 
 export const Section = Schema.Literals(['thought', 'lab'])
 export type Section = typeof Section.Type
@@ -39,30 +39,26 @@ export const Post = Schema.Struct({
 })
 export type Post = typeof Post.Type
 
-export const socialCardPath = ({
-  section,
-  slug,
-}: Pick<PostSummary, 'section' | 'slug'>): string =>
-  `${socialDirectory}/${section}/${slug}.png`
+// Implementasinya ditulis di PureScript (ps/src/Site/Post.purs). Anotasi di bawah
+// adalah kontraknya: tsc menolak bila tipe hasil generator (ps/output/*/index.d.ts)
+// tidak cocok dengan API yang dipakai modul lain.
+export const socialCardPath: (
+  post: Pick<PostSummary, 'section' | 'slug'>,
+) => string = PostPs.socialCardPath
 
-export const socialCardAlt = ({ title }: Pick<PostSummary, 'title'>): string =>
-  `${title} — ${siteName}`
+export const socialCardAlt: (post: Pick<PostSummary, 'title'>) => string =
+  PostPs.socialCardAlt
 
-const publishedAt = (post: PostSummary): number => Date.parse(post.date)
+export const oldestFirst: (left: PostSummary, right: PostSummary) => number =
+  PostPs.oldestFirst
 
-export const oldestFirst = (left: PostSummary, right: PostSummary): number =>
-  publishedAt(left) - publishedAt(right)
+export const newestFirst: (left: PostSummary, right: PostSummary) => number =
+  PostPs.newestFirst
 
-export const newestFirst = (left: PostSummary, right: PostSummary): number =>
-  oldestFirst(right, left)
-
-export const firstPresent = (
+export const firstPresent: (
   candidates: ReadonlyArray<Option.Option<string>>,
   fallback: string,
-): string =>
-  candidates
-    .map(candidate => Option.getOrElse(candidate, () => ''))
-    .find(value => value !== '') ?? fallback
+) => string = PostPs.firstPresent
 
 export const CopyStatus = defineTaggedUnion({
   NotCopied: {},
@@ -82,32 +78,17 @@ export const PostReveal = defineTaggedUnion({
 })
 export type PostReveal = typeof PostReveal.Type
 
-export const visibleSlices = (
+export const visibleSlices: (
   reveal: PostReveal,
   slices: ReadonlyArray<string>,
-): ReadonlyArray<string> =>
-  PostReveal.match(reveal, {
-    Complete: () => slices,
-    Revealing: ({ shown }) => slices.slice(0, shown),
-  })
+) => ReadonlyArray<string> = PostPs.visibleSlices
 
-export const isRevealPending = (
+export const isRevealPending: (
   reveal: PostReveal,
   slices: ReadonlyArray<string>,
-): boolean =>
-  PostReveal.match(reveal, {
-    Complete: () => false,
-    Revealing: ({ shown }) => shown < slices.length,
-  })
+) => boolean = PostPs.isRevealPending
 
-export const revealNextSlice = (
+export const revealNextSlice: (
   reveal: PostReveal,
   slices: ReadonlyArray<string>,
-): PostReveal =>
-  PostReveal.match<PostReveal>(reveal, {
-    Complete: () => PostReveal.Complete(),
-    Revealing: ({ shown }) =>
-      shown + 1 < slices.length
-        ? PostReveal.Revealing({ shown: shown + 1 })
-        : PostReveal.Complete(),
-  })
+) => PostReveal = PostPs.revealNextSlice

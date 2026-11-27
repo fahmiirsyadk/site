@@ -1,5 +1,7 @@
 import { Option } from 'effect'
 
+import * as Layout from '../../ps/output/Site.Dither.Layout/index.js'
+
 export type Ink = Readonly<{ red: number; green: number; blue: number }>
 
 export type DitherBox = Readonly<{
@@ -24,85 +26,30 @@ export type Crop = Readonly<{
   height: number
 }>
 
-export const fallbackInk: Ink = { red: 1, green: 75 / 255, blue: 38 / 255 }
+// Implementasinya ditulis di PureScript (ps/src/Site/Dither/Layout.purs). Anotasi di
+// bawah adalah kontraknya: tsc menolak bila tipe hasil generator
+// (ps/output/*/index.d.ts) tidak cocok dengan API yang dipakai modul lain.
+export const fallbackInk: Ink = Layout.fallbackInk
 
-const revealDurationMilliseconds = 900
+export const parseInk: (value: string) => Option.Option<Ink> = Layout.parseInk
 
-const frameIntervalMilliseconds = 50
+export const inkFromProperty: (value: string) => Ink = Layout.inkFromProperty
 
-const minimumPixelRatio = 1
+export const ditherGrid: (box: DitherBox) => DitherGrid = Layout.ditherGrid
 
-const maximumPixelRatio = 2
+export const isSameGrid: (left: DitherGrid, right: DitherGrid) => boolean =
+  Layout.isSameGrid
 
-const channelAt = (hex: string, start: number): number =>
-  parseInt(hex.slice(start, start + 2), 16) / 255
+export const coverCrop: (source: SourceSize, grid: DitherGrid) => Crop =
+  Layout.coverCrop
 
-export const parseInk = (value: string): Option.Option<Ink> => {
-  const trimmed = value.trim()
-  const digits = trimmed.startsWith('#') ? trimmed.slice(1) : trimmed
-  const expanded =
-    digits.length === 3
-      ? [...digits].map(digit => digit + digit).join('')
-      : digits
-  if (!/^[0-9a-f]{6}$/i.test(expanded)) {
-    return Option.none()
-  }
-  return Option.some({
-    red: channelAt(expanded, 0),
-    green: channelAt(expanded, 2),
-    blue: channelAt(expanded, 4),
-  })
-}
-
-export const inkFromProperty = (value: string): Ink =>
-  Option.getOrElse(parseInk(value), () => fallbackInk)
-
-export const ditherGrid = (box: DitherBox): DitherGrid => {
-  const ratio = Math.min(
-    maximumPixelRatio,
-    Math.max(minimumPixelRatio, box.devicePixelRatio),
-  )
-  return {
-    columns: Math.max(1, Math.round(box.width * ratio)),
-    rows: Math.max(1, Math.round(box.height * ratio)),
-    cssWidth: Math.round(box.width),
-    cssHeight: Math.round(box.height),
-  }
-}
-
-export const isSameGrid = (left: DitherGrid, right: DitherGrid): boolean =>
-  left.columns === right.columns &&
-  left.rows === right.rows &&
-  left.cssWidth === right.cssWidth
-
-export const coverCrop = (source: SourceSize, grid: DitherGrid): Crop => {
-  const scale = Math.min(source.width / grid.columns, source.height / grid.rows)
-  const width = grid.columns * scale
-  const height = grid.rows * scale
-  return {
-    x: (source.width - width) / 2,
-    y: (source.height - height) / 2,
-    width,
-    height,
-  }
-}
-
-export const revealProgress = (
+export const revealProgress: (
   maybeStarted: Option.Option<number>,
   timestamp: number,
-): number =>
-  Option.match(maybeStarted, {
-    onNone: () => 0,
-    onSome: started =>
-      Math.min(
-        1,
-        Math.max(0, timestamp - started) / revealDurationMilliseconds,
-      ),
-  })
+) => number = Layout.revealProgress
 
-export const shouldDrawFrame = (
+export const shouldDrawFrame: (
   reduceMotion: boolean,
   timestamp: number,
   previousTimestamp: number,
-): boolean =>
-  reduceMotion || timestamp - previousTimestamp >= frameIntervalMilliseconds
+) => boolean = Layout.shouldDrawFrame

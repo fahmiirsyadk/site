@@ -343,6 +343,11 @@ function toTS(t: Ty, ctx: Ctx): string {
         case `${BINDING}.Promise`: return `globalThis.Promise<${a(0)}>`
         case `${BINDING}.Schedule`: return `$Schedule.Schedule<any>`
         case `${BINDING}.Option.Option`: return `$Option.Option<${a(0)}>`
+        case "Data.Array.NonEmpty.Internal.NonEmptyArray": {
+          // runtime plain array dengan minimal satu elemen: `readonly [A, ...A[]]` (= Array.NonEmptyReadonlyArray)
+          const t = a(0)
+          return `readonly [${t}, ...${/^[\w.]+$/.test(t) ? `${t}[]` : `Array<${t}>`}]`
+        }
         case `${BINDING}.TaggedUnion.TaggedUnion`: {
           // runtime `{ _tag, ...fields }` = bentuk Schema.TaggedStruct / defineTaggedUnion Foldkit
           const tg = ref(ctx, BINDING, "Tagged")
