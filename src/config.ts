@@ -17,7 +17,7 @@ export const emailAddress = 'hello@faah.me'
 export const githubUsername = 'fahmiirsyadk'
 export const githubProfileUrl = `https://github.com/${githubUsername}`
 export const githubAvatarUrl =
-  'https://avatars.githubusercontent.com/u/17546686?v=4'
+  'https://avatars.githubusercontent.com/u/17546686?v=4&s=64'
 export const githubDisplayName = 'fa-h'
 export const githubLocation = 'Indonesia'
 

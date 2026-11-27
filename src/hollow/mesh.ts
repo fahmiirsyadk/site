@@ -93,29 +93,24 @@ export const decodeHollowMesh = (
   if (bytes.length !== packedMeshByteLength(hollowVertexCount)) {
     return Option.none()
   }
-  const reader = { bytePosition: 0, accumulator: 0, accumulatedBits: 0 }
-  const read = (width: number): number => {
-    while (reader.accumulatedBits < width) {
-      reader.accumulator |=
-        (bytes.at(reader.bytePosition) ?? 0) << reader.accumulatedBits
-      reader.bytePosition += 1
-      reader.accumulatedBits += 8
-    }
-    const value = reader.accumulator & ((1 << width) - 1)
-    reader.accumulator >>>= width
-    reader.accumulatedBits -= width
-    return value
+  const byteAt = (index: number): number => bytes[index] ?? 0
+  const vertices = new Float32Array(hollowVertexCount * floatsPerVertex)
+  let bitPosition = 0
+  for (let index = 0; index < vertices.length; index++) {
+    const field = index % floatsPerVertex
+    const width = fieldWidth(field)
+    const byteIndex = bitPosition >>> 3
+    const window =
+      (byteAt(byteIndex) |
+        (byteAt(byteIndex + 1) << 8) |
+        (byteAt(byteIndex + 2) << 16)) >>>
+      (bitPosition & 7)
+    const bits = window & ((1 << width) - 1)
+    vertices[index] =
+      field === coordinatesPerVertex
+        ? bits
+        : (bits - coordinateOffset) / coordinateScale
+    bitPosition += width
   }
-  return Option.some(
-    Float32Array.from(
-      { length: hollowVertexCount * floatsPerVertex },
-      (_, index) => {
-        const field = index % floatsPerVertex
-        const bits = read(fieldWidth(field))
-        return field === coordinatesPerVertex
-          ? bits
-          : (bits - coordinateOffset) / coordinateScale
-      },
-    ),
-  )
+  return Option.some(vertices)
 }
