@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-  <rect width="1200" height="630" fill="#c24120" />
-  {{COVER}}
-  <g fill="#f5f5f5" font-family="Instrument Serif, Georgia, serif" font-size="106" font-style="normal" font-weight="400" text-anchor="middle" paint-order="stroke fill" stroke="#c24120" stroke-width="14" stroke-opacity="0.92" stroke-linejoin="round">
-    {{TITLE_LINES}}
-  </g>
-</svg>

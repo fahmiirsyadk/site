@@ -57,7 +57,7 @@
 /* The shell owns the theme with the `dark` class on <html>. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Miso views are written in Haskell, so register them explicitly. */
+/* The views build class names in TypeScript, so scan the source tree. */
 @source "./";
 
 @layer base {
@@ -394,7 +394,7 @@ html.dark .theme-sun {
    Post page.
 
    Ported from the source site: cover, media, prose scale, and the footnote
-   block. The body itself is structured Miso nodes rendered by Site.Prose.
+   block. The body itself is the HTML `plugins/markdown.ts` renders.
    --------------------------------------------------------------------------- */
 
 .post-cover {

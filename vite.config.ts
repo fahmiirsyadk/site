@@ -10,17 +10,11 @@ import { notFoundPage } from './plugins/notFoundPage.ts'
 import { socialCards } from './plugins/socialCards.ts'
 import { staticFiles } from './plugins/staticFiles.ts'
 
-const contentDirectory = fileURLToPath(new URL('../content', import.meta.url))
-const staticDirectory = fileURLToPath(new URL('../static', import.meta.url))
-const shadersDirectory = fileURLToPath(new URL('../shaders', import.meta.url))
+const contentDirectory = fileURLToPath(new URL('./content', import.meta.url))
+const staticDirectory = fileURLToPath(new URL('./static', import.meta.url))
 
 export default defineConfig({
   publicDir: false,
-  server: {
-    fs: {
-      allow: [fileURLToPath(new URL('.', import.meta.url)), shadersDirectory],
-    },
-  },
   plugins: [
     siteContent({ directory: contentDirectory }),
     staticFiles({ directory: staticDirectory }),

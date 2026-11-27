@@ -1,14 +1,42 @@
 {
-  "name": "site-miso-assets",
-  "private": true,
+  "name": "foldkit",
+  "version": "0.1.0",
+  "type": "module",
   "scripts": {
-    "build:css": "tailwindcss -i ./styles/input.css -o ./static/styles.css --minify",
-    "watch:css": "tailwindcss -i ./styles/input.css -o ./static/styles.css --watch"
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --outDir dist/client",
+    "typecheck": "tsc --noEmit",
+    "format": "oxfmt",
+    "test": "vitest run",
+    "lint": "oxlint src && effect-tsgo patch --no-typescript --oxlint && oxlint --config .oxlintrc.effect.json --deny-warnings src"
+  },
+  "dependencies": {
+    "@effect/platform-browser": "4.1.0",
+    "@tailwindcss/typography": "0.5.20",
+    "effect": "4.1.0",
+    "foldkit": "0.170.0",
+    "highlight.js": "11.12.0",
+    "markdown-it": "15.0.3",
+    "markdown-it-footnote": "4.0.0",
+    "yaml": "2.9.1"
   },
   "devDependencies": {
-    "@tailwindcss/cli": "^4.3.0",
-    "@tailwindcss/typography": "^0.5.20",
-    "highlight.js": "^11.12.0",
-    "tailwindcss": "^4.3.0"
+    "@effect/tsgo": "0.50.0",
+    "@foldkit/devtools": "0.170.0",
+    "@foldkit/devtools-mcp": "0.26.0",
+    "@foldkit/oxlint-plugin": "0.15.4",
+    "@foldkit/vite-plugin": "0.29.0",
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/markdown-it": "14.2.0",
+    "@types/node": "26.4.0",
+    "happy-dom": "^20.14.5",
+    "oxfmt": "^0.66.0",
+    "oxlint": "1.85.0",
+    "oxlint-tsgolint": "7.0.2003",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.1",
+    "vitest": "^5.0.2"
   }
 }
