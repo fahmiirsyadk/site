@@ -14,6 +14,9 @@ uniform float labHover;
 #ifdef USE_TEXTURE_NOISE
 uniform sampler2D uNoise;
 #endif
+// A zero the compiler cannot prove keeps loops starting at it rolled, so each
+// repeated wave, cloud and noise evaluation is compiled once, not per call.
+#define ZERO min(int(abs(t)),0)
 const float LCL_PARAM=2.50;
 const float WAVE_PARAM=2.70;
 const float SHORE_PARAM=0.80;
@@ -48,7 +51,14 @@ float ditherHash(vec2 p){
   return fract(sin(dot(p,vec2(41.37,117.19)))*15731.743);
 }
 float fbm(vec2 p){
-  return n(p)*.55+n(p*2.)*.3+n(p*4.)*.15;
+  const float weights[3]=float[3](.55,.3,.15);
+  float sum=0.0;
+  float scale=1.0;
+  for(int i=ZERO;i<3;i++){
+    sum+=n(p*scale)*weights[i];
+    scale*=2.0;
+  }
+  return sum;
 }
 float cloudDensity(vec2 pos,float tm,float q){
   vec2 p1=pos*vec2(0.065,0.15)+vec2(tm*0.24,-tm*0.07);
@@ -87,8 +97,12 @@ float dToriiPl(vec3 p){
 }
 vec3 norToriiPl(vec3 p){
   float e=0.002;
-  float a=dToriiPl(p);
-  return normalize(vec3(dToriiPl(p+vec3(e,0,0))-a,dToriiPl(p+vec3(0,e,0))-a,dToriiPl(p+vec3(0,0,e))-a));
+  vec4 d;
+  for(int i=ZERO;i<4;i++){
+    vec3 o=i==1?vec3(e,0,0):i==2?vec3(0,e,0):i==3?vec3(0,0,e):vec3(0);
+    d[i]=dToriiPl(p+o);
+  }
+  return normalize(vec3(d.y-d.x,d.z-d.x,d.w-d.x));
 }
 vec3 toriiWoodGrain(vec3 p,vec3 nrm){
 #ifdef USE_TEXTURE_NOISE
@@ -98,7 +112,7 @@ vec3 toriiWoodGrain(vec3 p,vec3 nrm){
   return normalize(nrm+vec3(gx*0.06,0.0,gz*0.06));
 #else
   vec3 gv=vec3(0.);
-  for(int i=0;i<3;i++){
+  for(int i=ZERO;i<3;i++){
     float f=1.0+float(i)*0.8;
     float g=n(p.xz*f*28.0)*0.5+n(p.xz*f*55.0)*0.25;
     float ge=n((p.xz*f+vec2(0.008,0.0))*28.0)*0.5+n((p.xz*f+vec2(0.008,0.0))*55.0)*0.25;
@@ -228,11 +242,12 @@ float surfaceHeight(vec2 p,float tm){
 }
 vec3 surfaceNormal(vec2 p,float tm){
   vec2 e=vec2(0.018,0.0);
-  float left=surfaceHeight(p-e.xy,tm);
-  float right=surfaceHeight(p+e.xy,tm);
-  float near=surfaceHeight(p-e.yx,tm);
-  float far=surfaceHeight(p+e.yx,tm);
-  return normalize(vec3(left-right,e.x*2.0,near-far));
+  vec4 h;
+  for(int i=ZERO;i<4;i++){
+    vec2 o=i==0?-e.xy:i==1?e.xy:i==2?-e.yx:e.yx;
+    h[i]=surfaceHeight(p+o,tm);
+  }
+  return normalize(vec3(h.x-h.y,e.x*2.0,h.z-h.w));
 }
 const float ATKINSON4[16]=float[16](0.0,12.0,3.0,15.0,8.0,4.0,11.0,7.0,2.0,14.0,1.0,13.0,10.0,6.0,9.0,5.0);
 float atkinson4(vec2 p){
@@ -317,7 +332,7 @@ void main(){
     if(rd.y<-0.001){
       th=-ro.y/rd.y;
       hit=ro+rd*th;
-      for(int i=0;i<3;i++){
+      for(int i=ZERO;i<3;i++){
         float waterY=surfaceHeight(hit.xz,time);
         th=(waterY-ro.y)/rd.y;
         hit=ro+rd*th;
@@ -522,9 +537,12 @@ void main(){
         col=sea;
         vec2 seaC0=p*vec2(0.071,0.056)+vec2(time*0.055,-time*0.02);
         vec2 seaC1=p*vec2(0.065,0.051)*0.92+vec2(-time*0.048,time*0.015);
-        float sdSea0=cloudDensity(seaC0,time,cloudQ);
-        float sdSea1=cloudDensity(seaC1,time+4.5,cloudQ);
-        float cMix=max(sdSea0,sdSea1);
+        vec2 seaCloudUV[2]=vec2[2](seaC0,seaC1);
+        vec2 sdSea;
+        for(int i=ZERO;i<2;i++){
+          sdSea[i]=cloudDensity(seaCloudUV[i],time+4.5*float(i),cloudQ);
+        }
+        float cMix=max(sdSea.x,sdSea.y);
         float openW=smoothstep(0.08,1.4,dist*0.42);
         float cMix2=cMix*cMix;
         float cSh=smoothstep(0.42,0.92,cMix)*(0.42+0.58*cMix2)*openW;
@@ -578,9 +596,14 @@ void main(){
     vec2 cd0UV=scBase+vec2(time*0.055,-time*0.02);
     vec2 cd1UV=scBase*0.92+vec2(-time*0.048,time*0.015);
     vec2 cd2UV=scBase*0.84+vec2(time*0.034,time*0.011);
-    float sd0=cloudDensity(cd0UV,time,cq);
-    float sd1=cloudDensity(cd1UV,time+4.5,cq);
-    float sd2=cloudDensity(cd2UV,time+9.0,cq);
+    vec2 cloudUV[3]=vec2[3](cd0UV,cd1UV,cd2UV);
+    vec3 sd;
+    for(int i=ZERO;i<3;i++){
+      sd[i]=cloudDensity(cloudUV[i],time+4.5*float(i),cq);
+    }
+    float sd0=sd.x;
+    float sd1=sd.y;
+    float sd2=sd.z;
     float sa0=smoothstep(0.48,0.82,sd0);
     float sa1=smoothstep(0.50,0.84,sd1);
     float sa2=smoothstep(0.52,0.86,sd2);
