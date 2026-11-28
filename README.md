@@ -2,8 +2,8 @@
 
 A statically generated site built with [Effect UI](https://ui.effect.website)
 and Effect. The views, the browser runtime and the pure build logic are
-written in PureScript (`ps/`, compiled with Iris); TypeScript holds the
-Schemas, the component definitions and the platform glue.
+written in PureScript and compiled with Iris; TypeScript holds the Schemas,
+the component definitions and the platform glue.
 
 ## Getting started
 
@@ -21,45 +21,63 @@ npm run preview
 
 The build is one `vite build`. The `@effect/ui/html/HtmlServerVite` plugin
 builds the client bundle into `dist/client`, builds the server bundle from
-`src/entry.server.ts`, and prerenders every path that entry lists to
+`app/entry.server.ts`, and prerenders every path that entry lists to
 `<path>.html` (and `/404` to `404.html`).
 
-## PureScript
+## Layout
 
-The PureScript sources live in `ps/src/Site/**.purs` and compile with Iris.
-TypeScript modules import the compiled output (`ps/output/<Module>/index.js`)
-directly, and the generated `index.d.ts` beside it is the contract between
-the two languages.
+The repository is organised in three trees.
+
+- **`src/`** holds PureScript only, grouped by feature: `view/`, `hollow/`,
+  `sea/`, `dither/`, `scribble/`, `pages/` and `build/`, with the shared
+  modules at the root. These modules contain no foreign imports.
+- **`ffi/`** is the foreign boundary and a Spago package of its own
+  (`site-ffi`). Each `Site.Ffi.*` module declares the foreign imports and
+  foreign data types of one feature, together with the record types that
+  cross the boundary. Its `.js` file re-exports the TypeScript implementation
+  in the `.ffi.ts` file beside it. The WebGL renderers and their shaders live
+  here as well. The `site` package depends on `site-ffi` and never the other
+  way round.
+- **`app/`** holds the TypeScript: the Schemas, the Effect UI components, the
+  entries, the stylesheet and the tests.
+
+## PureScript
 
 - **Views.** `Site.View.*` draws every page: the shell, the home, section and
   post pages, the reading rail and the post body. A view is generic in its
   message type and receives the message constructors as a record, so the
   message Schemas remain the single definition in TypeScript. `Site.Html`
-  binds the Effect UI element builders, events and mounts.
+  composes the Effect UI element builders, events and mounts.
 - **Runtime.** `Site.HollowMark`, `Site.SeaFooter`, `Site.DitherRoot`,
   `Site.DitherArticle`, `Site.ReadingBrowser` and `Site.ScribbleWidget` run
-  the interactive widgets as scoped Effects over `Site.Dom`. WebGL calls are
-  reached through foreign imports.
+  the interactive widgets as scoped Effects over `Site.Dom`.
 - **Commands.** `Site.AppCommand`, `Site.HomeCommand` and `Site.PostCommand`
   hold what each Command does; `Site.Browser` is the browser access they use.
-- **Build logic.** `Site.Markdown`, `Site.SocialCard` and `Site.PostSource`
-  hold the pure parts of the Vite plugins.
+- **Build logic.** `Site.Markdown`, `Site.SocialCard`, `Site.PostSource` and
+  `Site.Feed` hold the pure parts of the Vite plugins.
 
-Foreign imports are written as `.ffi.ts` files and re-exported from a `.js`
-file of the same module, so that `npm run ps:check-ffi` can check each one
-against its TypeScript implementation. `ps/foreign-types.json` maps the
-foreign data types (DOM nodes, WebGL handles, Effect UI builders, routes) to
-the TypeScript types they stand for.
+Iris compiles both packages into `output/`. TypeScript imports a compiled
+module through the `#ps/*` subpath import (`#ps/Site.View.Shell` resolves to
+`output/Site.View.Shell/index.js`), and the generated `index.d.ts` beside it
+is the contract between the two languages. Foreign files reach TypeScript
+through `#app/*` and `#ffi/*`, which resolve identically from the source tree
+and from `output/`.
+
+`npm run ps:check-ffi` checks every foreign import against its TypeScript
+implementation. `foreign-types.json` maps the foreign data types (DOM nodes,
+WebGL handles, Effect UI builders, routes) to the TypeScript types they stand
+for.
 
 The Effect bindings (`Eff`, `Scope`, `Stream`, `Option`, `Literal`,
 `TaggedUnion`, `Schema`) and the tools `ps-effect-dts` and
 `ps-effect-check-ffi` come from
 [`purescript-effect`](https://github.com/fahmiirsyadk/purescript-effect),
-pinned to one commit in both `ps/spago.yaml` (`extraPackages` git) and
+pinned to one commit in both `spago.yaml` (`extraPackages` git) and
 `package.json` (git dependency). To work on both at once, point them at a
 local checkout with `path:` and `file:`. `npm run ps:build` runs before
 `dev`, `build`, `test`, `typecheck` and `lint`: Iris, then the declaration
-generator.
+generator. The compiled modules share the root package scope, so the
+`package.json` that Iris writes into `output/` is removed after the build.
 
 ## Learn more
 
