@@ -1,5 +1,6 @@
 import { Schema } from 'effect'
 
+import * as ThemePs from '../ps/output/Site.Theme/index.js'
 import { darkClassName, prefersDarkQuery, themeStorageKey } from './config'
 
 export const Theme = Schema.Literals(['light', 'dark'])
@@ -7,11 +8,10 @@ export type Theme = typeof Theme.Type
 
 export const decodeTheme = Schema.decodeUnknownOption(Theme)
 
-export const toggleTheme = (theme: Theme): Theme =>
-  theme === 'light' ? 'dark' : 'light'
+// Implementasinya ditulis di PureScript (ps/src/Site/Theme.purs).
+export const toggleTheme: (theme: Theme) => Theme = ThemePs.toggleTheme
 
-export const toggleLabel = (theme: Theme): string =>
-  theme === 'light' ? 'Use dark theme' : 'Use light theme'
+export const toggleLabel: (theme: Theme) => string = ThemePs.toggleLabel
 
 export const antiFlashScript = [
   '(function(){',

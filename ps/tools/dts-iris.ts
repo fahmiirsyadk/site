@@ -348,6 +348,11 @@ function toTS(t: Ty, ctx: Ctx): string {
           const t = a(0)
           return `readonly [${t}, ...${/^[\w.]+$/.test(t) ? `${t}[]` : `Array<${t}>`}]`
         }
+        case `${BINDING}.Literal.Literal`: {
+          // runtime string label itu sendiri: Literal ( light :: Unit, dark :: Unit ) -> "light" | "dark"
+          const r = flattenRow(args[0], ctx.module)
+          return union(r.fields.map(([l]) => JSON.stringify(l)))
+        }
         case `${BINDING}.TaggedUnion.TaggedUnion`: {
           // runtime `{ _tag, ...fields }` = bentuk Schema.TaggedStruct / defineTaggedUnion Foldkit
           const tg = ref(ctx, BINDING, "Tagged")
