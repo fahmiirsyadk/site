@@ -1,0 +1,23 @@
+{
+  "Site.Ffi.Dom.Node": "Node",
+  "Site.Ffi.Dom.Element": "Element",
+  "Site.Ffi.Dom.Canvas": "HTMLCanvasElement",
+  "Site.Ffi.Dom.Image": "HTMLImageElement",
+  "Site.Ffi.Dom.Target": "EventTarget",
+  "Site.Ffi.Dom.Event": "Event",
+  "Site.Ffi.HollowMark.GL": "WebGL2RenderingContext",
+  "Site.Ffi.HollowMark.Vertices": "Float32Array",
+  "Site.Ffi.HollowMark.Bytes": "Uint8Array",
+  "Site.Ffi.SeaFooter.GL": "WebGL2RenderingContext",
+  "Site.Ffi.ScribbleWidget.Path": "SVGPathElement",
+  "Site.Ffi.Html.H": "import(\"@effect/ui/html\").Html.H<T0>",
+  "Site.Ffi.Html.Builder": "import(\"@effect/ui\").View.ElementBuilder<T0, never, any, any, any>",
+  "Site.Ffi.Html.Child": "import(\"@effect/ui\").View.Content<T0, never> | string | null",
+  "Site.Ffi.Html.Mount": "import(\"@effect/ui\").Mount.Issued<T0 | import(\"@effect/ui\").Component.Noop, any, any, never>",
+  "Site.Ffi.DitherRoot.Texture": "WebGLTexture",
+  "Site.Ffi.DitherRoot.Bitmap": "ImageBitmap",
+  "Site.Ffi.DitherRoot.Context2D": "CanvasRenderingContext2D",
+  "Site.Ffi.Html.MountDef": "import(\"@effect/ui\").Mount.Factory<{}, T0, any, never>",
+  "Site.Ffi.Route.Route": "import(\"#app/route.ts\").AppRoute",
+  "Site.Ffi.BodyNode.BodyNode": "import(\"#app/postBody.ts\").BodyNode"
+}

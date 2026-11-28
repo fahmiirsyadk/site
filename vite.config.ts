@@ -9,7 +9,8 @@ import { hollowMesh } from './plugins/hollowMesh.ts'
 import { socialCards } from './plugins/socialCards.ts'
 import { staticFiles } from './plugins/staticFiles.ts'
 import { staticHead } from './plugins/staticHead.ts'
-import { siteUrl } from './src/config.ts'
+
+import { siteUrl } from '#app/config.ts'
 
 const contentDirectory = fileURLToPath(new URL('./content', import.meta.url))
 const staticDirectory = fileURLToPath(new URL('./static', import.meta.url))
@@ -28,9 +29,9 @@ export default defineConfig({
     socialCards({ contentDirectory, staticDirectory }),
     tailwindcss(),
     staticHead(),
-    htmlServer({ entry: '/src/entry.server.ts', origin: siteUrl }),
+    htmlServer({ entry: '/app/entry.server.ts', origin: siteUrl }),
   ],
   optimizeDeps: {
-    entries: ['src/entry.ts'],
+    entries: ['app/entry.ts'],
   },
 })

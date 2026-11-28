@@ -1,6 +1,6 @@
 import type { Plugin } from 'vite'
 
-import { staticHeadMarkup } from '../src/staticHead.ts'
+import { staticHeadMarkup } from '#app/staticHead.ts'
 
 const marker = '<!--static-head-->'
 

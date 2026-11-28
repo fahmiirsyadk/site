@@ -1,14 +1,14 @@
+import { identifyFrames, runMagick } from './imageMagick.ts'
+import type { SocialAsset } from './socialAsset.ts'
+import { type CardField, SocialCardError } from './socialCardError.ts'
+
+import { socialCardHeight, socialCardWidth } from '#ps/Site.Ffi.SocialCard'
 import {
   cardSvg,
   ditherAlpha,
   hasPlaceholders,
-  socialCardHeight,
-  socialCardWidth,
   undrawableProblem,
-} from '../ps/output/Site.SocialCard/index.js'
-import { identifyFrames, runMagick } from './imageMagick.ts'
-import type { SocialAsset } from './socialAsset.ts'
-import { type CardField, SocialCardError } from './socialCardError.ts'
+} from '#ps/Site.SocialCard'
 
 const GEOMETRY = `${socialCardWidth}x${socialCardHeight}`
 const COVER_INK = [255, 75, 38] as const

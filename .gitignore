@@ -2,9 +2,13 @@
 node_modules
 
 # Build outputs
-dist/
-build/
-.vitest/
+/dist/
+/build/
+/.vitest/
+
+# PureScript
+/output/
+/.spago/
 
 # Environment variables
 .env

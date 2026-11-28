@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { extname, join, relative, resolve, sep } from 'node:path'
 import type { Plugin } from 'vite'
 
-import { socialDirectory } from '../src/config.ts'
+import { socialDirectory } from '#app/config.ts'
 
 const UNSERVED_ROOT_FILES: ReadonlySet<string> = new Set([
   'index.html',

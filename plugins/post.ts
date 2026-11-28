@@ -1,7 +1,5 @@
 import { Option, Schema } from 'effect'
 
-import { dateLabel, slugFromPath } from '../ps/output/Site.PostSource/index.js'
-import { Post, PostSummary } from '../src/post.ts'
 import {
   decodeFrontmatter,
   decodeSlug,
@@ -9,6 +7,9 @@ import {
 } from './frontmatter.ts'
 import { htmlToSlice } from './htmlTree.ts'
 import { renderMarkdown } from './markdown.ts'
+
+import { Post, PostSummary } from '#app/post.ts'
+import { dateLabel, slugFromPath } from '#ps/Site.PostSource'
 
 export type CompiledPost = Readonly<{
   path: string

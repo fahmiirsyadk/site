@@ -1,8 +1,8 @@
 import { Schema } from 'effect'
 import { parse } from 'yaml'
 
-import { splitSource } from '../ps/output/Site.PostSource/index.js'
-import { Section } from '../src/post.ts'
+import { Section } from '#app/post.ts'
+import { splitSource } from '#ps/Site.PostSource'
 
 const Slug = Schema.String.check(Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/))
 

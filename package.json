@@ -2,9 +2,14 @@
   "name": "faah-site",
   "version": "0.1.0",
   "type": "module",
+  "imports": {
+    "#ps/*": "./output/*/index.js",
+    "#app/*": "./app/*",
+    "#ffi/*": "./ffi/src/*"
+  },
   "scripts": {
-    "ps:build": "cd ps && iris build && ps-effect-dts output --types foreign-types.json",
-    "ps:check-ffi": "cd ps && ps-effect-check-ffi output",
+    "ps:build": "iris build && ps-effect-dts output --types foreign-types.json && rm -f output/package.json",
+    "ps:check-ffi": "ps-effect-check-ffi output",
     "predev": "npm run ps:build",
     "dev": "vite",
     "prebuild": "npm run ps:build",
@@ -16,7 +21,7 @@
     "pretest": "npm run ps:build",
     "test": "vitest run",
     "prelint": "npm run ps:build",
-    "lint": "oxlint src && effect-tsgo patch --no-typescript --oxlint && oxlint --config .oxlintrc.effect.json --deny-warnings src",
+    "lint": "oxlint --ignore-pattern '*.ffi.ts' app ffi && effect-tsgo patch --no-typescript --oxlint && oxlint --config .oxlintrc.effect.json --deny-warnings --ignore-pattern '*.ffi.ts' app ffi",
     "predeploy": "npm run build",
     "deploy": "wrangler pages deploy dist/client --project-name faahme --branch main"
   },

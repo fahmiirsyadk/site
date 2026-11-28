@@ -1,0 +1,42 @@
+import { Option, Schema } from 'effect'
+
+import { UiSchema } from '@effect/ui'
+
+import { githubUsername } from './config'
+
+import * as GitHubPs from '#ps/Site.GitHub'
+
+export const profileUrl = `https://api.github.com/users/${githubUsername}`
+
+export const contributionsUrl = `https://github-contributions-api.jogruber.de/v4/${githubUsername}?y=last`
+
+export const GitHubProfile = Schema.Struct({
+  followers: Schema.Number,
+})
+export type GitHubProfile = typeof GitHubProfile.Type
+
+export const GitHubContributions = Schema.Struct({
+  total: Schema.Struct({ lastYear: Schema.Number }),
+  contributions: Schema.Array(Schema.Struct({ level: Schema.Number })),
+})
+export type GitHubContributions = typeof GitHubContributions.Type
+
+export const GitHubActivity = Schema.Struct({
+  contributions: Schema.Number,
+  followers: Schema.Number,
+  levels: Schema.Array(Schema.Number),
+})
+export type GitHubActivity = typeof GitHubActivity.Type
+
+export const GitHubStatus = UiSchema.TaggedEnum({
+  Loading: {},
+  Failed: {},
+  Ready: { activity: GitHubActivity },
+})
+export type GitHubStatus = typeof GitHubStatus.Type
+
+export const statusOf: (
+  profile: Option.Option<GitHubProfile>,
+  contributions: Option.Option<GitHubContributions>,
+  failed: boolean,
+) => GitHubStatus = GitHubPs.statusOf

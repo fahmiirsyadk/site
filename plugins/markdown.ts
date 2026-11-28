@@ -2,6 +2,7 @@ import hljs from 'highlight.js'
 import MarkdownIt from 'markdown-it'
 import footnote from 'markdown-it-footnote'
 
+import { type TocEntry } from '#app/post.ts'
 import {
   headingIdLevel,
   headingIds,
@@ -9,8 +10,7 @@ import {
   renderedHeadingTag,
   sliceBlocks,
   topLevelBlocks,
-} from '../ps/output/Site.Markdown/index.js'
-import { type TocEntry } from '../src/post.ts'
+} from '#ps/Site.Markdown'
 
 type Tokens = ReturnType<InstanceType<typeof MarkdownIt>['parse']>
 

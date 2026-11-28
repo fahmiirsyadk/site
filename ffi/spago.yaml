@@ -1,0 +1,9 @@
+package:
+  name: site-ffi
+  dependencies:
+    - effect
+    - effect-ts
+    - foreign
+    - functions
+    - nullable
+    - prelude

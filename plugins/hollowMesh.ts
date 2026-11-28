@@ -1,9 +1,9 @@
 import { Effect, Option } from 'effect'
 import type { Plugin } from 'vite'
 
-import { hollowVertices } from '../ps/output/Site.Hollow.Geometry/index.js'
-import { hollowMeshPath } from '../src/config.ts'
-import { packHollowMesh } from '../src/hollow/mesh.ts'
+import { hollowMeshPath } from '#app/config.ts'
+import { packHollowMesh } from '#ffi/hollow/mesh.ts'
+import { hollowVertices } from '#ps/Site.Hollow.Geometry'
 
 export const hollowMeshBytes = (): Uint8Array =>
   Effect.runSync(packHollowMesh(hollowVertices()))

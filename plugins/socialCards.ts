@@ -3,15 +3,6 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Plugin } from 'vite'
 
-import {
-  defaultSocialImage,
-  siteName,
-  socialCardHeight,
-  socialCardMime,
-  socialCardWidth,
-  socialDirectory,
-} from '../src/config.ts'
-import { socialCardAlt, socialCardPath } from '../src/post.ts'
 import { compileDirectory } from './contentPlugin.ts'
 import type { CompiledPost } from './post.ts'
 import {
@@ -20,6 +11,16 @@ import {
   resolveSocialAsset,
 } from './socialAsset.ts'
 import { renderCard, requirePlaceholders } from './socialCard.ts'
+
+import {
+  defaultSocialImage,
+  siteName,
+  socialCardHeight,
+  socialCardMime,
+  socialCardWidth,
+  socialDirectory,
+} from '#app/config.ts'
+import { socialCardAlt, socialCardPath } from '#app/post.ts'
 
 const defaultTemplateFile = join(import.meta.dirname, 'social', 'card.svg')
 

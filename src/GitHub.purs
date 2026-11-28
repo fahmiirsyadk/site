@@ -1,0 +1,49 @@
+module Site.GitHub
+  ( Activity
+  , Status
+  , recentSquares
+  , activityOf
+  , statusOf
+  ) where
+
+import Prelude
+
+import Data.Array as Array
+import Data.Function.Uncurried (Fn2, Fn3, mkFn2, mkFn3, runFn2)
+import Data.Maybe (Maybe(..))
+import EffectTS.Option (Option, toMaybe)
+import EffectTS.TaggedUnion (TaggedUnion, tagged)
+import Site.Ffi.HomeCommand (Contributions, Profile)
+
+type Activity =
+  { contributions :: Number
+  , followers :: Number
+  , levels :: Array Number
+  }
+
+type Status = TaggedUnion
+  ( "Loading" :: {}
+  , "Failed" :: {}
+  , "Ready" :: { activity :: Activity }
+  )
+
+recentSquares :: Int
+recentSquares = 56
+
+activityOf :: Fn2 Profile Contributions Activity
+activityOf = mkFn2 \profile contributions ->
+  let
+    levels = map _.level contributions.contributions
+  in
+    { contributions: contributions.total.lastYear
+    , followers: profile.followers
+    , levels: Array.drop (Array.length levels - recentSquares) levels
+    }
+
+statusOf :: Fn3 (Option Profile) (Option Contributions) Boolean Status
+statusOf = mkFn3 \profile contributions failed ->
+  case toMaybe profile, toMaybe contributions of
+    Just loadedProfile, Just loadedContributions ->
+      tagged @"Ready" { activity: runFn2 activityOf loadedProfile loadedContributions }
+    _, _ ->
+      if failed then tagged @"Failed" {} else tagged @"Loading" {}

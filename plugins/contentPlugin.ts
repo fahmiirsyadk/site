@@ -2,15 +2,16 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Plugin } from 'vite'
 
-import { feedXml, robotsTxt, sitemapXml } from '../ps/output/Site.Feed/index.js'
-import { feedPath, sitemapPath } from '../src/config.ts'
-import type { Post } from '../src/post.ts'
 import {
   type CompiledPost,
   compilePost,
   postModuleSource,
   summaryJson,
 } from './post.ts'
+
+import { feedPath, sitemapPath } from '#app/config.ts'
+import type { Post } from '#app/post.ts'
+import { feedXml, robotsTxt, sitemapXml } from '#ps/Site.Feed'
 
 const INDEX_ID = 'virtual:post-index'
 const POST_PREFIX = 'virtual:post/'

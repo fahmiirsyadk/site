@@ -12,13 +12,14 @@ import { dirname, join } from 'node:path'
 import { build } from 'vite'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 
-import { cardSvg, wrapTitle } from '../ps/output/Site.SocialCard/index.js'
 import { runMagick } from './imageMagick.ts'
 import { type SocialAsset, resolveSocialAsset } from './socialAsset.ts'
 import { ditherRgba, renderCard } from './socialCard.ts'
 import { SocialCardError } from './socialCardError.ts'
 import { generateSocialCards, socialCards } from './socialCards.ts'
 import { staticFiles } from './staticFiles.ts'
+
+import { cardSvg, wrapTitle } from '#ps/Site.SocialCard'
 
 let root: string
 

@@ -1,9 +1,10 @@
 import { existsSync, realpathSync, statSync } from 'node:fs'
 import { extname, resolve, sep } from 'node:path'
 
-import { socialDirectory } from '../src/config.ts'
 import { identifyFrames, runProgram } from './imageMagick.ts'
 import { SocialCardError } from './socialCardError.ts'
+
+import { socialDirectory } from '#app/config.ts'
 
 export type AssetField = 'banner' | 'ogImage'
 

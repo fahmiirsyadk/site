@@ -1,6 +1,6 @@
 import { type DefaultTreeAdapterTypes, parseFragment } from 'parse5'
 
-import { type BodyNode, type BodySlice, isBodyTag } from '../src/postBody.ts'
+import { type BodyNode, type BodySlice, isBodyTag } from '#app/postBody.ts'
 
 type ChildNode = DefaultTreeAdapterTypes.ChildNode
 
@@ -17,7 +17,7 @@ const nodeOf = (node: ChildNode): ReadonlyArray<BodyNode> => {
   const tag = node.tagName
   if (!isBodyTag(tag)) {
     throw new Error(
-      `the tag <${tag}> is not in src/postBody.ts bodyTags: add it there and to the view`,
+      `the tag <${tag}> is not in app/postBody.ts bodyTags: add it there and to the view`,
     )
   }
   return [
