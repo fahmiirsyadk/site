@@ -1,9 +1,10 @@
 # faah.me
 
 A statically generated site built with [Effect UI](https://ui.effect.website)
-and Effect. The views, the browser runtime and the pure build logic are
-written in PureScript and compiled with Iris; TypeScript holds the Schemas,
-the component definitions and the platform glue.
+and Effect. The components, their Schemas and Commands, the views, the
+browser runtime and the pure build logic are written in PureScript and
+compiled with Iris; TypeScript holds the entries, the content pipeline and the
+platform glue.
 
 ## Getting started
 
@@ -38,21 +39,29 @@ The repository is organised in three trees.
   in the `.ffi.ts` file beside it. The WebGL renderers and their shaders live
   here as well. The `site` package depends on `site-ffi` and never the other
   way round.
-- **`app/`** holds the TypeScript: the Schemas, the Effect UI components, the
-  entries, the stylesheet and the tests.
+- **`app/`** holds the TypeScript: the entries, the content and route
+  Schemas shared with the build plugins, the stylesheet and the tests.
 
 ## PureScript
 
+- **Components.** `Site.App` is the root component (route, theme, leave
+  animation); `Site.HomePage` and `Site.PostPage` are its child pages. Each
+  module defines its model, message and event Schemas, its Commands, its
+  `init` and `update`, its subscriptions, its head entries and its view.
+  `update` maps the current model and a message to the next model together
+  with the Commands to run and the events to emit. `Site.Ffi.Component`
+  turns such a definition into an Effect UI component, and `Site.Component`
+  provides the step helpers `stay`, `run` and `emit`.
 - **Views.** `Site.View.*` draws every page: the shell, the home, section and
   post pages, the reading rail and the post body. A view is generic in its
-  message type and receives the message constructors as a record, so the
-  message Schemas remain the single definition in TypeScript. `Site.Html`
+  message type and receives the message constructors as a record from the
+  component that draws it. `Site.Html`
   composes the Effect UI element builders, events and mounts.
 - **Runtime.** `Site.HollowMark`, `Site.SeaFooter`, `Site.DitherRoot`,
   `Site.DitherArticle`, `Site.ReadingBrowser` and `Site.ScribbleWidget` run
   the interactive widgets as scoped Effects over `Site.Dom`.
-- **Commands.** `Site.AppCommand`, `Site.HomeCommand` and `Site.PostCommand`
-  hold what each Command does; `Site.Browser` is the browser access they use.
+- **Head.** `Site.Head` derives the title, canonical link, meta tags and
+  structured data of every route.
 - **Build logic.** `Site.Markdown`, `Site.SocialCard`, `Site.PostSource` and
   `Site.Feed` hold the pure parts of the Vite plugins.
 
@@ -65,8 +74,8 @@ and from `output/`.
 
 `npm run ps:check-ffi` checks every foreign import against its TypeScript
 implementation. `foreign-types.json` maps the foreign data types (DOM nodes,
-WebGL handles, Effect UI builders, routes) to the TypeScript types they stand
-for.
+WebGL handles, Effect UI builders, components, Commands, routes) to the
+TypeScript types they stand for.
 
 The Effect bindings (`Eff`, `Scope`, `Stream`, `Option`, `Literal`,
 `TaggedUnion`, `Schema`) and the tools `ps-effect-dts` and
