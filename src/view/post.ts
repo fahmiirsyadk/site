@@ -16,8 +16,6 @@ import { ActionBar, ReadingRail } from './reading.ts'
 
 type H = Html.H<PostPageMessage>
 
-// Mount yang tidak melapor apa pun: stream-nya tidak pernah memancarkan nilai
-// dan hidup selama elemennya, jadi scope attach* ditutup saat elemen hilang.
 export const DitherImages = Mount.makeStream(
   'DitherImages',
   {},

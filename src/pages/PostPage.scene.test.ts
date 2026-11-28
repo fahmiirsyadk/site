@@ -32,7 +32,6 @@ beforeAll(async () => {
   await loadPost('chaotic-pendulum')
 })
 
-// Body yang sudah dimuat memasang dua mount: rail dan gambar dither.
 const shown = (initialReveal = false) =>
   Effect.map(HtmlScene.make(PostPage, { summary: chaotic, initialReveal }), s =>
     s.expectMount(TrackReadingProgress()).expectMount(DitherImages()),

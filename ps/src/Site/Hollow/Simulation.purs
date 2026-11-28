@@ -1,11 +1,3 @@
--- | Simulasi kubus hollow: gerak sudut (drag, inersia, snap ke putaran penuh), visual
--- | (hover lab, detik animasi), uniform shader per frame, dan ukuran raster canvas.
--- |
--- | Dipakai dari TypeScript lewat `src/hollow/simulation.ts`. Waktu frame dan tipe
--- | pointer dipakai bersama dengan simulasi laut (`Site.Sea.Simulation`). `hollowFrame`
--- | dan `applyPointer` jalan tiap frame, jadi fungsi berargumen banyak memakai `FnN`
--- | dan modul ini memanggilnya langsung dengan `runFnN`. `min`/`max` dari `Data.Number`
--- | adalah `Math.min`/`Math.max` (NaN merambat).
 module Site.Hollow.Simulation
   ( HollowMotion
   , HollowVisual
@@ -260,8 +252,6 @@ applyPointer = mkFn2 \state event -> case event.kind of
           }
   Up ->
     let
-      -- `<` dan bukan `>`: Iris menurunkan `a > b` jadi `!(a <= b)`, yang bernilai true
-      -- untuk NaN, padahal `a > b` di JavaScript false.
       isStale = staleReleaseMilliseconds < event.now - state.previousPointerTime
     in
       state

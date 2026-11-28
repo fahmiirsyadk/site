@@ -1,10 +1,5 @@
 import { Schema } from 'effect'
 
-// Effect UI tidak punya raw HTML, jadi body post disimpan sebagai pohon node:
-// teks berupa string, elemen berupa { tag, attrs, children }. Pohon ini dibuat
-// saat build dari HTML hasil markdown-it (plugins/htmlTree.ts) dan dirender
-// lewat `postBodyView` di src/view/postBody.ts.
-
 export const bodyTags = [
   'a',
   'b',
@@ -53,7 +48,6 @@ export type BodyTag = typeof BodyTag.Type
 
 export const isBodyTag = Schema.is(BodyTag)
 
-// Elemen tanpa anak di HTML; view-nya tidak memanggil `.children`.
 export const VoidBodyTag = Schema.Literals(['br', 'hr', 'img'])
 export type VoidBodyTag = typeof VoidBodyTag.Type
 

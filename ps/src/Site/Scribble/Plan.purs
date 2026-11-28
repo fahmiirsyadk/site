@@ -1,7 +1,3 @@
--- | Rencana coretan tangan: varian path SVG, pemilihan varian berikutnya, dan keyframe
--- | animasi stroke.
--- |
--- | Dipakai dari TypeScript lewat `src/scribble/plan.ts`.
 module Site.Scribble.Plan
   ( ScribbleKeyframe
   , scribbleVariants
@@ -37,15 +33,11 @@ scribbleVariants = NonEmpty.cons'
 scribbleVariantCount :: Int
 scribbleVariantCount = NonEmpty.length scribbleVariants
 
--- | Sama seperti `Array.get` Effect: indeks dipotong ke bawah, dan indeks yang tidak
--- | valid (NaN, Infinity, di luar rentang) jatuh ke varian pertama.
 scribblePathAt :: Number -> String
 scribblePathAt index =
   fromMaybe (NonEmpty.head scribbleVariants)
     (fromNumber (floor index) >>= NonEmpty.index scribbleVariants)
 
--- | Modulo ala JavaScript (`%` pada Number, bukan `mod` Euclidean) agar perilaku
--- | bilangan negatif sama dengan versi TypeScript asli.
 wrapVariant :: Number -> Number
 wrapVariant index = ((index % count) + count) % count
   where
@@ -66,7 +58,6 @@ scribbleCycleMilliseconds = 2800.0
 scribbleEasing :: String
 scribbleEasing = "cubic-bezier(0.65, 0, 0.35, 1)"
 
--- | `String(n)` JavaScript (`120` bukan `120.0`), dipakai untuk nilai dashoffset.
 scribbleKeyframes :: Number -> Array ScribbleKeyframe
 scribbleKeyframes pathLength =
   [ { strokeDashoffset: toString pathLength, offset: 0.0 }

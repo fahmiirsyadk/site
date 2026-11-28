@@ -1,6 +1,3 @@
--- | Command bodies `PostPage`: memuat artikel, membaca dan menuju fragment, menyalin link.
--- |
--- | Dipakai dari `src/pages/PostPage.ts`, yang membungkusnya dengan `Command.make`.
 module Site.PostCommand
   ( LoadMessage
   , FragmentMessage
@@ -28,7 +25,6 @@ import EffectTS.TaggedUnion (TaggedUnion, tagged)
 import JSURI (decodeURIComponent)
 import Site.Browser (afterPaint, locationHash, promiseOutcome, revealElement, writeClipboard)
 
--- | `loadPost` dari `src/content.ts` (lihat `PostCommand.ffi.ts`).
 foreign import loadPostPromise :: String -> Effect (Promise Unit)
 
 type LoadMessage = TaggedUnion ( "SucceededLoadPost" :: {}, "FailedLoadPost" :: {} )
@@ -50,8 +46,6 @@ loadPost slug =
   promiseOutcome (\_ -> tagged @"SucceededLoadPost" {}) (tagged @"FailedLoadPost" {})
     (loadPostPromise slug)
 
--- | Id dari `location.hash`: tanpa `#`, di-decode bila bisa (yang rusak dipakai apa
--- | adanya), dan `null` bila kosong.
 fragmentOf :: String -> Nullable String
 fragmentOf hash =
   let
@@ -74,7 +68,6 @@ copyLink = mkFn2 \url revision ->
     (tagged @"FailedCopyLink" { revision })
     (writeClipboard url)
 
--- | Tanda "copied" kembali seperti semula setelah dua detik.
 waitBeforeCopyReset :: Int -> Eff () () ResetMessage
 waitBeforeCopyReset revision =
   sleep copyResetMilliseconds $> tagged @"CompletedWaitBeforeCopyReset" { revision }

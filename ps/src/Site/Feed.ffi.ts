@@ -1,6 +1,3 @@
-// Implementasi FFI untuk Site.Feed, ditulis sebagai TypeScript supaya `check-ffi` bisa
-// memeriksa tipenya penuh. Dipakai lewat `Feed.js`; path import dihitung dari
-// `ps/src/Site/` dan `ps/output/Site.Feed/` (kedalamannya sama, 3 tingkat dari root repo).
 import type { PostSummary } from '../../../src/post.ts'
 import { canonicalForRoute, postRoute, siteRoutes } from '../../../src/route.ts'
 
@@ -19,7 +16,6 @@ export const siteCanonicals = (
   posts: ReadonlyArray<PostSummary>,
 ): ReadonlyArray<string> => siteRoutes(posts).map(canonicalForRoute)
 
-// Lempar sinkron dengan pesan yang sama seperti versi TypeScript asli.
 export const feedDate = (slug: string, date: string): string => {
   const parsed = new Date(date)
   if (Number.isNaN(parsed.getTime())) {

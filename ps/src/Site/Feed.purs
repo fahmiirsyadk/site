@@ -1,7 +1,3 @@
--- | Feed RSS, sitemap, dan robots.txt, dibangun sebagai string saat build.
--- |
--- | Dipakai dari TypeScript lewat `src/feed.ts`. Keluarannya harus identik byte-per-byte
--- | dengan versi TypeScript asli (join dengan `\n`, elemen kosong di akhir).
 module Site.Feed
   ( feedXml
   , sitemapXml
@@ -23,7 +19,6 @@ import Data.Function.Uncurried (Fn2, runFn2)
 import Site.Markup (escapeMarkup)
 import Site.Post (Section, Summary, firstPresent, newestSorted)
 
--- | Dari `src/config.ts`, `src/route.ts` dan `Feed.ffi.ts` lewat FFI (lihat `Feed.js`).
 foreign import feedPath :: String
 
 foreign import siteDescription :: String
@@ -36,10 +31,8 @@ foreign import sitemapPath :: String
 
 foreign import postCanonical :: Fn2 Section String String
 
--- | Kanonik Home, tiap section, lalu tiap artikel (urutan `siteRoutes`).
 foreign import siteCanonicals :: Array Summary -> Array String
 
--- | Melempar `Error` JS dengan pesan yang sama seperti versi TypeScript asli.
 foreign import feedDate :: Fn2 String String String
 
 xmlDeclaration :: String

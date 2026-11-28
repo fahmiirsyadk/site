@@ -7,9 +7,6 @@ export type ScribbleKeyframe = Readonly<{
   offset: number
 }>
 
-// Implementasinya ditulis di PureScript (ps/src/Site/Scribble/Plan.purs). Anotasi di
-// bawah adalah kontraknya: tsc menolak bila tipe hasil generator
-// (ps/output/*/index.d.ts) tidak cocok dengan API yang dipakai modul lain.
 export const scribbleVariants: Array.NonEmptyReadonlyArray<string> =
   Plan.scribbleVariants
 

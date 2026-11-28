@@ -19,7 +19,6 @@ const elementView = <M>(
 const nodeView = <M>(h: Html.H<M>, node: BodyNode): View.Content<M> | string =>
   typeof node === 'string' ? node : elementView(h, node)
 
-// Satu slice body post, dari pohon node yang dibuat saat build.
 export const PostSlice = <M>(
   h: Html.H<M>,
   slice: BodySlice,

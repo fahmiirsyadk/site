@@ -39,9 +39,6 @@
   font-display: optional;
 }
 
-/* The site palette. These tokens generate the `paper`/`ink`/`coral`/
-   `hairline` utilities used by the views, and plain CSS reads them through
-   var(); the appearance constants cannot drift between the two. */
 @theme {
   --font-sans:
     Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -54,10 +51,8 @@
   --color-hairline: #e5e5e5;
 }
 
-/* The shell owns the theme with the `dark` class on <html>. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* The views build class names in TypeScript, so scan the source tree. */
 @source "./";
 
 @layer base {
@@ -68,7 +63,6 @@
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    /* The ink the dithered images are drawn in. */
     --dither-ink: var(--color-coral);
   }
 
@@ -76,8 +70,6 @@
     color-scheme: dark;
   }
 
-  /* The page shell scrolls this panel rather than the document. Reserve its
-     scrollbar gutter so route changes cannot shift the canvas width. */
   #content-scroll {
     scrollbar-gutter: stable;
   }
@@ -108,16 +100,6 @@
   font-family: 'Instrument Serif', Georgia, 'Times New Roman', serif;
 }
 
-/* ---------------------------------------------------------------------------
-   Route transition.
-
-   The Model's navigation names a phase and the shell writes it to
-   data-route-motion. The incoming page is visible as soon as it is rendered.
-
-   The leaving duration is duplicated in routeLeaveMilliseconds, which is how
-   long the update waits before pushing history. A test asserts the number.
-   --------------------------------------------------------------------------- */
-
 .route-content {
   opacity: 1;
   transform: translateY(0);
@@ -141,15 +123,6 @@
     transition-duration: 0.01ms;
   }
 }
-
-/* ---------------------------------------------------------------------------
-   Entrance sequence.
-
-   Major regions fade from blur and differ only by delay.
-   The sequence is CSS-only, so it starts with prerendered markup and never
-   waits for hydration. It deliberately avoids scale and translation because
-   canvas widgets measure their boxes with getBoundingClientRect.
-   --------------------------------------------------------------------------- */
 
 @keyframes reveal-step {
   from {
@@ -179,8 +152,6 @@
   animation-delay: 240ms;
 }
 
-/* Every block of the post body participates. Cap the stagger so a long
-   article does not accumulate entrance delays. */
 .post-slice {
   display: contents;
 }
@@ -255,9 +226,6 @@ html.dark .footer-theme-toggle:focus-visible {
   outline-color: var(--color-coral-bright);
 }
 
-/* The header's hollow mark canvas. The widget draws into it; CSS owns the
-   cursor and touch behaviour. */
-
 .hollow-mark {
   display: block;
   width: 100%;
@@ -271,10 +239,6 @@ html.dark .footer-theme-toggle:focus-visible {
 .hollow-mark[data-dragging='true'] {
   cursor: grabbing;
 }
-
-/* The scribble around "thinking about". The path starts hidden; the
-   Site.Widgets.Scribble widget stages a variant and draws it with the Web
-   Animations API. */
 
 .thinking-scribble {
   position: relative;
@@ -311,9 +275,6 @@ html.dark .footer-theme-toggle:focus-visible {
   fill: none;
   visibility: hidden;
 }
-
-/* The GitHub preview card. The transform rules own the positioning; the
-   source's hover and focus-within variants slide it down from the link. */
 
 .github-preview-card {
   transform: translate(-50%, 0.35rem);
@@ -369,10 +330,6 @@ html.dark .theme-sun {
   height: 1.125rem;
 }
 
-/* The sea footer keeps a floor of vertical space so the shader has a canvas
-   to mount into even when the page content is short; the canvas itself is
-   pinned to the bottom of that area, matching the source site. */
-
 #sea-footer {
   min-height: clamp(240px, 34vh, 420px);
 }
@@ -390,13 +347,6 @@ html.dark .theme-sun {
   }
 }
 
-/* ---------------------------------------------------------------------------
-   Post page.
-
-   Ported from the source site: cover, media, prose scale, and the footnote
-   block. The body itself is the HTML `plugins/markdown.ts` renders.
-   --------------------------------------------------------------------------- */
-
 .post-cover {
   aspect-ratio: 16 / 7;
   background: transparent;
@@ -409,7 +359,6 @@ html.dark .theme-sun {
   object-fit: cover;
 }
 
-/* The canvas draws loading noise, then resolves it into the image. */
 .dithered-image [data-dithered-canvas] {
   opacity: 0;
 }
@@ -505,8 +454,6 @@ html.dark .theme-sun {
   width: 100%;
   image-rendering: pixelated;
 }
-
-/* The back and copy controls at the end of a post. */
 
 .post-action-bar {
   display: flex;
@@ -675,8 +622,6 @@ html.dark .post-prose .footnotes {
   border-top-color: #262626;
 }
 
-/* highlight.js token colors: a github-flavored palette that reads on the
-   light and dark code backgrounds above. */
 .hljs-comment,
 .hljs-quote {
   color: #6a737d;

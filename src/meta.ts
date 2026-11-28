@@ -23,8 +23,6 @@ export type Meta = Readonly<{
   author: string
 }>
 
-// Isi meta dan JSON-LD ditulis di PureScript (ps/src/Site/Meta.purs); di sini hanya
-// pencocokan route. Anotasi di bawah adalah kontraknya terhadap hasil generator.
 const homeMeta: Meta = MetaPs.homeMeta
 
 const sectionMeta: (section: Section) => Meta = MetaPs.sectionMeta
@@ -45,7 +43,5 @@ export const metaForRoute = (route: AppRoute): Meta =>
     NotFound: () => notFoundMeta,
   })
 
-// Objek JSON-LD halaman (`WebSite` atau `BlogPosting`). HtmlHead.jsonLd yang
-// meng-escape-nya untuk <script>.
 export const jsonLdValue = (route: AppRoute, meta: Meta): object =>
   MetaPs.jsonLdOf(canonicalForRoute(route), meta)

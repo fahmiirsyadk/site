@@ -10,9 +10,6 @@ const summaries: ReadonlyArray<PostSummary> = Schema.decodeUnknownSync(
 
 const loadedPosts = new Map<string, Post>()
 
-// Urutan, pencarian, dan tetangga artikel ditulis di PureScript (ps/src/Site/Content.purs).
-// Anotasi di bawah adalah kontraknya: tsc menolak bila tipe hasil generator
-// (ps/output/*/index.d.ts) tidak cocok dengan API yang dipakai modul lain.
 export const publishedPosts: ReadonlyArray<PostSummary> =
   ContentPs.publishedOf(summaries)
 
@@ -34,10 +31,6 @@ export const neighboringPosts = (
 
 export const findLoadedPost = (slug: string): Option.Option<Post> =>
   Option.fromUndefinedOr(loadedPosts.get(slug))
-
-export const registerLoadedPost = (post: Post): void => {
-  loadedPosts.set(post.slug, post)
-}
 
 export const prefetchPosts = (): void => {
   publishedPosts.forEach(post => {

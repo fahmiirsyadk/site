@@ -69,9 +69,6 @@ export type SeaInput = Readonly<{
   reduceMotion: boolean
 }>
 
-// Implementasinya ditulis di PureScript (ps/src/Site/Sea/Simulation.purs). Anotasi di
-// bawah adalah kontraknya: tsc menolak bila tipe hasil generator
-// (ps/output/*/index.d.ts) tidak cocok dengan API yang dipakai modul lain.
 export const frameTiming: (
   timestamp: number,
   previousTimestamp: number,

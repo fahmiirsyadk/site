@@ -1,10 +1,3 @@
--- | Geometri mesh hollow: cangkang bola luar dan dalam, dua bibir (rim), dan kubus di
--- | dalamnya, dipak menjadi vertex berisi 7 float (posisi, normal, region).
--- |
--- | Dipakai dari TypeScript lewat `src/hollow/geometry.ts`. Urutan operasi float
--- | dijaga persis seperti versi TypeScript lama supaya `/hollow-mesh.bin` tetap
--- | bit-identik (floating point tidak asosiatif), jadi `a * b * c` ditulis sebagai
--- | `(a * b) * c` dan seterusnya.
 module Site.Hollow.Geometry
   ( floatsPerVertex
   , hollowVertexCount
@@ -49,7 +42,6 @@ hollowVertexCount =
     + 2 * ringSegments * 2 * 3
     + 6 * 2 * 3
 
--- | Sama seperti `indices` di TypeScript: 0 sampai count - 1.
 indices :: Int -> Array Int
 indices count = range 0 (count - 1)
 
@@ -83,7 +75,6 @@ cornerFloats region corner =
 triangle :: Corner -> Corner -> Corner -> Number -> Array Number
 triangle a b c region = concatMap (cornerFloats region) [ a, b, c ]
 
--- | Sudut ring dalam radian: `(ring / ringSegments) * Math.PI * 2`.
 ringAngle :: Int -> Number
 ringAngle ring = (toNumber ring / toNumber ringSegments) * pi * 2.0
 

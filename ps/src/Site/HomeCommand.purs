@@ -1,7 +1,3 @@
--- | Command bodies `HomePage`: memuat profil dan kontribusi GitHub untuk kartunya.
--- |
--- | Dipakai dari `src/pages/HomePage.ts`, yang membungkusnya dengan `Command.make`.
--- | Schema dan URL-nya dari `src/github.ts` (lihat `HomeCommand.js`).
 module Site.HomeCommand
   ( ProfileMessage
   , ContributionsMessage
@@ -39,7 +35,6 @@ type ContributionsMessage = TaggedUnion
   , "FailedLoadGitHubContributions" :: {}
   )
 
--- | JSON dari `url`, diperiksa dengan `schema`.
 fetchDecoded
   :: forall a e r
    . String
@@ -49,7 +44,6 @@ fetchDecoded url schema = do
   body <- tryPromise @"GitHubRequestFailed" (\reason -> { url, reason }) (fetchJson url)
   decodeUnknown schema body
 
--- | Request yang gagal, status bukan 2xx, atau body yang bentuknya salah: `Failed…`.
 loadGitHubProfile :: Eff () () ProfileMessage
 loadGitHubProfile =
   map (\profile -> tagged @"SucceededLoadGitHubProfile" { profile })

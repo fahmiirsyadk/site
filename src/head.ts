@@ -16,8 +16,6 @@ export type PageHead = Readonly<{
   structuredData: object
 }>
 
-// Daftar tag `<meta>` (urutan dan isinya) ditulis di PureScript (ps/src/Site/Head.purs).
-// Anotasinya adalah kontrak terhadap tipe hasil generator.
 const presentMetaTags: (meta: Meta) => ReadonlyArray<MetaTag> =
   HeadPs.presentMetaTags
 
@@ -34,8 +32,6 @@ const metaEntry = (tag: MetaTag): HtmlHead.Meta =>
     ? HtmlHead.meta({ name: tag.key, content: tag.content })
     : HtmlHead.meta({ property: tag.key, content: tag.content })
 
-// Head per halaman, dipakai option `head` di App. Effect UI menulisnya di
-// server dan menyinkronkannya di browser setiap route berganti.
 export const headEntries = (route: AppRoute) => {
   const meta = metaForRoute(route)
   const head = pageHeadFor(route, meta)

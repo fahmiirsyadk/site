@@ -134,20 +134,13 @@ const waitForMountPasses = (count: number): Promise<void> =>
     setTimeout(resolve, mountPassMilliseconds * count + 40),
   )
 
-// Budget for vi.waitFor. The default second is too short when every test file
-// runs at once and the mount timers drift.
 const settle = { timeout: 5000 }
 
-// A mounted image is watched by the visibility observer, the one created
-// without options (the reach observer has a root margin).
 const isMounted = (element: Element): boolean =>
   observers.some(
     observer => observer.options === undefined && observer.targets.has(element),
   )
 
-// Bring images into reach, wait until each one is mounted, then report them
-// visible again so the mounted roots hear it. Waiting a fixed number of mount
-// passes instead lost the second report when the timers ran late.
 const comeIntoView = async (
   elements: ReadonlyArray<Element>,
 ): Promise<void> => {

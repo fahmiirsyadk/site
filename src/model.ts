@@ -13,8 +13,6 @@ export const AppModel = Schema.Struct({
   labLink: LabLinkState,
   navigation: Navigation,
   navigationRevision: Schema.Int,
-  // true sejak route pertama kali berganti di client. Halaman post yang
-  // dibuka setelahnya memunculkan body-nya bertahap.
   navigated: Schema.Boolean,
 })
 export type AppModel = typeof AppModel.Type

@@ -7,8 +7,6 @@ import { App } from './App'
 import { findPost, loadPost, prefetchPosts } from './content'
 import { AppRoute } from './route'
 
-// View post membaca isi post dari cache modul, jadi post di URL awal dimuat
-// sebelum hydrate supaya DOM dari server bisa diadopsi apa adanya.
 const bootPost = AppRoute.parse(window.location.pathname).pipe(
   Option.flatMap(route =>
     AppRoute.match(route, {

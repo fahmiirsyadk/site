@@ -57,9 +57,6 @@ export type RasterLayout = Readonly<{
   canvasHeight: number
 }>
 
-// Implementasinya ditulis di PureScript (ps/src/Site/Hollow/Simulation.purs). Anotasi di
-// bawah adalah kontraknya: tsc menolak bila tipe hasil generator
-// (ps/output/*/index.d.ts) tidak cocok dengan API yang dipakai modul lain.
 export const initialHollowMotion: HollowMotion = Simulation.initialHollowMotion
 
 export const stepHollowMotion: (

@@ -42,9 +42,6 @@ const measureGeometry = (root: HTMLElement, prose: HTMLElement): Geometry => ({
   ).filter(heading => heading.id !== ''),
 })
 
-// Dijalankan oleh mount di elemen layout post. Host Effect UI bisa memindah
-// layout ke induk lain setelah mount mulai, jadi elemen scroll dan prose dicari
-// ulang setiap frame, dan scroll didengar di document (fase capture).
 export const readingProgressStream = (
   layout: HTMLElement,
 ): Stream.Stream<ReadingProgress> =>

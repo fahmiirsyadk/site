@@ -1,7 +1,3 @@
--- | Progres baca sebuah artikel: dari geometri scroll ke persentase dan progres tiap heading,
--- | serta tombol keyboard ke perintah rail progres.
--- |
--- | Dipakai dari TypeScript lewat `src/reading.ts`; tipe TS-nya dibuat oleh `ps/tools/dts-iris.ts`.
 module Site.Reading
   ( HeadingGeometry
   , Geometry
@@ -38,20 +34,17 @@ type HeadingPosition = { id :: String, level :: Int, progress :: Int }
 
 type ReadingProgress = { percent :: Int, headings :: Array HeadingPosition }
 
--- | Runtime `{ _tag, ...fields }`, sama dengan `ProgressCommand` dari `defineTaggedUnion` di TS.
 type ProgressCommand = TaggedUnion
   ( "AdjustBy" :: { delta :: Int }
   , "SelectAt" :: { percent :: Int }
   )
 
--- | Heading dianggap terbaca saat melewati garis 35% dari tinggi viewport.
 headingAnchorRatio :: Number
 headingAnchorRatio = 0.35
 
 clampProgress :: Number -> Number
 clampProgress value = min 100.0 (max 0.0 value)
 
--- | Membulatkan setengah ke atas, hasilnya di antara 0 dan 100.
 clampPercent :: Number -> Int
 clampPercent value = floor (clampProgress value + 0.5)
 

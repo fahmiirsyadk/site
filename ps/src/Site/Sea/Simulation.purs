@@ -1,11 +1,3 @@
--- | Simulasi laut footer: waktu frame, gerak kubus yang mengejar target (drag, kecepatan,
--- | hover lab), tata letak render, dan uniform shader per frame.
--- |
--- | Dipakai dari TypeScript lewat `src/sea/simulation.ts`. `seaFrame` dan `applyPointer`
--- | jalan tiap frame animasi, jadi fungsi berargumen banyak memakai `FnN` (satu panggilan
--- | JS biasa, tanpa currying) dan modul ini memanggilnya langsung dengan `runFnN`.
--- | `min`/`max` dari `Data.Number` adalah `Math.min`/`Math.max` (NaN merambat), tidak
--- | seperti `min`/`max` Prelude.
 module Site.Sea.Simulation
   ( FrameTiming
   , Point
@@ -62,12 +54,10 @@ type RenderLayout =
   , sceneHeight :: Number
   }
 
--- | Nullary di runtime berupa string ("Down" | "Move" | "Up").
 data PointerKind = Down | Move | Up
 
 type SeaPointer = { kind :: PointerKind, position :: Point, size :: Size }
 
--- | Di runtime `{ _tag: "Released" }` atau `{ _tag: "Dragging", start, base }`.
 type Drag = TaggedUnion
   ( "Released" :: {}
   , "Dragging" :: { start :: Point, base :: Point }
@@ -161,7 +151,6 @@ releasedDamping = 0.95
 labHoverRate :: Number
 labHoverRate = 0.003
 
--- | Satu sumbu: `smooth` mengejar `target`, kecepatan dihaluskan dari selisih per frame.
 stepAxis :: Number -> Number -> Number -> Number -> Number -> { smooth :: Number, velocity :: Number }
 stepAxis target smoothed previous velocity damping =
   let

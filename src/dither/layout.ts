@@ -26,9 +26,6 @@ export type Crop = Readonly<{
   height: number
 }>
 
-// Implementasinya ditulis di PureScript (ps/src/Site/Dither/Layout.purs). Anotasi di
-// bawah adalah kontraknya: tsc menolak bila tipe hasil generator
-// (ps/output/*/index.d.ts) tidak cocok dengan API yang dipakai modul lain.
 export const fallbackInk: Ink = Layout.fallbackInk
 
 export const parseInk: (value: string) => Option.Option<Ink> = Layout.parseInk

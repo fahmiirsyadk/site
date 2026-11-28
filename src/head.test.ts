@@ -22,8 +22,6 @@ const chaoticPendulum = postRoute('thought', 'chaotic-pendulum')
 const structuredDataOf = (route: AppRoute): unknown =>
   pageHeadOf(route).structuredData
 
-// Head yang ditulis server untuk route itu, lewat render App yang sama
-// dengan layerHttp.
 const renderedHead = (route: AppRoute): Promise<string> =>
   HtmlServer.renderToHtml(App, Router.props(AppRoute)).pipe(
     Effect.map(rendered => rendered.head),

@@ -31,7 +31,5 @@ const nodeOf = (node: ChildNode): ReadonlyArray<BodyNode> => {
   ]
 }
 
-// Mengubah satu slice HTML hasil markdown-it menjadi pohon node. Tag di luar
-// `bodyTags` menggagalkan build, supaya tidak ada konten yang hilang diam-diam.
 export const htmlToSlice = (html: string): BodySlice =>
   parseFragment(html).childNodes.flatMap(nodeOf)

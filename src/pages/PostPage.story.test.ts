@@ -26,7 +26,6 @@ const unloaded = Option.getOrThrow(
 )
 const copyUrl = canonicalForRoute(postRoute('thought', 'chaotic-pendulum'))
 
-// Key subscription memuat deps-nya, misalnya `postReveal:true`.
 const isTicking = (s: { readonly subscriptions: ReadonlyArray<string> }) =>
   s.subscriptions.some(key => key.startsWith('postReveal'))
 const revealKey = 'postReveal:true'
@@ -42,11 +41,9 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-// Post yang sudah dimuat dan dibuka langsung: tidak ada Command di init.
 const direct = () =>
   Story.make(PostPage, { summary: chaotic, initialReveal: false })
 
-// Post yang dibuka lewat navigasi: init membaca fragment dulu.
 const navigated = (fragment: string | null = null) =>
   Effect.map(
     Story.make(PostPage, { summary: chaotic, initialReveal: true }),

@@ -21,7 +21,6 @@ const hollowMark = Locator.attr('data-hollow')
 const pageView = Locator.attr('id', 'page-view')
 const labLink = HtmlLocator.role('link', { name: 'lab' })
 
-// App dengan shell: tema sudah dibaca dan kedua gambar shell sudah jalan.
 const shown = (route: AppRoute = homeRoute, theme: Theme = 'light') =>
   Effect.map(HtmlScene.make(App, { route }), s =>
     s

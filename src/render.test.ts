@@ -17,8 +17,6 @@ const RenderTest = (url: string) =>
     Layer.provideMerge(TestHost.layer()),
   )
 
-// Setelah hydrate, mount hollow mark mengambil mesh-nya. Di sini tidak ada
-// server, jadi request itu dijawab 404 dan mark tetap pada bentuk awalnya.
 beforeEach(() => {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(
     new Response(null, { status: 404 }),

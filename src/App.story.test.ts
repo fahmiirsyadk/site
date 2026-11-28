@@ -24,7 +24,6 @@ const thoughtRoute = sectionRoute('thought')
 const labRoute = sectionRoute('lab')
 const postOnThought = postRoute('thought', 'chaotic-pendulum')
 
-// App mulai dengan BootTheme; setiap story menyelesaikannya dulu.
 const booted = (route: AppRoute = homeRoute) =>
   Effect.map(Story.make(App, { route }), s =>
     s
@@ -41,7 +40,6 @@ const routeKey = (s: { readonly subscriptions: ReadonlyArray<string> }) => {
 const leavingFor = (route: AppRoute, revision: number) =>
   Navigation.Leaving({ route, revision })
 
-// matchMedia dengan hasil `matches` per query.
 const mediaMatches = (matches: (query: string) => boolean) => {
   vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
     matches: matches(query),
@@ -94,7 +92,6 @@ describe('leaving a page', () => {
         assert.deepStrictEqual(s.model.navigation, Navigation.Settled())
         assert.isTrue(s.model.navigated)
 
-        // Halaman baru dimulai dari atas.
         s.expectExact(ResetContentScroll).resolve(ResetContentScroll, undefined)
       }),
   )
@@ -113,7 +110,6 @@ describe('leaving a page', () => {
           )
         assert.deepStrictEqual(s.model.navigation, leavingFor(labRoute, 2))
 
-        // Wait milik klik pertama sudah basi: tidak ada yang berubah.
         s.resolve(
           WaitBeforeNavigation.make({ route: thoughtRoute, revision: 1 }),
           AppMessage.CompletedWaitBeforeNavigation({

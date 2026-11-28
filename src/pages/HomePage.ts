@@ -12,10 +12,6 @@ import {
   HomePageModel,
 } from './HomePageSchema.ts'
 
-// COMMAND
-
-// Isi Command ditulis di PureScript (ps/src/Site/HomeCommand.purs). Anotasinya
-// adalah kontrak terhadap tipe hasil generator.
 const loadGitHubProfile: Effect.Effect<HomePageMessage> =
   HomeCommand.loadGitHubProfile
 
@@ -34,15 +30,11 @@ export const LoadGitHubContributions = Command.make(
   () => loadGitHubContributions,
 )
 
-// COMPONENT
-
 export const HomePage = Html.component({
   name: 'HomePage',
   model: HomePageModel,
   message: HomePageMessage,
   events: HomePageEvents,
-  // Setelah Back, request yang belum selesai tidak jalan lagi, jadi preview
-  // boleh meminta ulang kalau datanya belum lengkap.
   restore: model => ({
     ...model,
     gitHubRequested:

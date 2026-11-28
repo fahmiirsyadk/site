@@ -1,7 +1,3 @@
--- | Ukuran grid dither untuk sebuah kotak, warna tinta dari CSS, crop "cover" untuk
--- | gambar sumber, dan waktu animasi reveal.
--- |
--- | Dipakai dari TypeScript lewat `src/dither/layout.ts`.
 module Site.Dither.Layout
   ( Ink
   , DitherBox
@@ -57,13 +53,11 @@ minimumPixelRatio = 1.0
 maximumPixelRatio :: Number
 maximumPixelRatio = 2.0
 
--- | Satu kanal warna dari dua digit hex, dalam rentang 0..1.
 channelAt :: String -> Int -> Maybe Number
 channelAt hex start =
   fromStringAs hexadecimal (String.take 2 (String.drop start hex))
     <#> \value -> toNumber value / 255.0
 
--- | `#rrggbb`, `rrggbb`, `#rgb` atau `rgb`; selain itu `None`.
 parseInk :: String -> Option Ink
 parseInk value = Option.fromMaybe do
   let
@@ -114,6 +108,4 @@ revealProgress = mkFn2 \maybeStarted timestamp -> case toMaybe maybeStarted of
 
 shouldDrawFrame :: Fn3 Boolean Number Number Boolean
 shouldDrawFrame = mkFn3 \reduceMotion timestamp previousTimestamp ->
-  -- Ditulis dengan `<=`: Iris mengompilasi `a >= b` menjadi `!(a < b)`, yang bernilai
-  -- true untuk NaN (berbeda dari JS). `<` dan `<=` dikompilasi apa adanya.
   reduceMotion || frameIntervalMilliseconds <= timestamp - previousTimestamp

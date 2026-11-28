@@ -28,10 +28,6 @@ import {
   PostPageProps,
 } from './PostPageSchema.ts'
 
-// COMMAND
-
-// Isi Command ditulis di PureScript (ps/src/Site/PostCommand.purs). Anotasinya
-// adalah kontrak terhadap tipe hasil generator.
 const loadPost: (slug: string) => Effect.Effect<PostPageMessage> =
   PostCommand.loadPost
 
@@ -80,8 +76,6 @@ export const WaitBeforeCopyReset = Command.make(
   { args: { revision: Schema.Int } },
   ({ revision }) => waitBeforeCopyReset(revision),
 )
-
-// COMPONENT
 
 const PostPageDef = Html.component({
   name: 'PostPage',

@@ -16,10 +16,6 @@ import { Theme, toggleTheme } from './theme.ts'
 import { SectionView } from './view/section.ts'
 import { NotFoundBody, StandardBody } from './view/shell.ts'
 
-// COMMAND
-
-// Isi Command ditulis di PureScript (ps/src/Site/AppCommand.purs). Anotasinya
-// adalah kontrak terhadap tipe hasil generator.
 const waitBeforeNavigation: (
   route: AppRoute,
   revision: number,
@@ -54,8 +50,6 @@ export const ApplyTheme = Command.make(
 const pushRoute = (route: AppRoute) =>
   Router.push(AppRoute, route).pipe(Command.asNoop)
 
-// COMPONENT
-
 const isSameRoute = Schema.toEquivalence(AppRoute)
 
 const requestedNavigation = (route: AppRoute) =>
@@ -83,8 +77,6 @@ export const App = Html.component({
     }).run(BootTheme.make()),
   update: {
     ChangedRoute: ($, { route }) => {
-      // Hanya route dari link yang sedang diikuti yang mulai dari atas. Back
-      // atau forward di tengah fade menyerahkan scroll ke browser.
       const followed = Navigation.match($.model.navigation, {
         Settled: () => false,
         Leaving: leaving => isSameRoute(leaving.route, route),

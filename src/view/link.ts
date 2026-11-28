@@ -3,10 +3,6 @@ import { type Html } from '@effect/ui/html'
 import { internalLinkKey } from '../config.ts'
 import { type AppRoute, routePath } from '../route.ts'
 
-// Klik kiri biasa diambil alih untuk animasi keluar halaman. Klik dengan
-// modifier dibiarkan ke browser (tab baru, dsb.). Saat handler mengembalikan
-// message, default-nya dibatalkan, dan BrowserRouter melewati klik yang sudah
-// dibatalkan, jadi navigasinya jalan lewat update.
 const isPlainClick = (click: Html.PointerPayload): boolean =>
   click.button === 0 && !click.shift && !click.ctrl && !click.alt && !click.meta
 

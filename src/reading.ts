@@ -42,9 +42,6 @@ export type Geometry = Readonly<{
   headings: ReadonlyArray<HeadingGeometry>
 }>
 
-// Implementasinya ditulis di PureScript (ps/src/Site/Reading.purs). Anotasi di bawah
-// adalah kontraknya: tsc menolak bila tipe hasil generator (ps/output/*/index.d.ts)
-// tidak cocok dengan API yang dipakai modul lain.
 export const clampPercent: (value: number) => number = Reading.clampPercent
 
 export const clampProgress: (value: number) => number = Reading.clampProgress

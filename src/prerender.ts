@@ -9,8 +9,6 @@ export const prerenderRoutes: ReadonlyArray<AppRoute> =
 export const prerenderPaths: ReadonlyArray<string> =
   prerenderRoutes.map(routePath)
 
-// Status HTTP tiap route. Route Post dengan slug yang tidak terbit tetap
-// cocok dengan pola `/:section/:slug`, jadi 404-nya ditentukan di sini.
 export const pageStatus = (route: AppRoute): number =>
   AppRoute.match(route, {
     Home: () => 200,

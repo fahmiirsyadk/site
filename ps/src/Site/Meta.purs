@@ -1,6 +1,3 @@
--- | Meta halaman (judul, deskripsi, gambar kartu sosial) dan nilai JSON-LD-nya.
--- |
--- | Dipakai dari TypeScript lewat `src/meta.ts`; pencocokan `AppRoute` tetap di sana.
 module Site.Meta
   ( ImageDetails
   , PageType
@@ -22,7 +19,6 @@ import EffectTS.Literal (Literal, literal, literalLabel)
 import EffectTS.Option (Option, none, some, toMaybe)
 import Site.Post (Section, Summary, firstPresent, socialCardAlt, socialCardPath)
 
--- | Dari `src/config.ts` lewat FFI (lihat `Meta.js`).
 foreign import defaultSocialImage :: String
 
 foreign import githubDisplayName :: String
@@ -101,14 +97,8 @@ postMeta post =
   , author: githubDisplayName
   }
 
---------------------------------------------------------------------------------
--- JSON-LD
-
--- | Objek JSON-LD biasa di runtime (salah satu bentuk di bawah). Opaque di sini karena
--- | bentuknya berbeda per jenis halaman; `HtmlHead.jsonLd` yang meng-escape-nya.
 foreign import data JsonLd :: Type
 
--- | `image` JSON-LD: URL saja, atau `ImageObject`.
 foreign import data ImageLd :: Type
 
 type Person = { "@type" :: String, name :: String, url :: String }
@@ -145,7 +135,6 @@ type BlogPosting =
   , datePublished :: String
   }
 
--- | Fungsi identitas di runtime (lihat `Meta.js`); hanya mengubah tipe ke yang opaque.
 foreign import webSiteLd :: WebSite -> JsonLd
 
 foreign import blogPostingLd :: BlogPosting -> JsonLd
@@ -171,7 +160,6 @@ imageOf meta = case toMaybe meta.imageDetails of
       , caption: alt
       }
 
--- | `BlogPosting` untuk halaman yang punya tanggal terbit, `WebSite` untuk yang lain.
 jsonLdOf :: Fn2 String Meta JsonLd
 jsonLdOf = mkFn2 \canonical meta -> case toMaybe meta.publishedAt of
   Nothing ->

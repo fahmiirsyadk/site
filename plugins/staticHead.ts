@@ -4,8 +4,6 @@ import { staticHeadMarkup } from '../src/staticHead.ts'
 
 const marker = '<!--static-head-->'
 
-// Menyisipkan bagian head yang sama di semua halaman (favicon, feed, preload
-// font, skrip anti-flash) ke index.html, template setiap halaman.
 export const staticHead = (): Plugin => ({
   name: 'site-static-head',
   transformIndexHtml: {

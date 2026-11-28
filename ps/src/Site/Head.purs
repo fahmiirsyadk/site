@@ -1,6 +1,3 @@
--- | Tag `<meta>` halaman, dalam urutan tetap, untuk nilai `Meta` yang ada isinya.
--- |
--- | Dipakai dari TypeScript lewat `src/head.ts`; entri `Head`/`HtmlHead` Effect UI tetap di sana.
 module Site.Head
   ( MetaAttribute
   , MetaTag
@@ -17,7 +14,6 @@ import EffectTS.Literal (Literal, literal, literalLabel)
 import EffectTS.Option (toMaybe)
 import Site.Meta (Meta)
 
--- | Dari `src/config.ts` lewat FFI (lihat `Head.js`).
 foreign import githubProfileUrl :: String
 
 foreign import siteName :: String

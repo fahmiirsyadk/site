@@ -1,6 +1,3 @@
-// Implementasi FFI untuk Site.Browser. Fungsi yang mengembalikan `() => A` adalah
-// `Effect A` PureScript: dijalankan saat Effect-nya jalan, bukan saat dipanggil.
-// Path import dihitung dari `ps/src/Site/` dan `ps/output/Site.Browser/` (3 tingkat dari root).
 export { afterPaint } from '../../../src/paint.ts'
 
 export const matchesMedia = (query: string) => (): boolean =>

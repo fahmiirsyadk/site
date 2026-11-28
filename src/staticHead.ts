@@ -16,8 +16,6 @@ const fontPreloads = [
 
 const hollowMeshPreload = `<link rel="preload" href="${hollowMeshPath}" as="fetch" crossorigin="">`
 
-// Bagian head yang sama di semua halaman. Plugin staticHead menyisipkannya ke
-// index.html, yang jadi template setiap halaman.
 export const staticHeadMarkup = [
   favicon,
   feedLink,
