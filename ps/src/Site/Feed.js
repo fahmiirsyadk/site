@@ -10,5 +10,4 @@ export {
   postCanonical,
   siteCanonicals,
   feedDate,
-  sortedCopy,
 } from "../../../ps/src/Site/Feed.ffi.ts";

@@ -1,23 +1,8 @@
 import { Option } from 'effect'
 
-import {
-  defaultSocialImage,
-  githubDisplayName,
-  githubProfileUrl,
-  siteDescription,
-  siteName,
-  siteUrl,
-  socialCardHeight,
-  socialCardMime,
-  socialCardWidth,
-} from './config'
+import * as MetaPs from '../ps/output/Site.Meta/index.js'
 import { findPost } from './content'
-import {
-  type PostSummary,
-  firstPresent,
-  socialCardAlt,
-  socialCardPath,
-} from './post'
+import { type PostSummary, type Section } from './post'
 import { AppRoute, canonicalForRoute } from './route'
 
 export type ImageDetails = Readonly<{
@@ -38,97 +23,29 @@ export type Meta = Readonly<{
   author: string
 }>
 
-const absoluteAsset = (path: string): string => `${siteUrl}${path}`
+// Isi meta dan JSON-LD ditulis di PureScript (ps/src/Site/Meta.purs); di sini hanya
+// pencocokan route. Anotasi di bawah adalah kontraknya terhadap hasil generator.
+const homeMeta: Meta = MetaPs.homeMeta
 
-const cardDetails = (alt: string): Option.Option<ImageDetails> =>
-  Option.some({
-    width: socialCardWidth,
-    height: socialCardHeight,
-    mime: socialCardMime,
-    alt,
-  })
+const sectionMeta: (section: Section) => Meta = MetaPs.sectionMeta
 
-const websiteMeta = (title: string, description: string): Meta => ({
-  title,
-  socialTitle: title,
-  description,
-  image: absoluteAsset(defaultSocialImage),
-  imageDetails: cardDetails(siteName),
-  type: 'website',
-  publishedAt: Option.none(),
-  author: githubDisplayName,
-})
+const postMeta: (post: PostSummary) => Meta = MetaPs.postMeta
 
-const notFoundMeta = (): Meta =>
-  websiteMeta(`Not found - ${siteName}`, 'There is nothing at this address.')
-
-const postMeta = (post: PostSummary): Meta => ({
-  title: post.title,
-  socialTitle: firstPresent([post.ogTitle], post.title),
-  description: firstPresent(
-    [post.ogDescription, post.excerpt],
-    siteDescription,
-  ),
-  image: absoluteAsset(socialCardPath(post)),
-  imageDetails: cardDetails(socialCardAlt(post)),
-  type: 'article',
-  publishedAt: Option.some(post.date),
-  author: githubDisplayName,
-})
+const notFoundMeta: Meta = MetaPs.notFoundMeta
 
 export const metaForRoute = (route: AppRoute): Meta =>
   AppRoute.match(route, {
-    Home: () => websiteMeta(siteName, siteDescription),
-    Section: ({ params }) =>
-      websiteMeta(`${params.section} - ${siteName}`, siteDescription),
+    Home: () => homeMeta,
+    Section: ({ params }) => sectionMeta(params.section),
     Post: ({ params }) =>
       Option.match(findPost(params.section, params.slug), {
-        onNone: notFoundMeta,
+        onNone: () => notFoundMeta,
         onSome: postMeta,
       }),
-    NotFound: notFoundMeta,
+    NotFound: () => notFoundMeta,
   })
 
-const person = {
-  '@type': 'Person',
-  name: githubDisplayName,
-  url: githubProfileUrl,
-}
-
-// Objek JSON-LD halaman. HtmlHead.jsonLd yang meng-escape-nya untuk <script>.
-export const jsonLdValue = (route: AppRoute, meta: Meta): object => {
-  const canonical = canonicalForRoute(route)
-  return Option.match(meta.publishedAt, {
-    onNone: () => ({
-      '@context': 'https://schema.org',
-      '@type': 'WebSite',
-      name: siteName,
-      url: siteUrl,
-      description: meta.description,
-      author: person,
-    }),
-    onSome: datePublished => ({
-      '@context': 'https://schema.org',
-      '@type': 'BlogPosting',
-      headline: meta.title,
-      name: meta.title,
-      description: meta.description,
-      url: canonical,
-      mainEntityOfPage: { '@type': 'WebPage', '@id': canonical },
-      author: person,
-      image: Option.match(meta.imageDetails, {
-        onNone: () => meta.image,
-        onSome: ({ width, height, mime, alt }) => ({
-          '@type': 'ImageObject',
-          url: meta.image,
-          contentUrl: meta.image,
-          width,
-          height,
-          encodingFormat: mime,
-          caption: alt,
-        }),
-      }),
-      datePublished,
-    }),
-  })
-}
+// Objek JSON-LD halaman (`WebSite` atau `BlogPosting`). HtmlHead.jsonLd yang
+// meng-escape-nya untuk <script>.
+export const jsonLdValue = (route: AppRoute, meta: Meta): object =>
+  MetaPs.jsonLdOf(canonicalForRoute(route), meta)

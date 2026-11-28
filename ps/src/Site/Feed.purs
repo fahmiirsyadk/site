@@ -3,9 +3,7 @@
 -- | Dipakai dari TypeScript lewat `src/feed.ts`. Keluarannya harus identik byte-per-byte
 -- | dengan versi TypeScript asli (join dengan `\n`, elemen kosong di akhir).
 module Site.Feed
-  ( Section
-  , Summary
-  , feedXml
+  ( feedXml
   , sitemapXml
   , robotsTxt
   , feedPath
@@ -16,18 +14,14 @@ module Site.Feed
   , postCanonical
   , siteCanonicals
   , feedDate
-  , sortedCopy
   ) where
 
 import Prelude
 
 import Data.Array as Array
-import Data.Function.Uncurried (Fn2, mkFn2, runFn2)
-import Data.Unit (Unit)
-import EffectTS.Literal (Literal)
-import EffectTS.Option (Option)
+import Data.Function.Uncurried (Fn2, runFn2)
 import Site.Markup (escapeMarkup)
-import Site.Post (firstPresent, newestFirst)
+import Site.Post (Section, Summary, firstPresent, newestSorted)
 
 -- | Dari `src/config.ts`, `src/route.ts` dan `Feed.ffi.ts` lewat FFI (lihat `Feed.js`).
 foreign import feedPath :: String
@@ -48,28 +42,6 @@ foreign import siteCanonicals :: Array Summary -> Array String
 -- | Melempar `Error` JS dengan pesan yang sama seperti versi TypeScript asli.
 foreign import feedDate :: Fn2 String String String
 
--- | Salinan terurut dengan `Array.prototype.sort` JS.
-foreign import sortedCopy :: forall a. Fn2 (Fn2 a a Number) (Array a) (Array a)
-
-type Section = Literal ( thought :: Unit, lab :: Unit )
-
--- | Bentuk `PostSummary` Schema di TS (field yang tidak dipakai tetap dibawa agar
--- | `siteCanonicals` menerima daftar artikel tanpa kehilangan field).
-type Summary =
-  { slug :: String
-  , title :: String
-  , section :: Section
-  , date :: String
-  , dateLabel :: String
-  , tags :: Array String
-  , excerpt :: Option String
-  , banner :: Option String
-  , ogTitle :: Option String
-  , ogDescription :: Option String
-  , ogImage :: Option String
-  , toc :: Array { id :: String, label :: String, level :: Int }
-  }
-
 xmlDeclaration :: String
 xmlDeclaration = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
 
@@ -78,13 +50,6 @@ textElement name value = "<" <> name <> ">" <> escapeMarkup value <> "</" <> nam
 
 lines :: Array String -> String
 lines = Array.intercalate "\n"
-
-newestSorted :: Array Summary -> Array Summary
-newestSorted =
-  runFn2 sortedCopy
-    ( mkFn2 \left right ->
-        runFn2 newestFirst { date: left.date } { date: right.date }
-    )
 
 feedItem :: Summary -> String
 feedItem post =

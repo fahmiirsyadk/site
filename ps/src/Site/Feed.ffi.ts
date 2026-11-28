@@ -27,9 +27,3 @@ export const feedDate = (slug: string, date: string): string => {
   }
   return parsed.toUTCString()
 }
-
-// `Array.prototype.sort` JS pada salinan, supaya perilaku pembanding (termasuk NaN) sama.
-export const sortedCopy = <A>(
-  compare: (left: A, right: A) => number,
-  items: ReadonlyArray<A>,
-): ReadonlyArray<A> => [...items].sort(compare)

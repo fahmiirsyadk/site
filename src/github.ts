@@ -2,6 +2,7 @@ import { Option, Schema } from 'effect'
 
 import { UiSchema } from '@effect/ui'
 
+import * as GitHubPs from '../ps/output/Site.GitHub/index.js'
 import { githubUsername } from './config'
 
 export const profileUrl = `https://api.github.com/users/${githubUsername}`
@@ -33,29 +34,11 @@ export const GitHubStatus = UiSchema.TaggedEnum({
 })
 export type GitHubStatus = typeof GitHubStatus.Type
 
-const recentSquares = 56
-
-const activityOf = (
-  profile: GitHubProfile,
-  contributions: GitHubContributions,
-): GitHubActivity => {
-  const levels = contributions.contributions.map(day => day.level)
-  return {
-    contributions: contributions.total.lastYear,
-    followers: profile.followers,
-    levels: levels.slice(Math.max(0, levels.length - recentSquares)),
-  }
-}
-
-export const statusOf = (
+// Implementasinya ditulis di PureScript (ps/src/Site/GitHub.purs). Anotasi di bawah
+// adalah kontraknya: tsc menolak bila tipe hasil generator (ps/output/*/index.d.ts)
+// tidak cocok dengan API yang dipakai modul lain.
+export const statusOf: (
   profile: Option.Option<GitHubProfile>,
   contributions: Option.Option<GitHubContributions>,
   failed: boolean,
-): GitHubStatus =>
-  Option.match(Option.all([profile, contributions]), {
-    onNone: () => (failed ? GitHubStatus.Failed() : GitHubStatus.Loading()),
-    onSome: ([loadedProfile, loadedContributions]) =>
-      GitHubStatus.Ready({
-        activity: activityOf(loadedProfile, loadedContributions),
-      }),
-  })
+) => GitHubStatus = GitHubPs.statusOf

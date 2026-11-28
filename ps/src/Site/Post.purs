@@ -4,11 +4,16 @@
 -- | Dipakai dari TypeScript lewat `src/post.ts`. Tipe Schema (`Section`, `PostSummary`,
 -- | `Post`, `PostReveal` Effect UI, dan sebagainya) tetap di TypeScript.
 module Site.Post
-  ( PostReveal
+  ( Section
+  , Summary
+  , PostReveal
   , socialCardPath
   , socialCardAlt
   , oldestFirst
   , newestFirst
+  , oldestSorted
+  , newestSorted
+  , sortedCopy
   , firstPresent
   , visibleSlices
   , isRevealPending
@@ -18,10 +23,31 @@ module Site.Post
 import Prelude
 
 import Data.Array as Array
-import Data.Function.Uncurried (Fn2, mkFn2)
+import Data.Function.Uncurried (Fn2, mkFn2, runFn2)
 import Data.Maybe (Maybe(..), fromMaybe)
+import Data.Unit (Unit)
+import EffectTS.Literal (Literal)
 import EffectTS.Option (Option, toMaybe)
 import EffectTS.TaggedUnion (TaggedUnion, case_, on, tagged)
+
+type Section = Literal ( thought :: Unit, lab :: Unit )
+
+-- | Bentuk `PostSummary` Schema di TS (semua field dibawa, supaya daftar artikel bisa
+-- | diteruskan tanpa kehilangan field).
+type Summary =
+  { slug :: String
+  , title :: String
+  , section :: Section
+  , date :: String
+  , dateLabel :: String
+  , tags :: Array String
+  , excerpt :: Option String
+  , banner :: Option String
+  , ogTitle :: Option String
+  , ogDescription :: Option String
+  , ogImage :: Option String
+  , toc :: Array { id :: String, label :: String, level :: Int }
+  }
 
 -- | Runtime `{ _tag, ...fields }`, sama dengan `PostReveal` dari `defineTaggedUnion` di TS.
 type PostReveal = TaggedUnion
@@ -34,8 +60,11 @@ foreign import socialDirectory :: String
 
 foreign import siteName :: String
 
--- | `Date.parse` dari FFI (`ps/src/Site/Post.js`).
+-- | `Date.parse` dari FFI (`Post.ffi.ts`).
 foreign import parseDate :: String -> Number
+
+-- | Salinan terurut dengan `Array.prototype.sort` JS.
+foreign import sortedCopy :: forall a. Fn2 (Fn2 a a Number) (Array a) (Array a)
 
 socialCardPath :: { section :: String, slug :: String } -> String
 socialCardPath post = socialDirectory <> "/" <> post.section <> "/" <> post.slug <> ".png"
@@ -52,6 +81,16 @@ oldestFirst = mkFn2 \left right -> publishedAt left - publishedAt right
 
 newestFirst :: Fn2 { date :: String } { date :: String } Number
 newestFirst = mkFn2 \left right -> publishedAt right - publishedAt left
+
+-- | Salinan yang terurut dari yang paling lama terbit.
+oldestSorted :: Array Summary -> Array Summary
+oldestSorted =
+  runFn2 sortedCopy (mkFn2 \left right -> runFn2 oldestFirst { date: left.date } { date: right.date })
+
+-- | Salinan yang terurut dari yang paling baru terbit.
+newestSorted :: Array Summary -> Array Summary
+newestSorted =
+  runFn2 sortedCopy (mkFn2 \left right -> runFn2 newestFirst { date: left.date } { date: right.date })
 
 -- | Nilai `Some` pertama yang tidak kosong, atau `fallback`. `Some ""` ikut dilewati.
 firstPresent :: Fn2 (Array (Option String)) String String

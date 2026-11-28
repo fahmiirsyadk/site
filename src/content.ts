@@ -1,13 +1,8 @@
-import { Array, Option, Schema } from 'effect'
+import { Option, Schema } from 'effect'
 import { loadPostModule, postSummaries } from 'virtual:post-index'
 
-import {
-  Post,
-  PostSummary,
-  type Section,
-  newestFirst,
-  oldestFirst,
-} from './post'
+import * as ContentPs from '../ps/output/Site.Content/index.js'
+import { Post, PostSummary, type Section } from './post'
 
 const summaries: ReadonlyArray<PostSummary> = Schema.decodeUnknownSync(
   Schema.Array(PostSummary),
@@ -15,40 +10,27 @@ const summaries: ReadonlyArray<PostSummary> = Schema.decodeUnknownSync(
 
 const loadedPosts = new Map<string, Post>()
 
-export const publishedPosts: ReadonlyArray<PostSummary> = [...summaries].sort(
-  newestFirst,
-)
+// Urutan, pencarian, dan tetangga artikel ditulis di PureScript (ps/src/Site/Content.purs).
+// Anotasi di bawah adalah kontraknya: tsc menolak bila tipe hasil generator
+// (ps/output/*/index.d.ts) tidak cocok dengan API yang dipakai modul lain.
+export const publishedPosts: ReadonlyArray<PostSummary> =
+  ContentPs.publishedOf(summaries)
 
 export const postsInSection = (section: Section): ReadonlyArray<PostSummary> =>
-  publishedPosts.filter(summary => summary.section === section)
+  ContentPs.postsInSection(publishedPosts, section)
 
 export const findPost = (
   section: Section,
   slug: string,
 ): Option.Option<PostSummary> =>
-  Array.findFirst(
-    publishedPosts,
-    summary => summary.section === section && summary.slug === slug,
-  )
+  ContentPs.findPost(publishedPosts, section, slug)
 
 export const neighboringPosts = (
   post: PostSummary,
 ): Readonly<{
   older: Option.Option<PostSummary>
   newer: Option.Option<PostSummary>
-}> => {
-  const siblings = [
-    ...publishedPosts.filter(summary => summary.section === post.section),
-  ].sort(oldestFirst)
-  const index = Array.findFirstIndex(
-    siblings,
-    summary => summary.slug === post.slug,
-  )
-  return {
-    older: Option.flatMap(index, position => Array.get(siblings, position - 1)),
-    newer: Option.flatMap(index, position => Array.get(siblings, position + 1)),
-  }
-}
+}> => ContentPs.neighboringPosts(publishedPosts, post)
 
 export const findLoadedPost = (slug: string): Option.Option<Post> =>
   Option.fromUndefinedOr(loadedPosts.get(slug))
