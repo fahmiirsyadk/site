@@ -10,10 +10,16 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'plugins/**/*.test.ts'],
     environment: 'happy-dom',
-    setupFiles: ['./src/vitest-setup.ts'],
-    server: {
-      deps: {
-        inline: ['foldkit', '@foldkit/ui', '@foldkit/devtools'],
+    // View yang dirender memuat gambar dan stylesheet; happy-dom tidak perlu
+    // mengambilnya, dan tanpa ini ia mencoba localhost:3000.
+    environmentOptions: {
+      happyDOM: {
+        settings: {
+          disableCSSFileLoading: true,
+          disableJavaScriptFileLoading: true,
+          disableIframePageLoading: true,
+          handleDisabledFileLoadingAsSuccess: true,
+        },
       },
     },
   },

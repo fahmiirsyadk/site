@@ -2,7 +2,7 @@
 -- | pertama yang terisi, serta reveal bertahap badan artikel.
 -- |
 -- | Dipakai dari TypeScript lewat `src/post.ts`. Tipe Schema (`Section`, `PostSummary`,
--- | `Post`, `PostReveal` Foldkit, dan sebagainya) tetap di TypeScript.
+-- | `Post`, `PostReveal` Effect UI, dan sebagainya) tetap di TypeScript.
 module Site.Post
   ( PostReveal
   , socialCardPath
@@ -69,25 +69,25 @@ revealing :: Int -> PostReveal
 revealing shown = tagged @"Revealing" { shown }
 
 -- | Sama dengan `slices.slice(0, shown)` di JS: `shown` negatif dihitung dari belakang.
-sliceHead :: Int -> Array String -> Array String
+sliceHead :: forall a. Int -> Array a -> Array a
 sliceHead shown slices =
   Array.take (if shown < 0 then max 0 (Array.length slices + shown) else shown) slices
 
-visibleSlices :: Fn2 PostReveal (Array String) (Array String)
+visibleSlices :: forall a. Fn2 PostReveal (Array a) (Array a)
 visibleSlices = mkFn2 \reveal slices ->
   ( case_
       # on @"Complete" (\_ -> slices)
       # on @"Revealing" (\{ shown } -> sliceHead shown slices)
   ) reveal
 
-isRevealPending :: Fn2 PostReveal (Array String) Boolean
+isRevealPending :: forall a. Fn2 PostReveal (Array a) Boolean
 isRevealPending = mkFn2 \reveal slices ->
   ( case_
       # on @"Complete" (\_ -> false)
       # on @"Revealing" (\{ shown } -> shown < Array.length slices)
   ) reveal
 
-revealNextSlice :: Fn2 PostReveal (Array String) PostReveal
+revealNextSlice :: forall a. Fn2 PostReveal (Array a) PostReveal
 revealNextSlice = mkFn2 \reveal slices ->
   ( case_
       # on @"Complete" (\_ -> complete)

@@ -1,36 +1,42 @@
-import { Option } from 'effect'
-import { Runtime } from 'foldkit'
-import { fromString as parseUrl } from 'foldkit/url'
+import { Effect, Layer, Option } from 'effect'
 
-import { prefetchPosts } from './content'
-import { Model, init, preloadRoute, subscriptions, update, view } from './main'
-import { Message } from './message'
-import { adoptRenderedPost } from './renderedPost'
-import { urlToAppRoute } from './route'
-import './styles.css'
+import { Router } from '@effect/ui'
+import { BrowserRouter, HtmlHydrate } from '@effect/ui/html'
 
-const application = Runtime.makeApplication({
-  Model,
-  init,
-  update,
-  view,
-  subscriptions,
-  container: document.getElementById('root'),
-  routing: {
-    onUrlRequest: request => Message.ClickedLink({ request }),
-    onUrlChange: url => Message.ChangedUrl({ url }),
-  },
-  devTools: {
-    Message,
-  },
-})
+import { App } from './App'
+import { findPost, loadPost, prefetchPosts } from './content'
+import { AppRoute } from './route'
 
-const bootUrl = Option.getOrThrow(parseUrl(window.location.href))
-const bootRoute = urlToAppRoute(bootUrl)
-if (Option.isNone(adoptRenderedPost(bootRoute))) {
-  await preloadRoute(bootRoute)
+// View post membaca isi post dari cache modul, jadi post di URL awal dimuat
+// sebelum hydrate supaya DOM dari server bisa diadopsi apa adanya.
+const bootPost = AppRoute.parse(window.location.pathname).pipe(
+  Option.flatMap(route =>
+    AppRoute.match(route, {
+      Home: () => Option.none(),
+      Section: () => Option.none(),
+      Post: ({ params }) => findPost(params.section, params.slug),
+      NotFound: () => Option.none(),
+    }),
+  ),
+)
+if (Option.isSome(bootPost)) {
+  await loadPost(bootPost.value.slug)
 }
-Runtime.hydrate(application)
+
+const root = document.getElementById('root')
+const state = document.getElementById('state')?.textContent
+if (root === null || state === undefined || state === null) {
+  throw new Error('the page has no #root or #state to hydrate')
+}
+
+const Main = HtmlHydrate.hydrate(
+  App,
+  Router.props(AppRoute),
+  root,
+  JSON.parse(state),
+).pipe(Layer.provide(BrowserRouter.layer({ routes: AppRoute })))
+
+Layer.launch(Main).pipe(Effect.runFork)
 
 const idleFallbackMilliseconds = 1000
 if ('requestIdleCallback' in window) {

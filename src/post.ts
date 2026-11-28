@@ -1,7 +1,9 @@
 import { Option, Schema } from 'effect'
-import { defineTaggedUnion } from 'foldkit/schema'
+
+import { UiSchema } from '@effect/ui'
 
 import * as PostPs from '../ps/output/Site.Post/index.js'
+import { BodySlice } from './postBody.ts'
 
 export const Section = Schema.Literals(['thought', 'lab'])
 export type Section = typeof Section.Type
@@ -35,7 +37,7 @@ export type PostSummary = typeof PostSummary.Type
 
 export const Post = Schema.Struct({
   ...postFields,
-  slices: Schema.Array(Schema.String),
+  slices: Schema.Array(BodySlice),
 })
 export type Post = typeof Post.Type
 
@@ -60,7 +62,7 @@ export const firstPresent: (
   fallback: string,
 ) => string = PostPs.firstPresent
 
-export const CopyStatus = defineTaggedUnion({
+export const CopyStatus = UiSchema.TaggedEnum({
   NotCopied: {},
   Copied: {},
 })
@@ -72,23 +74,23 @@ export const CopyState = Schema.Struct({
 })
 export type CopyState = typeof CopyState.Type
 
-export const PostReveal = defineTaggedUnion({
+export const PostReveal = UiSchema.TaggedEnum({
   Complete: {},
   Revealing: { shown: Schema.Int },
 })
 export type PostReveal = typeof PostReveal.Type
 
-export const visibleSlices: (
+export const visibleSlices: <A>(
   reveal: PostReveal,
-  slices: ReadonlyArray<string>,
-) => ReadonlyArray<string> = PostPs.visibleSlices
+  slices: ReadonlyArray<A>,
+) => ReadonlyArray<A> = PostPs.visibleSlices
 
-export const isRevealPending: (
+export const isRevealPending: <A>(
   reveal: PostReveal,
-  slices: ReadonlyArray<string>,
+  slices: ReadonlyArray<A>,
 ) => boolean = PostPs.isRevealPending
 
-export const revealNextSlice: (
+export const revealNextSlice: <A>(
   reveal: PostReveal,
-  slices: ReadonlyArray<string>,
+  slices: ReadonlyArray<A>,
 ) => PostReveal = PostPs.revealNextSlice

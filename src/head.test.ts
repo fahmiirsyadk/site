@@ -1,18 +1,35 @@
-import { Option } from 'effect'
+import { Effect, Option } from 'effect'
 import { describe, expect, test } from 'vitest'
 
-import { siteDescription, siteUrl } from './config'
-import { headMarkup, pageHeadFor, pageHeadOf } from './head'
-import { jsonLdScript, metaForRoute } from './meta'
-import { AppRoute } from './route'
+import { Router } from '@effect/ui'
+import { HtmlServer } from '@effect/ui/html'
 
-const chaoticPendulum = AppRoute.Post({
-  section: 'thought',
-  slug: 'chaotic-pendulum',
-})
+import { App } from './App'
+import { siteDescription, siteUrl } from './config'
+import { pageHeadFor, pageHeadOf } from './head'
+import { metaForRoute } from './meta'
+import {
+  AppRoute,
+  homeRoute,
+  postRoute,
+  routePath,
+  sectionRoute,
+} from './route'
+import { staticHeadMarkup } from './staticHead'
+
+const chaoticPendulum = postRoute('thought', 'chaotic-pendulum')
 
 const structuredDataOf = (route: AppRoute): unknown =>
-  JSON.parse(pageHeadOf(route).structuredData)
+  pageHeadOf(route).structuredData
+
+// Head yang ditulis server untuk route itu, lewat render App yang sama
+// dengan layerHttp.
+const renderedHead = (route: AppRoute): Promise<string> =>
+  HtmlServer.renderToHtml(App, Router.props(AppRoute)).pipe(
+    Effect.map(rendered => rendered.head),
+    Effect.provide(Router.memory({ routes: AppRoute, url: routePath(route) })),
+    Effect.runPromise,
+  )
 
 const contentOf = (route: AppRoute, key: string): string | undefined =>
   pageHeadOf(route).meta.find(tag => tag.key === key)?.content
@@ -31,10 +48,7 @@ describe('post head', () => {
   })
 
   test('gives a post without an ogImage the card at its section and slug, described', () => {
-    const route = AppRoute.Post({
-      section: 'thought',
-      slug: 'should-we-rely-on-llm',
-    })
+    const route = postRoute('thought', 'should-we-rely-on-llm')
     const card = `${siteUrl}/assets/social/thought/should-we-rely-on-llm.png`
 
     expect(contentOf(route, 'og:image')).toBe(card)
@@ -52,10 +66,7 @@ describe('post head', () => {
   })
 
   test('writes the structured data image as an ImageObject describing the card', () => {
-    const route = AppRoute.Post({
-      section: 'thought',
-      slug: 'should-we-rely-on-llm',
-    })
+    const route = postRoute('thought', 'should-we-rely-on-llm')
     const card = `${siteUrl}/assets/social/thought/should-we-rely-on-llm.png`
 
     expect(structuredDataOf(route)).toMatchObject({
@@ -88,7 +99,7 @@ describe('post head', () => {
       'og:image:alt',
       'twitter:image:alt',
     ].forEach(key => expect(keys).not.toContain(key))
-    expect(JSON.parse(head.structuredData)).toMatchObject({
+    expect(head.structuredData).toMatchObject({
       image: unknown.image,
     })
   })
@@ -101,58 +112,62 @@ describe('post head', () => {
     expect(structuredDataOf(chaoticPendulum)).toMatchObject({
       '@type': 'BlogPosting',
       headline: 'Chaotic pendulum',
-      url: `${siteUrl}/thought/chaotic-pendulum/`,
+      url: `${siteUrl}/thought/chaotic-pendulum`,
       datePublished: '2026-06-22T06:30:00+07:00',
     })
   })
 
-  test('escapes quotes in post metadata before it reaches the attribute', () => {
-    expect(headMarkup(chaoticPendulum)).toContain(
-      'content="Chaotic Pendulum: Compassion, Judgment, and the Room That Won&#39;t Sit Still"',
+  test('keeps quotes in post metadata inside the attribute', async () => {
+    const head = new DOMParser().parseFromString(
+      `<head>${await renderedHead(chaoticPendulum)}</head>`,
+      'text/html',
+    )
+
+    expect(
+      head.querySelector('meta[property="og:title"]')?.getAttribute('content'),
+    ).toBe(
+      "Chaotic Pendulum: Compassion, Judgment, and the Room That Won't Sit Still",
     )
   })
 
-  test('keeps script-closing text inside the structured data from ending the script', () => {
-    const route = chaoticPendulum
-    const hostile = { ...metaForRoute(route), title: '</script><script>' }
-    const json = jsonLdScript(route, hostile)
+  test('writes the canonical URL and the structured data into the server head', async () => {
+    const head = await renderedHead(chaoticPendulum)
 
-    expect(json).not.toContain('</script>')
-    expect(JSON.parse(json)).toMatchObject({ headline: '</script><script>' })
+    expect(head).toContain(
+      `<link rel="canonical" href="${siteUrl}/thought/chaotic-pendulum"`,
+    )
+    expect(head).toContain('<script type="application/ld+json"')
+    expect(head).toContain('"@type":"BlogPosting"')
   })
 })
 
 describe('site head', () => {
   test('describes the home page as the website with its own description', () => {
-    expect(contentOf(AppRoute.Home(), 'description')).toBe(siteDescription)
-    expect(contentOf(AppRoute.Home(), 'og:type')).toBe('website')
-    expect(structuredDataOf(AppRoute.Home())).toMatchObject({
+    expect(contentOf(homeRoute, 'description')).toBe(siteDescription)
+    expect(contentOf(homeRoute, 'og:type')).toBe('website')
+    expect(structuredDataOf(homeRoute)).toMatchObject({
       '@type': 'WebSite',
       url: siteUrl,
     })
   })
 
   test('gives a page that is not a post the default card', () => {
-    expect(contentOf(AppRoute.Home(), 'og:image')).toBe(
+    expect(contentOf(homeRoute, 'og:image')).toBe(
       `${siteUrl}/assets/social/default.png`,
     )
   })
 
   test('leaves the article metadata off a page that is not an article', () => {
-    expect(contentOf(AppRoute.Home(), 'article:published_time')).toBeUndefined()
-    expect(
-      contentOf(AppRoute.Section({ section: 'lab' }), 'article:author'),
-    ).toBeUndefined()
+    expect(contentOf(homeRoute, 'article:published_time')).toBeUndefined()
+    expect(contentOf(sectionRoute('lab'), 'article:author')).toBeUndefined()
   })
 
   test('titles a section with its name and the site name in the social title', () => {
-    expect(contentOf(AppRoute.Section({ section: 'lab' }), 'og:title')).toBe(
-      'lab - Faah',
-    )
+    expect(contentOf(sectionRoute('lab'), 'og:title')).toBe('lab - Faah')
   })
 
   test('gives an unknown path the not-found description and no article metadata', () => {
-    const route = AppRoute.NotFound({ path: '/about' })
+    const route = Option.getOrThrow(AppRoute.parse('/about'))
 
     expect(contentOf(route, 'description')).toBe(
       'There is nothing at this address.',
@@ -161,7 +176,7 @@ describe('site head', () => {
   })
 
   test('includes the favicon and the anti-flash theme script in the document head', () => {
-    const markup = headMarkup(AppRoute.Home())
+    const markup = staticHeadMarkup
 
     expect(markup).toContain(
       '<link rel="icon" href="/favicon.svg" type="image/svg+xml">',
@@ -173,7 +188,7 @@ describe('site head', () => {
   })
 
   test('lets a reader discover the feed', () => {
-    expect(headMarkup(AppRoute.Home())).toContain(
+    expect(staticHeadMarkup).toContain(
       '<link rel="alternate" type="application/rss+xml" title="Faah feed" href="/feed.xml">',
     )
   })

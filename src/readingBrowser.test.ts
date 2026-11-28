@@ -40,12 +40,20 @@ const mountPost = (): HTMLElement => {
 
 const startWatching = (received: Array<ReadingProgress>) =>
   Effect.runFork(
-    Stream.runForEach(readingProgressStream, progress =>
+    Stream.runForEach(readingProgressStream(postLayout()), progress =>
       Effect.sync(() => {
         received.push(progress)
       }),
     ),
   )
+
+const postLayout = (): HTMLElement => {
+  const layout = document.querySelector<HTMLElement>('[data-post-layout]')
+  if (layout === null) {
+    throw new Error('the post layout was not mounted')
+  }
+  return layout
+}
 
 afterEach(() => {
   vi.restoreAllMocks()

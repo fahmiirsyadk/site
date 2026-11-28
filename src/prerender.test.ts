@@ -1,18 +1,17 @@
 import { Option } from 'effect'
-import { fromString as parseUrl } from 'foldkit/url'
 import { describe, expect, test } from 'vitest'
 
 import { findPost, publishedPosts } from './content'
 import { allSections } from './post'
-import { prerenderPaths, prerenderRoutes } from './prerender'
-import { AppRoute, routePath, urlToAppRoute } from './route'
+import { pageStatus, prerenderPaths, prerenderRoutes } from './prerender'
+import { AppRoute, postRoute, routePath } from './route'
 
 describe('prerendered paths', () => {
   test('cover the home page, every section, and every published post', () => {
     expect(prerenderPaths).toEqual([
       '/',
-      ...allSections.map(section => `/${section}/`),
-      ...publishedPosts.map(post => `/${post.section}/${post.slug}/`),
+      ...allSections.map(section => `/${section}`),
+      ...publishedPosts.map(post => `/${post.section}/${post.slug}`),
     ])
   })
 
@@ -22,18 +21,34 @@ describe('prerendered paths', () => {
         Home: () => undefined,
         Section: () => undefined,
         NotFound: () => undefined,
-        Post: ({ section, slug }) =>
-          expect(Option.isSome(findPost(section, slug))).toBe(true),
+        Post: ({ params }) =>
+          expect(Option.isSome(findPost(params.section, params.slug))).toBe(
+            true,
+          ),
       }),
     )
   })
 
   test('parses each path back to the route it was built from', () => {
     expect(
-      prerenderPaths.map(path =>
-        urlToAppRoute(Option.getOrThrow(parseUrl(`https://faah.me${path}`))),
-      ),
+      prerenderPaths.map(path => Option.getOrThrow(AppRoute.parse(path))),
     ).toEqual(prerenderRoutes)
     expect(prerenderRoutes.map(routePath)).toEqual([...prerenderPaths])
+  })
+})
+
+describe('page status', () => {
+  test('is 200 for every prerendered page', () => {
+    expect(prerenderRoutes.map(pageStatus)).toEqual(
+      prerenderRoutes.map(() => 200),
+    )
+  })
+
+  test('is 404 for a post slug that was never published', () => {
+    expect(pageStatus(postRoute('thought', 'no-such-post'))).toBe(404)
+  })
+
+  test('is 404 for a path no route matches', () => {
+    expect(pageStatus(Option.getOrThrow(AppRoute.parse('/about')))).toBe(404)
   })
 })

@@ -2,7 +2,7 @@
 // memeriksa tipenya penuh. Dipakai lewat `Feed.js`; path import dihitung dari
 // `ps/src/Site/` dan `ps/output/Site.Feed/` (kedalamannya sama, 3 tingkat dari root repo).
 import type { PostSummary } from '../../../src/post.ts'
-import { AppRoute, canonicalForRoute, siteRoutes } from '../../../src/route.ts'
+import { canonicalForRoute, postRoute, siteRoutes } from '../../../src/route.ts'
 
 export {
   feedPath,
@@ -13,7 +13,7 @@ export {
 } from '../../../src/config.ts'
 
 export const postCanonical = (section: PostSummary['section'], slug: string) =>
-  canonicalForRoute(AppRoute.Post({ section, slug }))
+  canonicalForRoute(postRoute(section, slug))
 
 export const siteCanonicals = (
   posts: ReadonlyArray<PostSummary>,

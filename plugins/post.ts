@@ -6,6 +6,7 @@ import {
   decodeSlug,
   splitFrontmatter,
 } from './frontmatter.ts'
+import { htmlToSlice } from './htmlTree.ts'
 import { renderMarkdown } from './markdown.ts'
 
 const MONTH_NAMES = [
@@ -54,7 +55,7 @@ export const compilePost = (path: string, source: string): CompiledPost => {
     ogDescription: Option.fromUndefinedOr(frontmatter.ogDescription),
     ogImage: Option.fromUndefinedOr(frontmatter.ogImage),
     toc: rendered.toc,
-    slices: rendered.slices,
+    slices: rendered.slices.map(htmlToSlice),
   }
   return { path, status: frontmatter.status, post }
 }

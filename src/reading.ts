@@ -1,5 +1,6 @@
 import { Option, Schema } from 'effect'
-import { defineTaggedUnion } from 'foldkit/schema'
+
+import { UiSchema } from '@effect/ui'
 
 import * as Reading from '../ps/output/Site.Reading/index.js'
 
@@ -21,7 +22,7 @@ export const emptyReadingProgress: ReadingProgress = {
   headings: [],
 }
 
-export const ProgressCommand = defineTaggedUnion({
+export const ProgressCommand = UiSchema.TaggedEnum({
   AdjustBy: { delta: Schema.Int },
   SelectAt: { percent: Schema.Int },
 })

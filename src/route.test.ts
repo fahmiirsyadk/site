@@ -1,43 +1,45 @@
 import { Option } from 'effect'
-import { fromString as parseUrl } from 'foldkit/url'
 import { describe, expect, test } from 'vitest'
 
-import { AppRoute, routePath, urlToAppRoute } from './route'
+import {
+  AppRoute,
+  canonicalForRoute,
+  homeRoute,
+  notFoundPathOf,
+  postRoute,
+  routePath,
+  sectionRoute,
+} from './route'
 
-const urlFor = (path: string) =>
-  Option.getOrThrow(parseUrl(`https://faah.me${path}`))
+const parsed = (path: string): AppRoute =>
+  Option.getOrThrow(AppRoute.parse(path))
 
 describe('routes', () => {
   test.each([
-    AppRoute.Home(),
-    AppRoute.Section({ section: 'thought' }),
-    AppRoute.Section({ section: 'lab' }),
-    AppRoute.Post({ section: 'thought', slug: 'chaotic-pendulum' }),
-    AppRoute.Post({ section: 'lab', slug: 'reconstruct' }),
+    homeRoute,
+    sectionRoute('thought'),
+    sectionRoute('lab'),
+    postRoute('thought', 'chaotic-pendulum'),
+    postRoute('lab', 'reconstruct'),
   ])('parses the path that %o prints back to the same route', route => {
-    expect(urlToAppRoute(urlFor(routePath(route)))).toEqual(route)
+    expect(parsed(routePath(route))).toEqual(route)
   })
 
-  test('accepts a post path without its trailing slash', () => {
-    expect(urlToAppRoute(urlFor('/lab/reconstruct'))).toEqual(
-      AppRoute.Post({ section: 'lab', slug: 'reconstruct' }),
-    )
-  })
-
-  test('accepts a section path without its trailing slash', () => {
-    expect(urlToAppRoute(urlFor('/lab'))).toEqual(
-      AppRoute.Section({ section: 'lab' }),
+  test('prints paths without a trailing slash', () => {
+    expect(routePath(sectionRoute('lab'))).toBe('/lab')
+    expect(routePath(postRoute('lab', 'reconstruct'))).toBe('/lab/reconstruct')
+    expect(canonicalForRoute(postRoute('lab', 'reconstruct'))).toBe(
+      'https://faah.me/lab/reconstruct',
     )
   })
 
   test.each([
-    ['/lab/reconstruct/extra/', '/lab/reconstruct/extra'],
-    ['/unknown-section/reconstruct/', '/unknown-section/reconstruct'],
-    ['/about/', '/about'],
-    ['//about//', '/about'],
-  ])('treats %s as not found at its normalised path %s', (path, normalised) => {
-    expect(urlToAppRoute(urlFor(path))).toEqual(
-      AppRoute.NotFound({ path: normalised }),
-    )
+    ['/lab/reconstruct/extra', '/lab/reconstruct/extra'],
+    ['/unknown-section/reconstruct', '/unknown-section/reconstruct'],
+    ['/about', '/about'],
+  ])('treats %s as not found at %s', (path, notFoundPath) => {
+    const route = parsed(path)
+    expect(route._tag).toBe('NotFound')
+    expect(notFoundPathOf(route)).toBe(notFoundPath)
   })
 })

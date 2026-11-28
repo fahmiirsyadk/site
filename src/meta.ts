@@ -77,12 +77,12 @@ const postMeta = (post: PostSummary): Meta => ({
 })
 
 export const metaForRoute = (route: AppRoute): Meta =>
-  AppRoute.match<Meta>(route, {
+  AppRoute.match(route, {
     Home: () => websiteMeta(siteName, siteDescription),
-    Section: ({ section }) =>
-      websiteMeta(`${section} - ${siteName}`, siteDescription),
-    Post: ({ section, slug }) =>
-      Option.match(findPost(section, slug), {
+    Section: ({ params }) =>
+      websiteMeta(`${params.section} - ${siteName}`, siteDescription),
+    Post: ({ params }) =>
+      Option.match(findPost(params.section, params.slug), {
         onNone: notFoundMeta,
         onSome: postMeta,
       }),
@@ -95,7 +95,8 @@ const person = {
   url: githubProfileUrl,
 }
 
-const jsonLdValue = (route: AppRoute, meta: Meta): Record<string, unknown> => {
+// Objek JSON-LD halaman. HtmlHead.jsonLd yang meng-escape-nya untuk <script>.
+export const jsonLdValue = (route: AppRoute, meta: Meta): object => {
   const canonical = canonicalForRoute(route)
   return Option.match(meta.publishedAt, {
     onNone: () => ({
@@ -131,14 +132,3 @@ const jsonLdValue = (route: AppRoute, meta: Meta): Record<string, unknown> => {
     }),
   })
 }
-
-const escapeScript = (json: string): string =>
-  json
-    .replace(/</g, '\\u003c')
-    .replace(/>/g, '\\u003e')
-    .replace(/&/g, '\\u0026')
-    .replace(/\u2028/g, '\\u2028')
-    .replace(/\u2029/g, '\\u2029')
-
-export const jsonLdScript = (route: AppRoute, meta: Meta): string =>
-  escapeScript(JSON.stringify(jsonLdValue(route, meta)))

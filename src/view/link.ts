@@ -1,22 +1,23 @@
-import { type Attribute, type Html, type HtmlBuilder } from 'foldkit/html'
+import { type Html } from '@effect/ui/html'
 
-import { internalLinkKey } from '../config'
-import { type Message } from '../message'
-import { type AppRoute, routePath } from '../route'
+import { internalLinkKey } from '../config.ts'
+import { type AppRoute, routePath } from '../route.ts'
 
-export const internalLinkAttributes = (
+// Klik kiri biasa diambil alih untuk animasi keluar halaman. Klik dengan
+// modifier dibiarkan ke browser (tab baru, dsb.). Saat handler mengembalikan
+// message, default-nya dibatalkan, dan BrowserRouter melewati klik yang sudah
+// dibatalkan, jadi navigasinya jalan lewat update.
+const isPlainClick = (click: Html.PointerPayload): boolean =>
+  click.button === 0 && !click.shift && !click.ctrl && !click.alt && !click.meta
+
+export const InternalLink = <M>(
+  h: Html.H<M>,
   route: AppRoute,
-  attributes: ReadonlyArray<Attribute<Message>>,
-  h: HtmlBuilder<Message>,
-): ReadonlyArray<Attribute<Message>> => [
-  h.Href(routePath(route)),
-  h.DataAttribute(internalLinkKey, 'true'),
-  ...attributes,
-]
-
-export const internalLink = (
-  route: AppRoute,
-  attributes: ReadonlyArray<Attribute<Message>>,
-  children: ReadonlyArray<Html | string>,
-  h: HtmlBuilder<Message>,
-): Html => h.a(internalLinkAttributes(route, attributes, h), children)
+  onFollow: (route: AppRoute) => M,
+) =>
+  h.a
+    .attr('href', routePath(route))
+    .attr(`data-${internalLinkKey}`, 'true')
+    .on('click', click => (isPlainClick(click) ? onFollow(route) : undefined), {
+      preventDefault: true,
+    })

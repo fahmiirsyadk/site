@@ -1,5 +1,6 @@
 import { Option, Schema } from 'effect'
-import { defineTaggedUnion } from 'foldkit/schema'
+
+import { UiSchema } from '@effect/ui'
 
 import { githubUsername } from './config'
 
@@ -25,7 +26,7 @@ export const GitHubActivity = Schema.Struct({
 })
 export type GitHubActivity = typeof GitHubActivity.Type
 
-export const GitHubStatus = defineTaggedUnion({
+export const GitHubStatus = UiSchema.TaggedEnum({
   Loading: {},
   Failed: {},
   Ready: { activity: GitHubActivity },

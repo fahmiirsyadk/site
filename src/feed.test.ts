@@ -43,9 +43,9 @@ describe('feed', () => {
     const xml = feedXml([post({})])
 
     expect(xml).toContain(
-      '<guid isPermaLink="true">https://faah.me/lab/a-post/</guid>',
+      '<guid isPermaLink="true">https://faah.me/lab/a-post</guid>',
     )
-    expect(xml).toContain('<link>https://faah.me/lab/a-post/</link>')
+    expect(xml).toContain('<link>https://faah.me/lab/a-post</link>')
   })
 
   test('dates a post in the RFC 822 form at the instant it was published', () => {
@@ -83,9 +83,9 @@ describe('sitemap', () => {
   test('names the home page, each section and each post, and nothing else', () => {
     expect(textsOf(sitemapXml([post({})]), 'loc')).toEqual([
       'https://faah.me/',
-      'https://faah.me/thought/',
-      'https://faah.me/lab/',
-      'https://faah.me/lab/a-post/',
+      'https://faah.me/thought',
+      'https://faah.me/lab',
+      'https://faah.me/lab/a-post',
     ])
   })
 })

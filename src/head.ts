@@ -1,10 +1,11 @@
 import { Array, Option, Record } from 'effect'
 
-import { feedPath, githubProfileUrl, hollowMeshPath, siteName } from './config'
-import { escapeMarkup } from './markup'
-import { type Meta, jsonLdScript, metaForRoute } from './meta'
-import { type AppRoute } from './route'
-import { antiFlashScript } from './theme'
+import { Head } from '@effect/ui'
+import { HtmlHead } from '@effect/ui/html'
+
+import { githubProfileUrl, siteName } from './config.ts'
+import { type Meta, jsonLdValue, metaForRoute } from './meta.ts'
+import { type AppRoute, canonicalForRoute } from './route.ts'
 
 type MetaKey = Readonly<{
   attribute: 'name' | 'property'
@@ -43,23 +44,8 @@ export type MetaTag = MetaKey & Readonly<{ content: string }>
 
 export type PageHead = Readonly<{
   meta: ReadonlyArray<MetaTag>
-  structuredData: string
+  structuredData: object
 }>
-
-const favicon = '<link rel="icon" href="/favicon.svg" type="image/svg+xml">'
-
-const feedLink = `<link rel="alternate" type="application/rss+xml" title="${siteName} feed" href="${feedPath}">`
-
-const fontPreload = (href: string, type: string): string =>
-  `<link rel="preload" href="${href}" as="font" type="${type}" crossorigin="">`
-
-const fontPreloads = [
-  fontPreload('/fonts/InterVariable.woff2', 'font/woff2'),
-  fontPreload('/fonts/InstrumentSerif-Regular.ttf', 'font/ttf'),
-  fontPreload('/fonts/InstrumentSerif-Italic.ttf', 'font/ttf'),
-]
-
-const hollowMeshPreload = `<link rel="preload" href="${hollowMeshPath}" as="fetch" crossorigin="">`
 
 const metaValues = (meta: Meta): Record<MetaSlot, Option.Option<string>> => ({
   description: Option.some(meta.description),
@@ -93,35 +79,29 @@ const presentMetaTags = (meta: Meta): ReadonlyArray<MetaTag> => {
 
 export const pageHeadFor = (route: AppRoute, meta: Meta): PageHead => ({
   meta: presentMetaTags(meta),
-  structuredData: jsonLdScript(route, meta),
+  structuredData: jsonLdValue(route, meta),
 })
 
 export const pageHeadOf = (route: AppRoute): PageHead =>
   pageHeadFor(route, metaForRoute(route))
 
-export const headTagSelectors: ReadonlyArray<string> = [
-  ...Array.map(
-    Record.values(metaKeys),
-    ({ attribute, key }) => `meta[${attribute}="${key}"]`,
-  ),
-  'script[type="application/ld+json"]',
-]
+const metaEntry = (tag: MetaTag): HtmlHead.Meta =>
+  tag.attribute === 'name'
+    ? HtmlHead.meta({ name: tag.key, content: tag.content })
+    : HtmlHead.meta({ property: tag.key, content: tag.content })
 
-const metaMarkup = (tag: MetaTag): string =>
-  `<meta ${tag.attribute}="${tag.key}" content="${escapeMarkup(tag.content)}">`
-
-const structuredDataMarkup = (json: string): string =>
-  `<script type="application/ld+json">${json}</script>`
-
-export const headMarkup = (route: AppRoute): string => {
-  const head = pageHeadOf(route)
+// Head per halaman, dipakai option `head` di App. Effect UI menulisnya di
+// server dan menyinkronkannya di browser setiap route berganti.
+export const headEntries = (route: AppRoute) => {
+  const meta = metaForRoute(route)
+  const head = pageHeadFor(route, meta)
+  const canonical = canonicalForRoute(route)
   return [
-    favicon,
-    feedLink,
-    ...fontPreloads,
-    hollowMeshPreload,
-    `<script>${antiFlashScript}</script>`,
-    ...head.meta.map(metaMarkup),
-    structuredDataMarkup(head.structuredData),
-  ].join('\n')
+    Head.title(meta.title),
+    HtmlHead.lang('en'),
+    HtmlHead.link({ rel: 'canonical', href: canonical }),
+    HtmlHead.meta({ property: 'og:url', content: canonical }),
+    ...head.meta.map(metaEntry),
+    HtmlHead.jsonLd(head.structuredData),
+  ]
 }

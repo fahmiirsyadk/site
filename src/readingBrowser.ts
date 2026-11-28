@@ -1,5 +1,4 @@
 import { Effect, Option, Queue, Schema, Stream } from 'effect'
-import { Render } from 'foldkit'
 
 import { contentScrollSelector } from './config'
 import {
@@ -9,6 +8,7 @@ import {
   acquireObserver,
 } from './dither/browser'
 import { reducedMotionQuery } from './dither/contract'
+import { whenConnected } from './paint'
 import {
   type Geometry,
   ReadingProgress,
@@ -18,7 +18,6 @@ import {
 } from './reading'
 
 const postProseSelector = '.post-prose'
-const postLayoutSelector = '[data-post-layout]'
 const postHeadingSelector = 'h2, h3, h4'
 
 const sameReadingProgress = Schema.toEquivalence(ReadingProgress)
@@ -43,16 +42,15 @@ const measureGeometry = (root: HTMLElement, prose: HTMLElement): Geometry => ({
   ).filter(heading => heading.id !== ''),
 })
 
-export const readingProgressStream: Stream.Stream<ReadingProgress> =
+// Dijalankan oleh mount di elemen layout post. Host Effect UI bisa memindah
+// layout ke induk lain setelah mount mulai, jadi elemen scroll dan prose dicari
+// ulang setiap frame, dan scroll didengar di document (fase capture).
+export const readingProgressStream = (
+  layout: HTMLElement,
+): Stream.Stream<ReadingProgress> =>
   Stream.callback<ReadingProgress>(queue =>
     Effect.gen(function* () {
-      yield* Render.afterPaint
-      const root = document.querySelector<HTMLElement>(contentScrollSelector)
-      const prose = document.querySelector<HTMLElement>(postProseSelector)
-      const layout = document.querySelector<HTMLElement>(postLayoutSelector)
-      if (root === null || prose === null || layout === null) {
-        return yield* Effect.never
-      }
+      yield* whenConnected(layout)
 
       const state: {
         measured: Option.Option<ReadingProgress>
@@ -64,7 +62,11 @@ export const readingProgressStream: Stream.Stream<ReadingProgress> =
         emitted: Option.none(),
       }
 
-      const headingsFor = (range: number): ReadingProgress => {
+      const headingsFor = (
+        root: HTMLElement,
+        prose: HTMLElement,
+        range: number,
+      ): ReadingProgress => {
         if (Option.isSome(state.measured) && state.measuredRange === range) {
           return state.measured.value
         }
@@ -75,10 +77,15 @@ export const readingProgressStream: Stream.Stream<ReadingProgress> =
       }
 
       const draw = (): FrameOutcome => {
+        const root = layout.closest<HTMLElement>(contentScrollSelector)
+        const prose = layout.querySelector<HTMLElement>(postProseSelector)
+        if (root === null || prose === null) {
+          return 'Settled'
+        }
         const range = Math.max(0, root.scrollHeight - root.clientHeight)
         const progress: ReadingProgress = {
           percent: scrollPercentage(root.scrollTop, range),
-          headings: headingsFor(range).headings,
+          headings: headingsFor(root, prose, range).headings,
         }
         const changed = Option.match(state.emitted, {
           onNone: () => true,
@@ -98,20 +105,30 @@ export const readingProgressStream: Stream.Stream<ReadingProgress> =
       }
 
       yield* acquireListener(
-        root,
+        document,
         'scroll',
-        () => {
-          frame.invalidate()
+        event => {
+          if (event.target instanceof Node && event.target.contains(layout)) {
+            frame.invalidate()
+          }
         },
-        { passive: true },
+        { capture: true, passive: true },
       )
       const resizes = yield* acquireObserver(
         () => new ResizeObserver(invalidateLayout),
       )
-      resizes.observe(root)
       resizes.observe(layout)
-      yield* acquireListener(root, 'load', invalidateLayout, true)
-      yield* acquireListener(root, 'transitionend', invalidateLayout)
+      yield* acquireListener(
+        document,
+        'load',
+        event => {
+          if (event.target instanceof Node && layout.contains(event.target)) {
+            invalidateLayout()
+          }
+        },
+        true,
+      )
+      yield* acquireListener(layout, 'transitionend', invalidateLayout)
       yield* acquireListener(window, 'resize', invalidateLayout)
 
       frame.setVisible(true)
