@@ -4,6 +4,7 @@ import { Command, Subscription } from '@effect/ui'
 import { Html } from '@effect/ui/html'
 
 import * as PostCommand from '../../ps/output/Site.PostCommand/index.js'
+import { scrollToReadingProgress } from '../../ps/output/Site.ReadingBrowser/index.js'
 import { postSliceMilliseconds } from '../config.ts'
 import { findLoadedPost } from '../content.ts'
 import {
@@ -18,7 +19,6 @@ import {
   clampProgress,
   emptyReadingProgress,
 } from '../reading.ts'
-import { scrollToReadingProgress } from '../readingBrowser.ts'
 import { canonicalForRoute, postRoute } from '../route.ts'
 import { PostView } from '../view/post.ts'
 import {

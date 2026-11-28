@@ -4,6 +4,11 @@ import { Mount } from '@effect/ui'
 import { type Html } from '@effect/ui/html'
 
 import {
+  attachScribble,
+  scribbleKey,
+  scribblePathKey,
+} from '../../ps/output/Site.ScribbleWidget/index.js'
+import {
   emailAddress,
   githubAvatarUrl,
   githubDisplayName,
@@ -17,11 +22,6 @@ import { HomePageMessage } from '../pages/HomePageSchema.ts'
 import { attachedStream } from '../paint.ts'
 import { type PostSummary } from '../post.ts'
 import { postRoute } from '../route.ts'
-import {
-  attachScribble,
-  scribbleKey,
-  scribblePathKey,
-} from '../scribble/widget.ts'
 import { GithubIcon, MailIcon } from './icons.ts'
 import { InternalLink } from './link.ts'
 

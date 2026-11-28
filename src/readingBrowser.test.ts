@@ -1,12 +1,12 @@
 import { Effect, Fiber, Stream } from 'effect'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { reducedMotionQuery } from './dither/contract'
-import { type ReadingProgress } from './reading'
 import {
   readingProgressStream,
   scrollToReadingProgress,
-} from './readingBrowser'
+} from '../ps/output/Site.ReadingBrowser/index.js'
+import { reducedMotionQuery } from './dither/contract'
+import { type ReadingProgress } from './reading'
 
 const nextFrame = (): Promise<void> =>
   new Promise(resolve => {

@@ -1,12 +1,12 @@
 import { Effect, Exit, Fiber, Scope } from 'effect'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
+import { attachScribble } from '../../ps/output/Site.ScribbleWidget/index.js'
 import {
   scribbleCycleMilliseconds,
   scribbleEasing,
   scribbleVariants,
 } from './plan'
-import { attachScribble } from './widget'
 
 type FakeAnimation = {
   keyframes: ReadonlyArray<Keyframe>
