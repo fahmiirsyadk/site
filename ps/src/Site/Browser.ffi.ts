@@ -1,5 +1,3 @@
-export { afterPaint } from '../../../src/paint.ts'
-
 export const matchesMedia = (query: string) => (): boolean =>
   window.matchMedia(query).matches
 

@@ -4,6 +4,10 @@ import { Mount, type View } from '@effect/ui'
 import { type Html } from '@effect/ui/html'
 
 import {
+  attachHollowMark,
+  hollowStateAttribute,
+} from '../../ps/output/Site.HollowMark/index.js'
+import {
   brandMark,
   contentScrollId,
   hollowMarkClass,
@@ -17,7 +21,6 @@ import {
   seaCanvasId,
   seaFooterId,
 } from '../config.ts'
-import { attachHollowMark, hollowStateAttribute } from '../hollow/mark.ts'
 import { AppMessage } from '../message.ts'
 import { type AppModel } from '../model.ts'
 import { Navigation } from '../navigation.ts'

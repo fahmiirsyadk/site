@@ -1,5 +1,6 @@
 import { Effect, FiberHandle, Option, Schedule, type Scope } from 'effect'
 
+import { waitForHollowSetup } from '../../ps/output/Site.HollowMark/index.js'
 import {
   darkClassName,
   labInteractionHovered,
@@ -13,7 +14,6 @@ import {
   waitForIdle,
 } from '../dither/browser'
 import { reducedMotionQuery } from '../dither/contract'
-import { waitForHollowSetup } from '../hollow/mark'
 import {
   type PointerKind,
   type RenderLayout,

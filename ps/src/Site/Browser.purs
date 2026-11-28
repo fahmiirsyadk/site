@@ -1,6 +1,5 @@
 module Site.Browser
-  ( afterPaint
-  , matchesMedia
+  ( matchesMedia
   , storageItem
   , setStorageItem
   , toggleRootClass
@@ -20,8 +19,6 @@ import Data.Nullable (Nullable)
 import Effect (Effect)
 import EffectTS (Eff, Promise, catchAll, trySync, tryPromise)
 import Foreign (Foreign)
-
-foreign import afterPaint :: forall e r. Eff e r Unit
 
 foreign import matchesMedia :: String -> Effect Boolean
 

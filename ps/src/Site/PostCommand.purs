@@ -23,7 +23,8 @@ import Effect.Class (liftEffect)
 import EffectTS (Eff, Promise, sleep)
 import EffectTS.TaggedUnion (TaggedUnion, tagged)
 import JSURI (decodeURIComponent)
-import Site.Browser (afterPaint, locationHash, promiseOutcome, revealElement, writeClipboard)
+import Site.Dom (afterPaint)
+import Site.Browser (locationHash, promiseOutcome, revealElement, writeClipboard)
 
 foreign import loadPostPromise :: String -> Effect (Promise Unit)
 

@@ -17,9 +17,9 @@ export class HollowUnavailable extends Data.TaggedError('HollowUnavailable')<{
 
 export type HollowRenderer = Readonly<{
   isLost: () => boolean
-  resize: (layout: RasterLayout) => void
-  uploadMoon: (image: TexImageSource) => void
-  draw: (uniforms: HollowUniforms) => void
+  resize: (layout: RasterLayout) => () => void
+  uploadMoon: (image: HTMLImageElement) => () => void
+  draw: (uniforms: HollowUniforms) => () => void
 }>
 
 const contextAttributes: WebGLContextAttributes = {
@@ -246,52 +246,53 @@ const acquireMoonTexture = (
     return texture
   })
 
-export const acquireHollowRenderer = (
-  gl: WebGL2RenderingContext,
-  vertices: Float32Array,
-): Effect.Effect<HollowRenderer, HollowUnavailable, Scope.Scope> =>
-  Effect.gen(function* () {
-    const program = yield* acquireProgram(gl)
-    yield* acquireMesh(gl, program, vertices)
-    const texture = yield* acquireMoonTexture(gl, program)
+export const acquireHollowRenderer =
+  (gl: WebGL2RenderingContext) =>
+  (
+    vertices: Float32Array,
+  ): Effect.Effect<HollowRenderer, HollowUnavailable, Scope.Scope> =>
+    Effect.gen(function* () {
+      const program = yield* acquireProgram(gl)
+      yield* acquireMesh(gl, program, vertices)
+      const texture = yield* acquireMoonTexture(gl, program)
 
-    const angle = gl.getUniformLocation(program, 'u_angle')
-    const cubeAngle = gl.getUniformLocation(program, 'u_cube_angle')
-    const aspect = gl.getUniformLocation(program, 'u_aspect')
-    const time = gl.getUniformLocation(program, 'u_time')
-    const labHover = gl.getUniformLocation(program, 'u_lab_hover')
-    const intro = gl.getUniformLocation(program, 'u_intro')
+      const angle = gl.getUniformLocation(program, 'u_angle')
+      const cubeAngle = gl.getUniformLocation(program, 'u_cube_angle')
+      const aspect = gl.getUniformLocation(program, 'u_aspect')
+      const time = gl.getUniformLocation(program, 'u_time')
+      const labHover = gl.getUniformLocation(program, 'u_lab_hover')
+      const intro = gl.getUniformLocation(program, 'u_intro')
 
-    return {
-      isLost: () => gl.isContextLost(),
-      resize: layout => {
-        gl.viewport(0, 0, layout.canvasWidth, layout.canvasHeight)
-      },
-      uploadMoon: image => {
-        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true)
-        gl.activeTexture(gl.TEXTURE0 + moonTextureUnit)
-        gl.bindTexture(gl.TEXTURE_2D, texture)
-        gl.texImage2D(
-          gl.TEXTURE_2D,
-          0,
-          gl.RGBA,
-          gl.RGBA,
-          gl.UNSIGNED_BYTE,
-          image,
-        )
-        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false)
-      },
-      draw: uniforms => {
-        gl.useProgram(program)
-        gl.clearColor(0, 0, 0, 0)
-        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
-        gl.uniform1f(angle, uniforms.angle)
-        gl.uniform1f(cubeAngle, uniforms.cubeAngle)
-        gl.uniform1f(aspect, uniforms.aspect)
-        gl.uniform1f(time, uniforms.time)
-        gl.uniform1f(labHover, uniforms.labHover)
-        gl.uniform1f(intro, uniforms.intro)
-        gl.drawArrays(gl.TRIANGLES, 0, hollowVertexCount)
-      },
-    }
-  })
+      return {
+        isLost: () => gl.isContextLost(),
+        resize: layout => () => {
+          gl.viewport(0, 0, layout.canvasWidth, layout.canvasHeight)
+        },
+        uploadMoon: image => () => {
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true)
+          gl.activeTexture(gl.TEXTURE0 + moonTextureUnit)
+          gl.bindTexture(gl.TEXTURE_2D, texture)
+          gl.texImage2D(
+            gl.TEXTURE_2D,
+            0,
+            gl.RGBA,
+            gl.RGBA,
+            gl.UNSIGNED_BYTE,
+            image,
+          )
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false)
+        },
+        draw: uniforms => () => {
+          gl.useProgram(program)
+          gl.clearColor(0, 0, 0, 0)
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+          gl.uniform1f(angle, uniforms.angle)
+          gl.uniform1f(cubeAngle, uniforms.cubeAngle)
+          gl.uniform1f(aspect, uniforms.aspect)
+          gl.uniform1f(time, uniforms.time)
+          gl.uniform1f(labHover, uniforms.labHover)
+          gl.uniform1f(intro, uniforms.intro)
+          gl.drawArrays(gl.TRIANGLES, 0, hollowVertexCount)
+        },
+      }
+    })

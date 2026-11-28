@@ -16,6 +16,7 @@
             "nullable",
             "numbers",
             "prelude",
+            "refs",
             "strings"
           ]
         },
@@ -690,8 +691,7 @@
     },
     "extra_packages": {
       "effect-ts": {
-        "git": "https://github.com/fahmiirsyadk/purescript-effect.git",
-        "ref": "9d14114b9fb41ae7e517fd36bc4a4794ae9c65ab"
+        "path": "/home/fah/dev/purescript-effect"
       }
     }
   },
@@ -781,9 +781,8 @@
       ]
     },
     "effect-ts": {
-      "type": "git",
-      "url": "https://github.com/fahmiirsyadk/purescript-effect.git",
-      "rev": "9d14114b9fb41ae7e517fd36bc4a4794ae9c65ab",
+      "type": "local",
+      "path": "/home/fah/dev/purescript-effect",
       "dependencies": [
         "effect",
         "foreign",

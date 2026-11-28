@@ -22,7 +22,8 @@ import Effect.Class (liftEffect)
 import EffectTS (Eff, sleep)
 import EffectTS.Literal (literal, literalLabel)
 import EffectTS.TaggedUnion (TaggedUnion, tagged)
-import Site.Browser (afterPaint, attemptOr, matchesMedia, scrollToTop, setStorageItem, storageItem, toggleRootClass)
+import Site.Dom (afterPaint)
+import Site.Browser (attemptOr, matchesMedia, scrollToTop, setStorageItem, storageItem, toggleRootClass)
 import Site.Theme (Theme, themeOf)
 
 foreign import contentScrollSelector :: String

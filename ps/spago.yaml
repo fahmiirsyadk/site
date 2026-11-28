@@ -12,11 +12,11 @@ package:
     - nullable
     - numbers
     - prelude
+    - refs
     - strings
 workspace:
   packageSet:
     registry: 82.0.1
   extraPackages:
     effect-ts:
-      git: https://github.com/fahmiirsyadk/purescript-effect.git
-      ref: 9d14114b9fb41ae7e517fd36bc4a4794ae9c65ab
+      path: /home/fah/dev/purescript-effect
