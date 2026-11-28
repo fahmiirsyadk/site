@@ -23,9 +23,10 @@ export type DitherFrame = Readonly<{
 
 export type DitherRenderer = Readonly<{
   isLost: () => boolean
-  acquireTexture: Effect.Effect<WebGLTexture, DitherUnavailable, Scope.Scope>
-  upload: (texture: WebGLTexture, image: TexImageSource) => void
-  draw: (target: CanvasRenderingContext2D, frame: DitherFrame) => void
+  createTexture: () => WebGLTexture | null
+  deleteTexture: (texture: WebGLTexture) => () => void
+  upload: (texture: WebGLTexture) => (bitmap: ImageBitmap) => () => void
+  draw: (target: CanvasRenderingContext2D) => (frame: DitherFrame) => () => void
 }>
 
 const contextAttributes: WebGLContextAttributes = {
@@ -247,23 +248,40 @@ export const acquireDitherRenderer: Effect.Effect<
 
   return {
     isLost: () => gl.isContextLost(),
-    acquireTexture: acquireTexture(gl).pipe(
-      Effect.tap(texture => Effect.sync(() => prepareTexture(gl, texture))),
-    ),
-    upload: (texture, image) => {
-      gl.bindTexture(gl.TEXTURE_2D, texture)
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
+    createTexture: () => {
+      const texture = gl.createTexture()
+      if (texture !== null) {
+        prepareTexture(gl, texture)
+      }
+      return texture
     },
-    draw: (target, { grid, texture, time, reveal, ink }) => {
-      coverGrid(surface, grid)
-      gl.viewport(0, 0, grid.columns, grid.rows)
-      gl.bindTexture(gl.TEXTURE_2D, texture)
-      gl.uniform2i(gridLocation, grid.columns, grid.rows)
-      gl.uniform1f(timeLocation, time)
-      gl.uniform1f(revealLocation, reveal)
-      gl.uniform3f(inkLocation, ink.red, ink.green, ink.blue)
-      gl.drawArrays(gl.TRIANGLES, 0, 3)
-      copyDots(surface, target, grid)
+    deleteTexture: texture => () => {
+      gl.deleteTexture(texture)
     },
+    upload: texture => bitmap => () => {
+      gl.bindTexture(gl.TEXTURE_2D, texture)
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        bitmap,
+      )
+    },
+    draw:
+      target =>
+      ({ grid, texture, time, reveal, ink }) =>
+      () => {
+        coverGrid(surface, grid)
+        gl.viewport(0, 0, grid.columns, grid.rows)
+        gl.bindTexture(gl.TEXTURE_2D, texture)
+        gl.uniform2i(gridLocation, grid.columns, grid.rows)
+        gl.uniform1f(timeLocation, time)
+        gl.uniform1f(revealLocation, reveal)
+        gl.uniform3f(inkLocation, ink.red, ink.green, ink.blue)
+        gl.drawArrays(gl.TRIANGLES, 0, 3)
+        copyDots(surface, target, grid)
+      },
   }
 })

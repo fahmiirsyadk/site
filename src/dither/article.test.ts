@@ -1,7 +1,7 @@
 import { Effect, Exit, Scope } from 'effect'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
-import { attachDitheredImages } from './article'
+import { attachDitheredImages } from '../../ps/output/Site.DitherArticle/index.js'
 
 const articleMarkup = `
   <article>

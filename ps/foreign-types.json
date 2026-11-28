@@ -13,5 +13,8 @@
   "Site.Html.H": "import(\"@effect/ui/html\").Html.H<T0>",
   "Site.Html.Builder": "import(\"@effect/ui\").View.ElementBuilder<T0, any, any, any, any>",
   "Site.Html.Child": "import(\"@effect/ui\").View.Content<T0, any> | string",
-  "Site.Html.Mount": "import(\"@effect/ui\").Mount.Issued<T0 | import(\"@effect/ui\").Component.Noop, any, any, never>"
+  "Site.Html.Mount": "import(\"@effect/ui\").Mount.Issued<T0 | import(\"@effect/ui\").Component.Noop, any, any, never>",
+  "Site.DitherRoot.Texture": "WebGLTexture",
+  "Site.DitherRoot.Bitmap": "ImageBitmap",
+  "Site.DitherRoot.Context2D": "CanvasRenderingContext2D"
 }
