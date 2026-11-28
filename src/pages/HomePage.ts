@@ -4,8 +4,10 @@ import { Command } from '@effect/ui'
 import { Html } from '@effect/ui/html'
 
 import * as HomeCommand from '../../ps/output/Site.HomeCommand/index.js'
+import { homeView } from '../../ps/output/Site.View.Home/index.js'
+import { publishedPosts } from '../content.ts'
 import { statusOf } from '../github.ts'
-import { HomeView } from '../view/home.ts'
+import { type AppRoute } from '../route.ts'
 import {
   HomePageEvents,
   HomePageMessage,
@@ -29,6 +31,11 @@ export const LoadGitHubContributions = Command.make(
   {},
   () => loadGitHubContributions,
 )
+
+const homeMessages = {
+  navigate: (route: AppRoute) => HomePageMessage.ClickedInternalLink({ route }),
+  engagedGitHubPreview: HomePageMessage.EngagedGitHubPreview(),
+}
 
 export const HomePage = Html.component({
   name: 'HomePage',
@@ -66,8 +73,7 @@ export const HomePage = Html.component({
       $.emit(HomePageEvents.RequestedNavigation({ route })),
   },
   view: (h, model) =>
-    HomeView(
-      h,
+    homeView(h)(homeMessages)(publishedPosts)(
       statusOf(
         model.gitHubProfile,
         model.gitHubContributions,

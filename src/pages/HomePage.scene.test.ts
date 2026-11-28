@@ -4,8 +4,8 @@ import { HtmlLocator, HtmlScene } from '@effect/ui/html/testing'
 import { Locator } from '@effect/ui/testing'
 import { describe, it } from '@effect/vitest'
 
+import { randomScribble } from '../../ps/output/Site.View.Home/index.js'
 import { postRoute } from '../route'
-import { RandomScribble } from '../view/home'
 import {
   HomePage,
   LoadGitHubContributions,
@@ -16,7 +16,7 @@ import { HomePageEvents, HomePageMessage } from './HomePageSchema'
 const gitHubLink = HtmlLocator.role('link', { name: 'GitHub' })
 
 const shown = () =>
-  Effect.map(HtmlScene.make(HomePage, {}), s => s.expectMount(RandomScribble()))
+  Effect.map(HtmlScene.make(HomePage, {}), s => s.expectMount(randomScribble()))
 
 describe('home page', () => {
   it.effect('lists published posts and leaves out drafts', () =>
