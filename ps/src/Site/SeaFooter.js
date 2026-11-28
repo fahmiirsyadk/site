@@ -5,7 +5,6 @@ export {
 } from '../../../src/sea/webgl.ts'
 export {
   capturePointer,
-  documentElement,
   hasRootClass,
   isContextLost,
   parentElementImpl,

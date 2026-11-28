@@ -5,6 +5,7 @@ export {
   cancelFrame,
   canvasElement,
   devicePixelRatio,
+  documentElement,
   documentTarget,
   elementNode,
   elementTarget,

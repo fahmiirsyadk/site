@@ -15,7 +15,6 @@ module Site.DitherRoot
   , reducedMotionQuery
   , acquireDitherRenderer
   , acquireDitheredRoot
-  , documentElement
   , removeAttribute
   , computedProperty
   , findCanvas
@@ -45,7 +44,7 @@ import EffectTS.Option as Opt
 import EffectTS.Scope (Scoped, acquireRelease, fiberRunner, scoped)
 import Site.Browser (matchesMedia)
 import Site.Dither.Layout (Crop, DitherGrid, Ink, SourceSize, coverCrop, ditherGrid, inkFromProperty, isSameGrid, revealProgress, shouldDrawFrame)
-import Site.Dom (Canvas, Element, FrameLoop, Image, acquireFrameLoop, attribute, boundingSize, devicePixelRatio, imageTarget, listen, observeAttributes, observeResize, setAttribute)
+import Site.Dom (Canvas, Element, FrameLoop, Image, acquireFrameLoop, attribute, boundingSize, devicePixelRatio, documentElement, imageTarget, listen, observeAttributes, observeResize, setAttribute)
 
 foreign import data Texture :: Type
 
@@ -114,8 +113,6 @@ foreign import readyAttribute :: String
 foreign import reducedMotionQuery :: String
 
 foreign import acquireDitherRenderer :: forall e r. Eff ( "DitherUnavailable" :: DitherUnavailable ) (Scoped r) Renderer
-
-foreign import documentElement :: Element
 
 foreign import removeAttribute :: String -> Element -> Effect Unit
 
@@ -319,7 +316,8 @@ activate element image target renderer texture = do
     prepare ctx
   listen (imageTarget image) "error" \_ -> failRoot surface
   observeResize element (resize ctx)
-  observeAttributes documentElement [ "class" ] (themeChanged ctx)
+  root <- liftEffect documentElement
+  observeAttributes root [ "class" ] (themeChanged ctx)
   liftEffect do
     failed <- imageFailed image
     when failed (failRoot surface)

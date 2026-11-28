@@ -6,7 +6,6 @@ module Site.SeaFooter
   , acquireSeaRenderer
   , isContextLost
   , hasRootClass
-  , documentElement
   , parentElementImpl
   , pointerOf
   , capturePointer
@@ -29,7 +28,7 @@ import EffectTS (Eff, catchAll, never, optional, retry, spaced, tapError, timeou
 import EffectTS.Scope (Scoped, fiberRunner, scoped)
 import Site.AppCommand (reducedMotionQuery)
 import Site.Browser (matchesMedia)
-import Site.Dom (Canvas, Element, Event, acquireFrameLoop, attribute, boundingSize, canvasElement, devicePixelRatio, documentTarget, elementTarget, isDocumentVisible, listen, listenCapture, now, observeAttributes, observeIntersection, observeResize, preventDefault, setAttribute, toCanvas, waitForIdle)
+import Site.Dom (Canvas, Element, Event, acquireFrameLoop, attribute, boundingSize, canvasElement, devicePixelRatio, documentElement, documentTarget, elementTarget, isDocumentVisible, listen, listenCapture, now, observeAttributes, observeIntersection, observeResize, preventDefault, setAttribute, toCanvas, waitForIdle)
 import Site.HollowMark (labInteractionHovered, labInteractionKey, waitForHollowSetup)
 import Site.Sea.Simulation (PointerKind(..), RenderLayout, SeaUniforms, applyPointer, initialSeaState, isSameUniforms, renderLayout, seaFrame)
 
@@ -52,8 +51,6 @@ foreign import acquireSeaRenderer :: forall e r. GL -> Eff ( "SeaUnavailable" ::
 foreign import isContextLost :: GL -> Effect Boolean
 
 foreign import hasRootClass :: String -> Effect Boolean
-
-foreign import documentElement :: Effect Element
 
 foreign import parentElementImpl :: Element -> Effect (Nullable Element)
 

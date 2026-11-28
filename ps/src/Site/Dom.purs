@@ -12,6 +12,7 @@ module Site.Dom
   , canvasElement
   , imageTarget
   , documentTarget
+  , documentElement
   , toCanvas
   , isConnected
   , now
@@ -78,6 +79,8 @@ foreign import elementTarget :: Element -> Target
 foreign import canvasElement :: Canvas -> Element
 
 foreign import imageTarget :: Image -> Target
+
+foreign import documentElement :: Effect Element
 
 foreign import documentTarget :: Target
 

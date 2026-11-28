@@ -1,8 +1,6 @@
 export const hasRootClass = (name: string) => (): boolean =>
   document.documentElement.classList.contains(name)
 
-export const documentElement = (): Element => document.documentElement
-
 export const parentElementImpl = (element: Element) => (): Element | null =>
   element.parentElement
 

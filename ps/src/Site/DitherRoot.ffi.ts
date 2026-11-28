@@ -1,7 +1,5 @@
 import type { Crop, DitherGrid } from '../../../src/dither/layout'
 
-export const documentElement: Element = document.documentElement
-
 export const removeAttribute =
   (name: string) => (element: Element) => (): void => {
     element.removeAttribute(name)

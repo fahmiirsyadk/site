@@ -6,6 +6,8 @@ export const canvasElement = (canvas: HTMLCanvasElement): Element => canvas
 
 export const imageTarget = (image: HTMLImageElement): EventTarget => image
 
+export const documentElement = (): Element => document.documentElement
+
 export const documentTarget: EventTarget =
   typeof document === 'undefined' ? new EventTarget() : document
 

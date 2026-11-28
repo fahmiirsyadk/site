@@ -13,7 +13,6 @@ export {
   computedProperty,
   context2d,
   createBitmap,
-  documentElement,
   findCanvas,
   findImage,
   imageFailed,
