@@ -2,7 +2,7 @@ import { Data, Effect, Option, type Scope } from 'effect'
 
 import { imageShaders } from './shaders'
 
-import { type DitherGrid, type Ink } from '#app/dither/layout.ts'
+import { type DitherGrid, type Ink } from '#ps/Site.Ffi.DitherRoot'
 
 export type DitherUnavailableReason =
   | 'NoContext'

@@ -9,7 +9,7 @@ import {
   parseInk,
   revealProgress,
   shouldDrawFrame,
-} from './layout'
+} from '#ps/Site.Dither.Layout'
 
 describe('parseInk', () => {
   test('reads hex colors with or without the hash, expanding the short form', () => {

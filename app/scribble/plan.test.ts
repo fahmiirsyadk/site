@@ -1,7 +1,11 @@
 import { Array, Option } from 'effect'
 import { describe, expect, test } from 'vitest'
 
-import { scribbleKeyframes, scribbleVariantCount, selectScribble } from './plan'
+import {
+  scribbleKeyframes,
+  scribbleVariantCount,
+  selectScribble,
+} from '#ps/Site.Scribble.Plan'
 
 const indices = Array.range(0, scribbleVariantCount - 1)
 

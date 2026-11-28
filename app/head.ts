@@ -1,24 +1,16 @@
 import { Head } from '@effect/ui'
 import { HtmlHead } from '@effect/ui/html'
 
-import { type Meta, jsonLdValue, metaForRoute } from './meta.ts'
+import { jsonLdValue, metaForRoute } from './meta.ts'
 import { type AppRoute, canonicalForRoute } from './route.ts'
 
-import * as HeadPs from '#ps/Site.Head'
-
-export type MetaTag = Readonly<{
-  attribute: 'name' | 'property'
-  key: string
-  content: string
-}>
+import { type MetaTag, presentMetaTags } from '#ps/Site.Head'
+import { type Meta } from '#ps/Site.Meta'
 
 export type PageHead = Readonly<{
   meta: ReadonlyArray<MetaTag>
   structuredData: object
 }>
-
-const presentMetaTags: (meta: Meta) => ReadonlyArray<MetaTag> =
-  HeadPs.presentMetaTags
 
 export const pageHeadFor = (route: AppRoute, meta: Meta): PageHead => ({
   meta: presentMetaTags(meta),

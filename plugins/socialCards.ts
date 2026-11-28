@@ -20,7 +20,7 @@ import {
   socialCardWidth,
   socialDirectory,
 } from '#app/config.ts'
-import { socialCardAlt, socialCardPath } from '#app/post.ts'
+import { socialCardAlt, socialCardPath } from '#ps/Site.Post'
 
 const defaultTemplateFile = join(import.meta.dirname, 'social', 'card.svg')
 

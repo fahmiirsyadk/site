@@ -5,17 +5,10 @@ import { Html } from '@effect/ui/html'
 
 import { postSliceMilliseconds } from '../config.ts'
 import { findLoadedPost, neighboringPosts } from '../content.ts'
-import {
-  type CopyState,
-  CopyStatus,
-  PostReveal,
-  isRevealPending,
-  revealNextSlice,
-} from '../post.ts'
+import { type CopyState, CopyStatus, PostReveal } from '../post.ts'
 import {
   ProgressCommand,
   type ReadingProgress,
-  clampProgress,
   emptyReadingProgress,
 } from '../reading.ts'
 import { type AppRoute, canonicalForRoute, postRoute } from '../route.ts'
@@ -26,7 +19,9 @@ import {
   PostPageProps,
 } from './PostPageSchema.ts'
 
+import { isRevealPending, revealNextSlice } from '#ps/Site.Post'
 import * as PostCommand from '#ps/Site.PostCommand'
+import { clampProgress } from '#ps/Site.Reading'
 import { scrollToReadingProgress } from '#ps/Site.ReadingBrowser'
 import { postView } from '#ps/Site.View.Post'
 

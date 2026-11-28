@@ -5,8 +5,7 @@ import {
   scribbleCycleMilliseconds,
   scribbleEasing,
   scribbleVariants,
-} from './plan'
-
+} from '#ps/Site.Scribble.Plan'
 import { attachScribble } from '#ps/Site.ScribbleWidget'
 
 type FakeAnimation = {

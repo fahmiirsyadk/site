@@ -11,9 +11,10 @@ import { Navigation } from './navigation.ts'
 import { HomePage } from './pages/HomePage.ts'
 import { PostPage } from './pages/PostPage.ts'
 import { AppRoute, notFoundPathOf } from './route.ts'
-import { Theme, toggleTheme } from './theme.ts'
+import { Theme } from './theme.ts'
 
 import * as AppCommand from '#ps/Site.AppCommand'
+import { toggleTheme } from '#ps/Site.Theme'
 import { sectionView } from '#ps/Site.View.Section'
 import { notFoundBody, standardBody } from '#ps/Site.View.Shell'
 

@@ -4,7 +4,6 @@ import { Command } from '@effect/ui'
 import { Html } from '@effect/ui/html'
 
 import { publishedPosts } from '../content.ts'
-import { statusOf } from '../github.ts'
 import { type AppRoute } from '../route.ts'
 import {
   HomePageEvents,
@@ -12,6 +11,7 @@ import {
   HomePageModel,
 } from './HomePageSchema.ts'
 
+import { statusOf } from '#ps/Site.GitHub'
 import * as HomeCommand from '#ps/Site.HomeCommand'
 import { homeView } from '#ps/Site.View.Home'
 

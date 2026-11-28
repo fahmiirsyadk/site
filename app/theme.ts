@@ -2,14 +2,8 @@ import { Schema } from 'effect'
 
 import { darkClassName, prefersDarkQuery, themeStorageKey } from './config'
 
-import * as ThemePs from '#ps/Site.Theme'
-
 export const Theme = Schema.Literals(['light', 'dark'])
 export type Theme = typeof Theme.Type
-
-export const toggleTheme: (theme: Theme) => Theme = ThemePs.toggleTheme
-
-export const toggleLabel: (theme: Theme) => string = ThemePs.toggleLabel
 
 export const antiFlashScript = [
   '(function(){',

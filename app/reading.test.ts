@@ -1,12 +1,13 @@
 import { Option } from 'effect'
 import { describe, expect, test } from 'vitest'
 
+import { ProgressCommand } from './reading'
+
 import {
-  ProgressCommand,
   clampPercent,
   progressCommandOf,
   readingProgressOf,
-} from './reading'
+} from '#ps/Site.Reading'
 
 describe('clampPercent', () => {
   test('rounds halves up and keeps the result between 0 and 100', () => {

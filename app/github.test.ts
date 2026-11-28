@@ -1,12 +1,9 @@
 import { Option, Schema } from 'effect'
 import { describe, expect, test } from 'vitest'
 
-import {
-  GitHubContributions,
-  GitHubProfile,
-  type GitHubStatus,
-  statusOf,
-} from './github'
+import { GitHubContributions, GitHubProfile, type GitHubStatus } from './github'
+
+import { statusOf } from '#ps/Site.GitHub'
 
 const profile = Option.some(GitHubProfile.make({ followers: 7 }))
 

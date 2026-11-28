@@ -1,4 +1,4 @@
-import type { Crop, DitherGrid } from '#app/dither/layout.ts'
+import type { Crop, DitherGrid } from '#ps/Site.Ffi.DitherRoot'
 
 export const removeAttribute =
   (name: string) => (element: Element) => (): void => {

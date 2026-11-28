@@ -1,8 +1,6 @@
-import { Option, Schema } from 'effect'
+import { Schema } from 'effect'
 
 import { UiSchema } from '@effect/ui'
-
-import * as Reading from '#ps/Site.Reading'
 
 export const HeadingPosition = Schema.Struct({
   id: Schema.String,
@@ -27,34 +25,3 @@ export const ProgressCommand = UiSchema.TaggedEnum({
   SelectAt: { percent: Schema.Int },
 })
 export type ProgressCommand = typeof ProgressCommand.Type
-
-export type HeadingGeometry = Readonly<{
-  id: string
-  level: number
-  top: number
-}>
-
-export type Geometry = Readonly<{
-  scrollTop: number
-  scrollHeight: number
-  clientHeight: number
-  rootTop: number
-  headings: ReadonlyArray<HeadingGeometry>
-}>
-
-export const clampPercent: (value: number) => number = Reading.clampPercent
-
-export const clampProgress: (value: number) => number = Reading.clampProgress
-
-export const scrollPercentage: (offset: number, range: number) => number =
-  Reading.scrollPercentage
-
-export const progressScrollTarget: (range: number, percent: number) => number =
-  Reading.progressScrollTarget
-
-export const readingProgressOf: (geometry: Geometry) => ReadingProgress =
-  Reading.readingProgressOf
-
-export const progressCommandOf: (
-  key: string,
-) => Option.Option<ProgressCommand> = Reading.progressCommandOf

@@ -1,10 +1,8 @@
-import { Option, Schema } from 'effect'
+import { Schema } from 'effect'
 
 import { UiSchema } from '@effect/ui'
 
 import { githubUsername } from './config'
-
-import * as GitHubPs from '#ps/Site.GitHub'
 
 export const profileUrl = `https://api.github.com/users/${githubUsername}`
 
@@ -34,9 +32,3 @@ export const GitHubStatus = UiSchema.TaggedEnum({
   Ready: { activity: GitHubActivity },
 })
 export type GitHubStatus = typeof GitHubStatus.Type
-
-export const statusOf: (
-  profile: Option.Option<GitHubProfile>,
-  contributions: Option.Option<GitHubContributions>,
-  failed: boolean,
-) => GitHubStatus = GitHubPs.statusOf
