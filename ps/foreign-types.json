@@ -9,5 +9,9 @@
   "Site.HollowMark.Vertices": "Float32Array",
   "Site.HollowMark.Bytes": "Uint8Array",
   "Site.SeaFooter.GL": "WebGL2RenderingContext",
-  "Site.ScribbleWidget.Path": "SVGPathElement"
+  "Site.ScribbleWidget.Path": "SVGPathElement",
+  "Site.Html.H": "import(\"@effect/ui/html\").Html.H<T0>",
+  "Site.Html.Builder": "import(\"@effect/ui\").View.ElementBuilder<T0, any, any, any, any>",
+  "Site.Html.Child": "import(\"@effect/ui\").View.Content<T0, any> | string",
+  "Site.Html.Mount": "import(\"@effect/ui\").Mount.Issued<T0 | import(\"@effect/ui\").Component.Noop, any, any, never>"
 }
