@@ -31,6 +31,7 @@ module Site.Dom
   , observeIntersectionImpl
   , listen
   , listenCapture
+  , listenPassiveCapture
   , observeResize
   , observeAttributes
   , observeIntersection
@@ -106,7 +107,7 @@ foreign import cancelFrame :: Int -> Effect Unit
 
 foreign import requestIdle :: Number -> Effect Unit -> Effect (Effect Unit)
 
-foreign import addListener :: Target -> String -> Boolean -> (Event -> Effect Unit) -> Effect (Effect Unit)
+foreign import addListener :: Target -> String -> { capture :: Boolean, passive :: Boolean } -> (Event -> Effect Unit) -> Effect (Effect Unit)
 
 foreign import observeResizeImpl :: Element -> Effect Unit -> Effect (Effect Unit)
 
@@ -127,10 +128,13 @@ released :: forall e r. Effect (Effect Unit) -> Eff e (Scoped r) Unit
 released acquire = void (acquireRelease (liftEffect acquire) liftEffect)
 
 listen :: forall e r. Target -> String -> (Event -> Effect Unit) -> Eff e (Scoped r) Unit
-listen target type_ handler = released (addListener target type_ false handler)
+listen target type_ handler = released (addListener target type_ { capture: false, passive: false } handler)
 
 listenCapture :: forall e r. Target -> String -> (Event -> Effect Unit) -> Eff e (Scoped r) Unit
-listenCapture target type_ handler = released (addListener target type_ true handler)
+listenCapture target type_ handler = released (addListener target type_ { capture: true, passive: false } handler)
+
+listenPassiveCapture :: forall e r. Target -> String -> (Event -> Effect Unit) -> Eff e (Scoped r) Unit
+listenPassiveCapture target type_ handler = released (addListener target type_ { capture: true, passive: true } handler)
 
 observeResize :: forall e r. Element -> Effect Unit -> Eff e (Scoped r) Unit
 observeResize element onResize = released (observeResizeImpl element onResize)

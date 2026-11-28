@@ -28,7 +28,7 @@ import EffectTS.Stream (Stream)
 import EffectTS.Stream as Stream
 import Site.AppCommand (reducedMotionQuery)
 import Site.Browser (matchesMedia)
-import Site.Dom (Element, Event, Target, acquireFrameLoop, documentTarget, elementNode, elementTarget, listen, listenCapture, observeResize, querySelector, whenConnected)
+import Site.Dom (Element, Event, Target, acquireFrameLoop, documentTarget, elementNode, elementTarget, listen, listenCapture, listenPassiveCapture, observeResize, querySelector, whenConnected)
 import Site.Reading (Geometry, ReadingProgress, progressScrollTarget, readingProgressOf, scrollPercentage)
 
 foreign import contentScrollSelector :: String
@@ -97,7 +97,7 @@ readingProgressStream layout = Stream.callback \emit -> do
       Ref.write Nothing measuredRef
       frame.invalidate
 
-  listenCapture documentTarget "scroll" \event ->
+  listenPassiveCapture documentTarget "scroll" \event ->
     when (targetContains layout event) frame.invalidate
   observeResize layout invalidateLayout
   listenCapture documentTarget "load" \event ->

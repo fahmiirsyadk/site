@@ -67,12 +67,12 @@ export const requestIdle =
 export const addListener =
   (target: EventTarget) =>
   (type: string) =>
-  (capture: boolean) =>
+  (options: { readonly capture: boolean; readonly passive: boolean }) =>
   (handler: (event: Event) => () => void) =>
   (): (() => void) => {
     const listener = (event: Event): void => handler(event)()
-    target.addEventListener(type, listener, capture)
-    return () => target.removeEventListener(type, listener, capture)
+    target.addEventListener(type, listener, options)
+    return () => target.removeEventListener(type, listener, options)
   }
 
 export const observeResizeImpl =

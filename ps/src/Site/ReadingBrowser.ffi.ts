@@ -59,4 +59,5 @@ export const containsTarget =
   (event: Event): boolean =>
     event.target instanceof Node && element.contains(event.target)
 
-export const windowTarget: EventTarget = window
+export const windowTarget: EventTarget =
+  typeof window === 'undefined' ? new EventTarget() : window
