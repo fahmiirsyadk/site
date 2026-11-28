@@ -1,6 +1,7 @@
 import { Schema } from 'effect'
 import { parse } from 'yaml'
 
+import { splitSource } from '../ps/output/Site.PostSource/index.js'
 import { Section } from '../src/post.ts'
 
 const Slug = Schema.String.check(Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/))
@@ -31,9 +32,6 @@ export type SplitSource = Readonly<{
   body: string
 }>
 
-const FRONTMATTER_PATTERN =
-  /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)([\s\S]*)$/
-
 const parseYaml = (path: string, text: string): unknown => {
   try {
     return parse(text)
@@ -46,13 +44,13 @@ const parseYaml = (path: string, text: string): unknown => {
 }
 
 export const splitFrontmatter = (path: string, source: string): SplitSource => {
-  const match = FRONTMATTER_PATTERN.exec(source)
-  if (match === null) {
+  const split = splitSource(source)
+  if (split === null) {
     throw new Error(`${path}: frontmatter must start with --- and end with ---`)
   }
   return {
-    frontmatter: parseYaml(path, match[1] ?? ''),
-    body: match[2] ?? '',
+    frontmatter: parseYaml(path, split.yaml),
+    body: split.body,
   }
 }
 

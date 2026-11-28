@@ -1,5 +1,6 @@
 import { Option, Schema } from 'effect'
 
+import { dateLabel, slugFromPath } from '../ps/output/Site.PostSource/index.js'
 import { Post, PostSummary } from '../src/post.ts'
 import {
   decodeFrontmatter,
@@ -9,34 +10,11 @@ import {
 import { htmlToSlice } from './htmlTree.ts'
 import { renderMarkdown } from './markdown.ts'
 
-const MONTH_NAMES = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-] as const
-
 export type CompiledPost = Readonly<{
   path: string
   status: 'published' | 'draft'
   post: Post
 }>
-
-const dateLabelOf = (date: string): string => {
-  const [year, month, day] = date.slice(0, 10).split('-')
-  return `${MONTH_NAMES[Number(month) - 1]} ${Number(day)}, ${year}`
-}
-
-const slugFromPath = (path: string): string =>
-  (path.split(/[\\/]/).at(-1) ?? '').replace(/\.md$/, '')
 
 export const compilePost = (path: string, source: string): CompiledPost => {
   const split = splitFrontmatter(path, source)
@@ -47,7 +25,7 @@ export const compilePost = (path: string, source: string): CompiledPost => {
     title: frontmatter.title,
     section: frontmatter.section,
     date: frontmatter.date,
-    dateLabel: dateLabelOf(frontmatter.date),
+    dateLabel: dateLabel(frontmatter.date),
     tags: frontmatter.tags ?? [],
     excerpt: Option.fromUndefinedOr(frontmatter.excerpt),
     banner: Option.fromUndefinedOr(frontmatter.banner),
