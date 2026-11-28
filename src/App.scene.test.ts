@@ -5,13 +5,16 @@ import { HtmlLocator, HtmlScene } from '@effect/ui/html/testing'
 import { Locator } from '@effect/ui/testing'
 import { describe, it } from '@effect/vitest'
 
+import {
+  drawHollowMark,
+  drawSeaFooter,
+} from '../ps/output/Site.View.Shell/index.js'
 import { App, BootTheme, WaitBeforeNavigation } from './App'
 import { AppMessage } from './message'
 import { HomePage } from './pages/HomePage'
 import { HomePageEvents } from './pages/HomePageSchema'
 import { AppRoute, homeRoute, postRoute, sectionRoute } from './route'
 import { Theme } from './theme'
-import { DrawHollowMark, DrawSeaFooter } from './view/shell'
 
 const thoughtRoute = sectionRoute('thought')
 const labRoute = sectionRoute('lab')
@@ -25,8 +28,8 @@ const shown = (route: AppRoute = homeRoute, theme: Theme = 'light') =>
   Effect.map(HtmlScene.make(App, { route }), s =>
     s
       .resolve(BootTheme, AppMessage.CompletedBootTheme({ theme }))
-      .expectMount(DrawSeaFooter())
-      .expectMount(DrawHollowMark()),
+      .expectMount(drawSeaFooter())
+      .expectMount(drawHollowMark()),
   )
 
 describe('section page', () => {

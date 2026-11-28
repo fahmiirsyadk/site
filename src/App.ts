@@ -4,7 +4,12 @@ import { Command, Router } from '@effect/ui'
 import { Html } from '@effect/ui/html'
 
 import * as AppCommand from '../ps/output/Site.AppCommand/index.js'
-import { findPost } from './content.ts'
+import { sectionView } from '../ps/output/Site.View.Section/index.js'
+import {
+  notFoundBody,
+  standardBody,
+} from '../ps/output/Site.View.Shell/index.js'
+import { findPost, postsInSection } from './content.ts'
 import { headEntries } from './head.ts'
 import { AppMessage } from './message.ts'
 import { AppModel } from './model.ts'
@@ -13,8 +18,6 @@ import { HomePage } from './pages/HomePage.ts'
 import { PostPage } from './pages/PostPage.ts'
 import { AppRoute, notFoundPathOf } from './route.ts'
 import { Theme, toggleTheme } from './theme.ts'
-import { SectionView } from './view/section.ts'
-import { NotFoundBody, StandardBody } from './view/shell.ts'
 
 const waitBeforeNavigation: (
   route: AppRoute,
@@ -54,6 +57,13 @@ const isSameRoute = Schema.toEquivalence(AppRoute)
 
 const requestedNavigation = (route: AppRoute) =>
   AppMessage.RequestedNavigation({ route })
+
+const shellMessages = {
+  navigate: requestedNavigation,
+  enteredLabLink: AppMessage.EnteredLabLink(),
+  leftLabLink: AppMessage.LeftLabLink(),
+  toggledTheme: AppMessage.ToggledTheme(),
+}
 
 export const App = Html.component({
   name: 'App',
@@ -128,12 +138,13 @@ export const App = Html.component({
     ),
   ],
   head: ({ model }) => headEntries(model.route),
-  view: (h, model) =>
-    AppRoute.match(model.route, {
+  view: (h, model) => {
+    const body = standardBody(h)(shellMessages)(model)
+    const notFound = () =>
+      notFoundBody(h)(requestedNavigation)(notFoundPathOf(model.route))
+    return AppRoute.match(model.route, {
       Home: () =>
-        StandardBody(
-          h,
-          model,
+        body(
           HomePage(h, {
             onEmit: {
               RequestedNavigation: ({ route }) => requestedNavigation(route),
@@ -141,14 +152,16 @@ export const App = Html.component({
           }),
         ),
       Section: ({ params }) =>
-        StandardBody(h, model, SectionView(h, params.section)),
+        body(
+          sectionView(h)(requestedNavigation)(params.section)(
+            postsInSection(params.section),
+          ),
+        ),
       Post: route =>
         Option.match(findPost(route.params.section, route.params.slug), {
-          onNone: () => NotFoundBody(h, notFoundPathOf(model.route)),
+          onNone: notFound,
           onSome: summary =>
-            StandardBody(
-              h,
-              model,
+            body(
               PostPage(h, {
                 key: AppRoute.printPath(route),
                 props: { summary, initialReveal: model.navigated },
@@ -159,6 +172,7 @@ export const App = Html.component({
               }),
             ),
         }),
-      NotFound: () => NotFoundBody(h, notFoundPathOf(model.route)),
-    }),
+      NotFound: notFound,
+    })
+  },
 })
