@@ -1,7 +1,7 @@
 import { Effect, Exit, Scope } from 'effect'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
-import { attachSeaFooter } from './footer'
+import { attachSeaFooter } from '../../ps/output/Site.SeaFooter/index.js'
 
 type FakeContext = Readonly<{
   gl: unknown

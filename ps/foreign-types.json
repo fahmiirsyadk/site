@@ -7,5 +7,6 @@
   "Site.Dom.Event": "Event",
   "Site.HollowMark.GL": "WebGL2RenderingContext",
   "Site.HollowMark.Vertices": "Float32Array",
-  "Site.HollowMark.Bytes": "Uint8Array"
+  "Site.HollowMark.Bytes": "Uint8Array",
+  "Site.SeaFooter.GL": "WebGL2RenderingContext"
 }

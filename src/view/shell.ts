@@ -8,6 +8,10 @@ import {
   hollowStateAttribute,
 } from '../../ps/output/Site.HollowMark/index.js'
 import {
+  attachSeaFooter,
+  seaStateAttribute,
+} from '../../ps/output/Site.SeaFooter/index.js'
+import {
   brandMark,
   contentScrollId,
   hollowMarkClass,
@@ -27,7 +31,6 @@ import { Navigation } from '../navigation.ts'
 import { attachedStream } from '../paint.ts'
 import { type Section } from '../post.ts'
 import { AppRoute, homeRoute, sectionRoute } from '../route.ts'
-import { attachSeaFooter, seaStateAttribute } from '../sea/footer.ts'
 import { type Theme, toggleLabel } from '../theme.ts'
 import { MoonIcon, SunIcon } from './icons.ts'
 import { InternalLink } from './link.ts'

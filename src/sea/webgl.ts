@@ -16,8 +16,8 @@ export class SeaUnavailable extends Data.TaggedError('SeaUnavailable')<{
 
 export type SeaRenderer = Readonly<{
   isLost: () => boolean
-  resize: (layout: RenderLayout) => void
-  draw: (layout: RenderLayout, uniforms: SeaUniforms) => void
+  resize: (layout: RenderLayout) => () => void
+  draw: (layout: RenderLayout) => (uniforms: SeaUniforms) => () => void
 }>
 
 const contextAttributes: WebGLContextAttributes = {
@@ -277,13 +277,13 @@ export const acquireSeaRenderer = (
 
     return {
       isLost: () => gl.isContextLost(),
-      resize: layout => {
+      resize: layout => () => {
         allocateTexture(gl, texture, layout.sceneWidth, layout.sceneHeight)
         gl.useProgram(composite)
         gl.uniform2f(outputSize, layout.canvasWidth, layout.canvasHeight)
         gl.uniform1f(ditherPixelSize, layout.pixelRatio)
       },
-      draw: (layout, uniforms) => {
+      draw: layout => uniforms => () => {
         gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
         gl.viewport(0, 0, layout.sceneWidth, layout.sceneHeight)
         gl.useProgram(scene)
