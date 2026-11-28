@@ -4,10 +4,7 @@ import { describe, expect, test } from 'vitest'
 import { Router } from '@effect/ui'
 import { HtmlServer } from '@effect/ui/html'
 
-import { App } from './App'
 import { siteDescription, siteUrl } from './config'
-import { pageHeadFor, pageHeadOf } from './head'
-import { metaForRoute } from './meta'
 import {
   AppRoute,
   homeRoute,
@@ -17,13 +14,16 @@ import {
 } from './route'
 import { staticHeadMarkup } from './staticHead'
 
+import { app } from '#ps/Site.App'
+import { metaForRoute, pageHeadFor, pageHeadOf } from '#ps/Site.Head'
+
 const chaoticPendulum = postRoute('thought', 'chaotic-pendulum')
 
 const structuredDataOf = (route: AppRoute): unknown =>
   pageHeadOf(route).structuredData
 
 const renderedHead = (route: AppRoute): Promise<string> =>
-  HtmlServer.renderToHtml(App, Router.props(AppRoute)).pipe(
+  HtmlServer.renderToHtml(app, Router.props(AppRoute)).pipe(
     Effect.map(rendered => rendered.head),
     Effect.provide(Router.memory({ routes: AppRoute, url: routePath(route) })),
     Effect.runPromise,
@@ -85,7 +85,7 @@ describe('post head', () => {
       ...metaForRoute(chaoticPendulum),
       imageDetails: Option.none(),
     }
-    const head = pageHeadFor(chaoticPendulum, unknown)
+    const head = pageHeadFor(chaoticPendulum)(unknown)
     const keys = head.meta.map(tag => tag.key)
 
     expect(keys).toContain('og:image')

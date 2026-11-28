@@ -21,4 +21,4 @@ workspace:
   extraPackages:
     effect-ts:
       git: https://github.com/fahmiirsyadk/purescript-effect.git
-      ref: d66dadb6cc4cc71803a757dd01519f19647779f2
+      ref: a94e41cb8f86e368cc0d4021f872cc34065f76fb

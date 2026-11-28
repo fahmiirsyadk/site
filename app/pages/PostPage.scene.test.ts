@@ -5,18 +5,17 @@ import { HtmlLocator, HtmlScene } from '@effect/ui/html/testing'
 import { Locator } from '@effect/ui/testing'
 import { describe, it } from '@effect/vitest'
 
-import { findLoadedPost, findPost, loadPost } from '../content'
+import { findLoadedPost, findPost, loadPost as loadPostBody } from '../content'
 import { canonicalForRoute, postRoute } from '../route'
-import {
-  CopyLink,
-  LoadPost,
-  PostPage,
-  ReadFragment,
-  ScrollToReadingProgress,
-  WaitBeforeCopyReset,
-} from './PostPage'
-import { PostPageMessage } from './PostPageSchema'
 
+import {
+  copyLink,
+  loadPost,
+  postPage,
+  readFragment,
+  scrollToReadingProgress,
+  waitBeforeCopyReset,
+} from '#ps/Site.PostPage'
 import { ditherImages, trackReadingProgress } from '#ps/Site.View.Post'
 
 const chaotic = Option.getOrThrow(findPost('thought', 'chaotic-pendulum'))
@@ -30,11 +29,11 @@ const lastSlice = (): number =>
 const rail = HtmlLocator.role('slider', { name: 'Reading progress' })
 
 beforeAll(async () => {
-  await loadPost('chaotic-pendulum')
+  await loadPostBody('chaotic-pendulum')
 })
 
 const shown = (initialReveal = false) =>
-  Effect.map(HtmlScene.make(PostPage, { summary: chaotic, initialReveal }), s =>
+  Effect.map(HtmlScene.make(postPage, { summary: chaotic, initialReveal }), s =>
     s.expectMount(trackReadingProgress()).expectMount(ditherImages()),
   )
 
@@ -76,24 +75,21 @@ describe('post page', () => {
     'a post reached by navigation shows the opening slice, then one more per tick',
     () =>
       Effect.gen(function* () {
-        const s = yield* HtmlScene.make(PostPage, {
+        const s = yield* HtmlScene.make(postPage, {
           summary: chaotic,
           initialReveal: true,
         })
         s.expectMount(trackReadingProgress())
           .expectMount(ditherImages())
-          .resolve(
-            ReadFragment,
-            PostPageMessage.CompletedReadFragment({ fragment: null }),
-          )
+          .resolve(readFragment, {
+            _tag: 'CompletedReadFragment',
+            fragment: null,
+          })
           .expect(sliceAt(0))
           .toExist()
           .expect(sliceAt(1))
           .toBeAbsent()
-          .subscription(
-            'postReveal:true',
-            PostPageMessage.ElapsedPostSliceInterval(),
-          )
+          .subscription('postReveal:true', { _tag: 'ElapsedPostSliceInterval' })
           .expect(sliceAt(1))
           .toExist()
           .expect(sliceAt(2))
@@ -105,13 +101,13 @@ describe('post page', () => {
     'shows a loading state, then a failure once loading the body has failed',
     () =>
       Effect.gen(function* () {
-        const s = yield* HtmlScene.make(PostPage, {
+        const s = yield* HtmlScene.make(postPage, {
           summary: reconstruct,
           initialReveal: false,
         })
         s.expect(Locator.text('Loading post…'))
           .toExist()
-          .resolve(LoadPost, PostPageMessage.FailedLoadPost())
+          .resolve(loadPost, { _tag: 'FailedLoadPost' })
           .expect(Locator.text('This post could not be loaded.'))
           .toExist()
       }),
@@ -134,11 +130,11 @@ describe('reading furniture of a post', () => {
     Effect.gen(function* () {
       const s = yield* shown()
       s.keydown(rail, 'PageDown')
-        .expectExact(ScrollToReadingProgress.make({ percent: 10 }))
-        .resolve(ScrollToReadingProgress, undefined)
+        .expectExact(scrollToReadingProgress.make({ percent: 10 }))
+        .resolve(scrollToReadingProgress, undefined)
         .click(Locator.attr('data-reading-progress-tick', '40'))
-        .expectExact(ScrollToReadingProgress.make({ percent: 40 }))
-        .resolve(ScrollToReadingProgress, undefined)
+        .expectExact(scrollToReadingProgress.make({ percent: 40 }))
+        .resolve(scrollToReadingProgress, undefined)
     }),
   )
 
@@ -150,14 +146,14 @@ describe('reading furniture of a post', () => {
         s.expect(HtmlLocator.role('link', { name: 'Back to section' }))
           .toHaveAttribute('href', '/thought')
           .click(HtmlLocator.role('button', { name: 'Copy link to clipboard' }))
-          .expectExact(CopyLink.make({ url: copyUrl, revision: 1 }))
-          .resolve(CopyLink, PostPageMessage.SucceededCopyLink({ revision: 1 }))
+          .expectExact(copyLink.make({ url: copyUrl, revision: 1 }))
+          .resolve(copyLink, { _tag: 'SucceededCopyLink', revision: 1 })
           .expect(HtmlLocator.role('button', { name: 'Link copied' }))
           .toExist()
-          .resolve(
-            WaitBeforeCopyReset,
-            PostPageMessage.CompletedWaitBeforeCopyReset({ revision: 1 }),
-          )
+          .resolve(waitBeforeCopyReset, {
+            _tag: 'CompletedWaitBeforeCopyReset',
+            revision: 1,
+          })
           .expect(
             HtmlLocator.role('button', { name: 'Copy link to clipboard' }),
           )

@@ -11,7 +11,7 @@ module Site.Meta
 
 import Prelude
 
-import Data.Function.Uncurried (Fn2, mkFn2, runFn2)
+import Data.Function.Uncurried (runFn2)
 import Data.Maybe (Maybe(..))
 import Data.Unit (Unit)
 import EffectTS.Literal (Literal, literal, literalLabel)
@@ -97,8 +97,8 @@ imageOf meta = case toMaybe meta.imageDetails of
       , caption: alt
       }
 
-jsonLdOf :: Fn2 String Meta JsonLd
-jsonLdOf = mkFn2 \canonical meta -> case toMaybe meta.publishedAt of
+jsonLdOf :: String -> Meta -> JsonLd
+jsonLdOf canonical meta = case toMaybe meta.publishedAt of
   Nothing ->
     webSiteLd
       { "@context": "https://schema.org"

@@ -28,6 +28,8 @@ foreign import labInteractionKey :: String
 
 foreign import pageViewId :: String
 
+foreign import postSliceMilliseconds :: Number
+
 foreign import routeMotionIdle :: String
 
 foreign import routeMotionKey :: String
@@ -37,3 +39,15 @@ foreign import routeMotionLeaving :: String
 foreign import seaCanvasId :: String
 
 foreign import seaFooterId :: String
+
+foreign import contentScrollSelector :: String
+
+foreign import darkClassName :: String
+
+foreign import prefersDarkQuery :: String
+
+foreign import reducedMotionQuery :: String
+
+foreign import routeLeaveMilliseconds :: Number
+
+foreign import themeStorageKey :: String

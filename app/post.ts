@@ -1,7 +1,5 @@
 import { Schema } from 'effect'
 
-import { UiSchema } from '@effect/ui'
-
 import { BodySlice } from './postBody.ts'
 
 export const Section = Schema.Literals(['thought', 'lab'])
@@ -39,21 +37,3 @@ export const Post = Schema.Struct({
   slices: Schema.Array(BodySlice),
 })
 export type Post = typeof Post.Type
-
-export const CopyStatus = UiSchema.TaggedEnum({
-  NotCopied: {},
-  Copied: {},
-})
-export type CopyStatus = typeof CopyStatus.Type
-
-export const CopyState = Schema.Struct({
-  status: CopyStatus,
-  revision: Schema.Int,
-})
-export type CopyState = typeof CopyState.Type
-
-export const PostReveal = UiSchema.TaggedEnum({
-  Complete: {},
-  Revealing: { shown: Schema.Int },
-})
-export type PostReveal = typeof PostReveal.Type

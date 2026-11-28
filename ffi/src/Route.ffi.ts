@@ -1,3 +1,7 @@
+import { type Schema } from 'effect'
+
+import { Command, type Component, Router, type Subscription } from '@effect/ui'
+
 import { type Section } from '#app/post.ts'
 import {
   AppRoute,
@@ -6,6 +10,14 @@ import {
   routePath as appRoutePath,
   sectionRoute as appSectionRoute,
 } from '#app/route.ts'
+
+type RouteCase =
+  | { readonly _tag: 'Home' }
+  | { readonly _tag: 'Section'; readonly section: Section }
+  | { readonly _tag: 'Post'; readonly section: Section; readonly slug: string }
+  | { readonly _tag: 'NotFound'; readonly rest: string }
+
+export const routeSchema: Schema.Codec<AppRoute, unknown> = AppRoute
 
 export const homeRoute: AppRoute = appHomeRoute
 
@@ -19,10 +31,32 @@ export const postRoute =
 
 export const routePath = (route: AppRoute): string => appRoutePath(route)
 
-export const activeSectionImpl = (route: AppRoute): Section | null =>
+export const routeCase = (route: AppRoute): RouteCase =>
   AppRoute.match(route, {
-    Home: () => null,
-    Section: ({ params }) => params.section,
-    Post: ({ params }) => params.section,
-    NotFound: () => null,
+    Home: (): RouteCase => ({ _tag: 'Home' }),
+    Section: ({ params }): RouteCase => ({
+      _tag: 'Section',
+      section: params.section,
+    }),
+    Post: ({ params }): RouteCase => ({
+      _tag: 'Post',
+      section: params.section,
+      slug: params.slug,
+    }),
+    NotFound: ({ params }): RouteCase => ({
+      _tag: 'NotFound',
+      rest: params['*'],
+    }),
   })
+
+export const pushRoute = <M>(
+  route: AppRoute,
+): Command.Command<M | Component.Noop, Router.Push | Router.Router> =>
+  Router.push(AppRoute, route).pipe(Command.asNoop)
+
+export const routeSubscription =
+  (held: AppRoute) =>
+  <M>(
+    changed: (route: AppRoute) => M,
+  ): Subscription.Subscription<M, Router.Push | Router.Router> =>
+    Router.subscription(AppRoute, held, changed)

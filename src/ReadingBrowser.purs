@@ -16,7 +16,7 @@ import Effect.Ref as Ref
 import EffectTS (Eff, never)
 import EffectTS.Stream (Stream)
 import EffectTS.Stream as Stream
-import Site.Ffi.AppCommand (reducedMotionQuery)
+import Site.Ffi.Config (reducedMotionQuery)
 import Site.Ffi.Browser (matchesMedia)
 import Site.Dom (acquireFrameLoop, listen, listenCapture, listenPassiveCapture, observeResize, querySelector, whenConnected)
 import Site.Ffi.Dom (Element, documentTarget, elementNode, elementTarget)

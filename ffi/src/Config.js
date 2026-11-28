@@ -13,9 +13,16 @@ export {
   labInteractionIdle,
   labInteractionKey,
   pageViewId,
+  postSliceMilliseconds,
   routeMotionIdle,
   routeMotionKey,
   routeMotionLeaving,
   seaCanvasId,
   seaFooterId,
+  contentScrollSelector,
+  darkClassName,
+  prefersDarkQuery,
+  routeLeaveMilliseconds,
+  themeStorageKey,
 } from '#app/config.ts'
+export { reducedMotionQuery } from '#ffi/dither/contract.ts'

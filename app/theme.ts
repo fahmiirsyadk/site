@@ -1,9 +1,4 @@
-import { Schema } from 'effect'
-
 import { darkClassName, prefersDarkQuery, themeStorageKey } from './config'
-
-export const Theme = Schema.Literals(['light', 'dark'])
-export type Theme = typeof Theme.Type
 
 export const antiFlashScript = [
   '(function(){',

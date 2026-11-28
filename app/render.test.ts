@@ -6,9 +6,10 @@ import { ssr } from '@effect/ui/html/testing'
 import { TestHost } from '@effect/ui/testing'
 import { assert, describe, it } from '@effect/vitest'
 
-import { App } from './App'
-import { findLoadedPost, loadPost } from './content'
+import { findLoadedPost, loadPost as loadPostBody } from './content'
 import { AppRoute } from './route'
+
+import { app } from '#ps/Site.App'
 
 const postPath = '/thought/chaotic-pendulum'
 
@@ -30,8 +31,8 @@ afterEach(() => {
 describe('rendered post page', () => {
   it.effect('puts the post body into the server markup with heading ids', () =>
     Effect.gen(function* () {
-      yield* Effect.promise(() => loadPost('chaotic-pendulum'))
-      const result = yield* ssr(App, Router.props(AppRoute))
+      yield* Effect.promise(() => loadPostBody('chaotic-pendulum'))
+      const result = yield* ssr(app, Router.props(AppRoute))
 
       assert.include(result.html, 'There is a particular kind of exhaustion')
       assert.include(
@@ -44,9 +45,9 @@ describe('rendered post page', () => {
 
   it.effect('renders every slice of a post that was loaded directly', () =>
     Effect.gen(function* () {
-      yield* Effect.promise(() => loadPost('chaotic-pendulum'))
+      yield* Effect.promise(() => loadPostBody('chaotic-pendulum'))
       const post = Option.getOrThrow(findLoadedPost('chaotic-pendulum'))
-      const result = yield* ssr(App, Router.props(AppRoute))
+      const result = yield* ssr(app, Router.props(AppRoute))
 
       assert.isAbove(post.slices.length, 1)
       post.slices.forEach((_, index) => {

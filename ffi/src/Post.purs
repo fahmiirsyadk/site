@@ -4,6 +4,7 @@ import Data.Function.Uncurried (Fn2)
 import Data.Unit (Unit)
 import EffectTS.Literal (Literal)
 import EffectTS.Option (Option)
+import EffectTS.Schema (Schema)
 
 type Section = Literal ( thought :: Unit, lab :: Unit )
 
@@ -21,6 +22,8 @@ type Summary =
   , ogImage :: Option String
   , toc :: Array { id :: String, label :: String, level :: Int }
   }
+
+foreign import summarySchema :: Schema Summary
 
 foreign import socialDirectory :: String
 

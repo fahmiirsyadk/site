@@ -1,9 +1,15 @@
 module Site.GitHub
-  ( Activity
+  ( Profile
+  , Contributions
+  , Activity
   , Status
   , recentSquares
   , activityOf
   , statusOf
+  , profileUrl
+  , contributionsUrl
+  , profileSchema
+  , contributionsSchema
   ) where
 
 import Prelude
@@ -12,8 +18,16 @@ import Data.Array as Array
 import Data.Function.Uncurried (Fn2, Fn3, mkFn2, mkFn3, runFn2)
 import Data.Maybe (Maybe(..))
 import EffectTS.Option (Option, toMaybe)
+import EffectTS.Schema (Schema, array, number, struct)
 import EffectTS.TaggedUnion (TaggedUnion, tagged)
-import Site.Ffi.HomeCommand (Contributions, Profile)
+import Site.Ffi.Config (githubUsername)
+
+type Profile = { followers :: Number }
+
+type Contributions =
+  { total :: { lastYear :: Number }
+  , contributions :: Array { level :: Number }
+  }
 
 type Activity =
   { contributions :: Number
@@ -47,3 +61,18 @@ statusOf = mkFn3 \profile contributions failed ->
       tagged @"Ready" { activity: runFn2 activityOf loadedProfile loadedContributions }
     _, _ ->
       if failed then tagged @"Failed" {} else tagged @"Loading" {}
+
+profileUrl :: String
+profileUrl = "https://api.github.com/users/" <> githubUsername
+
+contributionsUrl :: String
+contributionsUrl = "https://github-contributions-api.jogruber.de/v4/" <> githubUsername <> "?y=last"
+
+profileSchema :: Schema Profile
+profileSchema = struct { followers: number }
+
+contributionsSchema :: Schema Contributions
+contributionsSchema = struct
+  { total: struct { lastYear: number }
+  , contributions: array (struct { level: number })
+  }

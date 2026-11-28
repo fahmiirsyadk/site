@@ -5,19 +5,18 @@ import { Locator } from '@effect/ui/testing'
 import { describe, it } from '@effect/vitest'
 
 import { postRoute } from '../route'
-import {
-  HomePage,
-  LoadGitHubContributions,
-  LoadGitHubProfile,
-} from './HomePage'
-import { HomePageEvents, HomePageMessage } from './HomePageSchema'
 
+import {
+  homePage,
+  loadGitHubContributions,
+  loadGitHubProfile,
+} from '#ps/Site.HomePage'
 import { randomScribble } from '#ps/Site.View.Home'
 
 const gitHubLink = HtmlLocator.role('link', { name: 'GitHub' })
 
 const shown = () =>
-  Effect.map(HtmlScene.make(HomePage, {}), s => s.expectMount(randomScribble()))
+  Effect.map(HtmlScene.make(homePage, {}), s => s.expectMount(randomScribble()))
 
 describe('home page', () => {
   it.effect('lists published posts and leaves out drafts', () =>
@@ -40,12 +39,11 @@ describe('home page', () => {
       Effect.gen(function* () {
         const s = yield* shown()
         s.focus(gitHubLink)
-          .expectExact(LoadGitHubProfile, LoadGitHubContributions)
-          .resolve(LoadGitHubProfile, HomePageMessage.FailedLoadGitHubProfile())
-          .resolve(
-            LoadGitHubContributions,
-            HomePageMessage.FailedLoadGitHubContributions(),
-          )
+          .expectExact(loadGitHubProfile, loadGitHubContributions)
+          .resolve(loadGitHubProfile, { _tag: 'FailedLoadGitHubProfile' })
+          .resolve(loadGitHubContributions, {
+            _tag: 'FailedLoadGitHubContributions',
+          })
           .expect(Locator.text('GitHub activity is unavailable.'))
           .toExist()
       }),
@@ -54,11 +52,10 @@ describe('home page', () => {
   it.effect('a link to a post asks the app to navigate', () =>
     Effect.gen(function* () {
       const s = yield* shown()
-      s.click(HtmlLocator.role('link', { name: /Chaotic pendulum/ })).emitted(
-        HomePageEvents.RequestedNavigation({
-          route: postRoute('thought', 'chaotic-pendulum'),
-        }),
-      )
+      s.click(HtmlLocator.role('link', { name: /Chaotic pendulum/ })).emitted({
+        _tag: 'RequestedNavigation',
+        route: postRoute('thought', 'chaotic-pendulum'),
+      })
     }),
   )
 })

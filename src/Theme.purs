@@ -3,6 +3,7 @@ module Site.Theme
   , toggleTheme
   , toggleLabel
   , themeOf
+  , themeSchema
   ) where
 
 import Prelude
@@ -10,6 +11,7 @@ import Prelude
 import Data.Maybe (Maybe(..))
 import Data.Unit (Unit)
 import EffectTS.Literal (Literal, caseLiteral, literal, onLiteral)
+import EffectTS.Schema (Schema, literals)
 
 type Theme = Literal ( light :: Unit, dark :: Unit )
 
@@ -30,3 +32,6 @@ themeOf = case _ of
   "light" -> Just (literal @"light")
   "dark" -> Just (literal @"dark")
   _ -> Nothing
+
+themeSchema :: Schema Theme
+themeSchema = literals @( light :: Unit, dark :: Unit )

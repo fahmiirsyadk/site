@@ -5,20 +5,19 @@ import { afterEach, beforeAll, vi } from 'vitest'
 import { Story } from '@effect/ui/testing'
 import { assert, describe, it } from '@effect/vitest'
 
-import { findLoadedPost, findPost, loadPost } from '../content'
-import { CopyStatus, PostReveal } from '../post'
-import { ProgressCommand } from '../reading'
+import { findLoadedPost, findPost, loadPost as loadPostBody } from '../content'
 import { canonicalForRoute, postRoute, sectionRoute } from '../route'
+
 import {
-  CopyLink,
-  LoadPost,
-  PostPage,
-  ReadFragment,
-  ScrollToFragment,
-  ScrollToReadingProgress,
-  WaitBeforeCopyReset,
-} from './PostPage'
-import { PostPageEvents, PostPageMessage } from './PostPageSchema'
+  type PostPageMessage,
+  copyLink,
+  loadPost,
+  postPage,
+  readFragment,
+  scrollToFragment,
+  scrollToReadingProgress,
+  waitBeforeCopyReset,
+} from '#ps/Site.PostPage'
 
 const chaotic = Option.getOrThrow(findPost('thought', 'chaotic-pendulum'))
 const unloaded = Option.getOrThrow(
@@ -34,7 +33,7 @@ const sliceCount = (): number =>
   Option.getOrThrow(findLoadedPost('chaotic-pendulum')).slices.length
 
 beforeAll(async () => {
-  await loadPost('chaotic-pendulum')
+  await loadPostBody('chaotic-pendulum')
 })
 
 afterEach(() => {
@@ -42,30 +41,27 @@ afterEach(() => {
 })
 
 const direct = () =>
-  Story.make(PostPage, { summary: chaotic, initialReveal: false })
+  Story.make(postPage, { summary: chaotic, initialReveal: false })
 
 const navigated = (fragment: string | null = null) =>
   Effect.map(
-    Story.make(PostPage, { summary: chaotic, initialReveal: true }),
+    Story.make(postPage, { summary: chaotic, initialReveal: true }),
     s =>
       s
-        .expectExact(ReadFragment)
-        .resolve(
-          ReadFragment,
-          PostPageMessage.CompletedReadFragment({ fragment }),
-        ),
+        .expectExact(readFragment)
+        .resolve(readFragment, { _tag: 'CompletedReadFragment', fragment }),
   )
 
 describe('loading the body', () => {
   it.effect('requests the body of a post that has not been loaded yet', () =>
     Effect.gen(function* () {
-      const s = yield* Story.make(PostPage, {
+      const s = yield* Story.make(postPage, {
         summary: unloaded,
         initialReveal: true,
       })
       assert.strictEqual(s.model.load, 'Loading')
-      s.expectExact(LoadPost.make({ slug: unloaded.slug }))
-        .resolve(LoadPost, PostPageMessage.FailedLoadPost())
+      s.expectExact(loadPost.make({ slug: unloaded.slug }))
+        .resolve(loadPost, { _tag: 'FailedLoadPost' })
         .expectNone()
       assert.strictEqual(s.model.load, 'Failed')
     }),
@@ -73,20 +69,20 @@ describe('loading the body', () => {
 
   it.effect('reads the fragment once the body has arrived', () =>
     Effect.gen(function* () {
-      const s = yield* Story.make(PostPage, {
+      const s = yield* Story.make(postPage, {
         summary: unloaded,
         initialReveal: true,
       })
-      s.resolve(LoadPost, PostPageMessage.SucceededLoadPost())
-        .expectExact(ReadFragment)
-        .resolve(
-          ReadFragment,
-          PostPageMessage.CompletedReadFragment({ fragment: 'fn1' }),
-        )
-        .expectExact(ScrollToFragment.make({ id: 'fn1' }))
-        .resolve(ScrollToFragment, undefined)
+      s.resolve(loadPost, { _tag: 'SucceededLoadPost' })
+        .expectExact(readFragment)
+        .resolve(readFragment, {
+          _tag: 'CompletedReadFragment',
+          fragment: 'fn1',
+        })
+        .expectExact(scrollToFragment.make({ id: 'fn1' }))
+        .resolve(scrollToFragment, undefined)
       assert.strictEqual(s.model.load, 'Loaded')
-      assert.deepStrictEqual(s.model.reveal, PostReveal.Complete())
+      assert.deepStrictEqual(s.model.reveal, { _tag: 'Complete' })
     }),
   )
 
@@ -95,20 +91,20 @@ describe('loading the body', () => {
     () =>
       Effect.gen(function* () {
         window.history.replaceState(null, '', '/thought/x#caf%C3%A9')
-        assert.deepStrictEqual(
-          yield* ReadFragment.make().effect,
-          PostPageMessage.CompletedReadFragment({ fragment: 'café' }),
-        )
+        assert.deepStrictEqual(yield* readFragment.make().effect, {
+          _tag: 'CompletedReadFragment',
+          fragment: 'café',
+        })
         window.history.replaceState(null, '', '/thought/x#%E0%A4%A')
-        assert.deepStrictEqual(
-          yield* ReadFragment.make().effect,
-          PostPageMessage.CompletedReadFragment({ fragment: '%E0%A4%A' }),
-        )
+        assert.deepStrictEqual(yield* readFragment.make().effect, {
+          _tag: 'CompletedReadFragment',
+          fragment: '%E0%A4%A',
+        })
         window.history.replaceState(null, '', '/thought/x')
-        assert.deepStrictEqual(
-          yield* ReadFragment.make().effect,
-          PostPageMessage.CompletedReadFragment({ fragment: null }),
-        )
+        assert.deepStrictEqual(yield* readFragment.make().effect, {
+          _tag: 'CompletedReadFragment',
+          fragment: null,
+        })
       }),
   )
 })
@@ -119,21 +115,15 @@ describe('revealing the body', () => {
     () =>
       Effect.gen(function* () {
         const s = yield* navigated()
-        assert.deepStrictEqual(
-          s.model.reveal,
-          PostReveal.Revealing({ shown: 1 }),
-        )
+        assert.deepStrictEqual(s.model.reveal, { _tag: 'Revealing', shown: 1 })
         assert.isTrue(isTicking(s))
 
         for (let shown = 2; shown < sliceCount(); shown++) {
-          s.subscription(revealKey, PostPageMessage.ElapsedPostSliceInterval())
-          assert.deepStrictEqual(
-            s.model.reveal,
-            PostReveal.Revealing({ shown }),
-          )
+          s.subscription(revealKey, { _tag: 'ElapsedPostSliceInterval' })
+          assert.deepStrictEqual(s.model.reveal, { _tag: 'Revealing', shown })
         }
-        s.subscription(revealKey, PostPageMessage.ElapsedPostSliceInterval())
-        assert.deepStrictEqual(s.model.reveal, PostReveal.Complete())
+        s.subscription(revealKey, { _tag: 'ElapsedPostSliceInterval' })
+        assert.deepStrictEqual(s.model.reveal, { _tag: 'Complete' })
         assert.isFalse(isTicking(s))
       }),
   )
@@ -143,10 +133,10 @@ describe('revealing the body', () => {
     () =>
       Effect.gen(function* () {
         const s = yield* navigated('a-late-heading')
-        assert.deepStrictEqual(s.model.reveal, PostReveal.Complete())
+        assert.deepStrictEqual(s.model.reveal, { _tag: 'Complete' })
         assert.isFalse(isTicking(s))
-        s.expectExact(ScrollToFragment.make({ id: 'a-late-heading' })).resolve(
-          ScrollToFragment,
+        s.expectExact(scrollToFragment.make({ id: 'a-late-heading' })).resolve(
+          scrollToFragment,
           undefined,
         )
       }),
@@ -158,17 +148,17 @@ describe('revealing the body', () => {
       Effect.gen(function* () {
         const s = yield* direct()
         s.expectNone()
-        assert.deepStrictEqual(s.model.reveal, PostReveal.Complete())
+        assert.deepStrictEqual(s.model.reveal, { _tag: 'Complete' })
         assert.isFalse(isTicking(s))
       }),
   )
 })
 
 describe('reading progress', () => {
-  const at = (percent: number) =>
-    PostPageMessage.UpdatedReadingProgress({
-      progress: { percent, headings: [] },
-    })
+  const at = (percent: number): PostPageMessage => ({
+    _tag: 'UpdatedReadingProgress',
+    progress: { percent, headings: [] },
+  })
 
   it.effect(
     'moves the post from where the reader is, clamped to its ends',
@@ -176,21 +166,19 @@ describe('reading progress', () => {
       Effect.gen(function* () {
         const s = yield* direct()
         s.send(at(95))
-          .send(
-            PostPageMessage.PressedReadingProgressKey({
-              command: ProgressCommand.AdjustBy({ delta: 10 }),
-            }),
-          )
-          .expectExact(ScrollToReadingProgress.make({ percent: 100 }))
-          .resolve(ScrollToReadingProgress, undefined)
+          .send({
+            _tag: 'PressedReadingProgressKey',
+            command: { _tag: 'AdjustBy', delta: 10 },
+          })
+          .expectExact(scrollToReadingProgress.make({ percent: 100 }))
+          .resolve(scrollToReadingProgress, undefined)
           .send(at(3))
-          .send(
-            PostPageMessage.PressedReadingProgressKey({
-              command: ProgressCommand.AdjustBy({ delta: -5 }),
-            }),
-          )
-          .expectExact(ScrollToReadingProgress.make({ percent: 0 }))
-          .resolve(ScrollToReadingProgress, undefined)
+          .send({
+            _tag: 'PressedReadingProgressKey',
+            command: { _tag: 'AdjustBy', delta: -5 },
+          })
+          .expectExact(scrollToReadingProgress.make({ percent: 0 }))
+          .resolve(scrollToReadingProgress, undefined)
       }),
   )
 
@@ -200,16 +188,15 @@ describe('reading progress', () => {
       Effect.gen(function* () {
         const s = yield* direct()
         s.send(at(20))
-          .send(PostPageMessage.ClickedReadingTick({ percent: 40 }))
-          .expectExact(ScrollToReadingProgress.make({ percent: 40 }))
-          .resolve(ScrollToReadingProgress, undefined)
-          .send(
-            PostPageMessage.PressedReadingProgressKey({
-              command: ProgressCommand.SelectAt({ percent: 0 }),
-            }),
-          )
-          .expectExact(ScrollToReadingProgress.make({ percent: 0 }))
-          .resolve(ScrollToReadingProgress, undefined)
+          .send({ _tag: 'ClickedReadingTick', percent: 40 })
+          .expectExact(scrollToReadingProgress.make({ percent: 40 }))
+          .resolve(scrollToReadingProgress, undefined)
+          .send({
+            _tag: 'PressedReadingProgressKey',
+            command: { _tag: 'SelectAt', percent: 0 },
+          })
+          .expectExact(scrollToReadingProgress.make({ percent: 0 }))
+          .resolve(scrollToReadingProgress, undefined)
       }),
   )
 })
@@ -220,16 +207,16 @@ describe('copying the link', () => {
     () =>
       Effect.gen(function* () {
         const s = yield* direct()
-        s.send(PostPageMessage.ClickedCopyLink())
-          .expectExact(CopyLink.make({ url: copyUrl, revision: 1 }))
-          .resolve(CopyLink, PostPageMessage.SucceededCopyLink({ revision: 1 }))
-        assert.deepStrictEqual(s.model.copy.status, CopyStatus.Copied())
+        s.send({ _tag: 'ClickedCopyLink' })
+          .expectExact(copyLink.make({ url: copyUrl, revision: 1 }))
+          .resolve(copyLink, { _tag: 'SucceededCopyLink', revision: 1 })
+        assert.deepStrictEqual(s.model.copy.status, { _tag: 'Copied' })
 
-        s.expectExact(WaitBeforeCopyReset.make({ revision: 1 })).resolve(
-          WaitBeforeCopyReset,
-          PostPageMessage.CompletedWaitBeforeCopyReset({ revision: 1 }),
+        s.expectExact(waitBeforeCopyReset.make({ revision: 1 })).resolve(
+          waitBeforeCopyReset,
+          { _tag: 'CompletedWaitBeforeCopyReset', revision: 1 },
         )
-        assert.deepStrictEqual(s.model.copy.status, CopyStatus.NotCopied())
+        assert.deepStrictEqual(s.model.copy.status, { _tag: 'NotCopied' })
       }),
   )
 
@@ -238,52 +225,52 @@ describe('copying the link', () => {
     () =>
       Effect.gen(function* () {
         const s = yield* direct()
-        s.send(PostPageMessage.ClickedCopyLink())
-          .resolve(CopyLink, PostPageMessage.FailedCopyLink({ revision: 1 }))
+        s.send({ _tag: 'ClickedCopyLink' })
+          .resolve(copyLink, { _tag: 'FailedCopyLink', revision: 1 })
           .expectNone()
-        assert.deepStrictEqual(s.model.copy.status, CopyStatus.NotCopied())
+        assert.deepStrictEqual(s.model.copy.status, { _tag: 'NotCopied' })
       }),
   )
 
   it.effect('a result or reset from an earlier copy is ignored', () =>
     Effect.gen(function* () {
       const s = yield* direct()
-      s.send(PostPageMessage.ClickedCopyLink())
-        .keepPending(CopyLink)
-        .send(PostPageMessage.ClickedCopyLink())
-        .resolve(
-          CopyLink.make({ url: copyUrl, revision: 2 }),
-          PostPageMessage.SucceededCopyLink({ revision: 2 }),
-        )
-        .keepPending(WaitBeforeCopyReset)
-        .resolve(
-          CopyLink.make({ url: copyUrl, revision: 1 }),
-          PostPageMessage.SucceededCopyLink({ revision: 1 }),
-        )
-        .send(PostPageMessage.CompletedWaitBeforeCopyReset({ revision: 1 }))
+      s.send({ _tag: 'ClickedCopyLink' })
+        .keepPending(copyLink)
+        .send({ _tag: 'ClickedCopyLink' })
+        .resolve(copyLink.make({ url: copyUrl, revision: 2 }), {
+          _tag: 'SucceededCopyLink',
+          revision: 2,
+        })
+        .keepPending(waitBeforeCopyReset)
+        .resolve(copyLink.make({ url: copyUrl, revision: 1 }), {
+          _tag: 'SucceededCopyLink',
+          revision: 1,
+        })
+        .send({ _tag: 'CompletedWaitBeforeCopyReset', revision: 1 })
       assert.deepStrictEqual(s.model.copy, {
-        status: CopyStatus.Copied(),
+        status: { _tag: 'Copied' },
         revision: 2,
       })
-      s.resolve(
-        WaitBeforeCopyReset,
-        PostPageMessage.CompletedWaitBeforeCopyReset({ revision: 2 }),
-      )
+      s.resolve(waitBeforeCopyReset, {
+        _tag: 'CompletedWaitBeforeCopyReset',
+        revision: 2,
+      })
     }),
   )
 
   it.effect('the reset waits two seconds', () =>
     Effect.gen(function* () {
       const fiber = yield* Effect.forkChild(
-        WaitBeforeCopyReset.make({ revision: 1 }).effect,
+        waitBeforeCopyReset.make({ revision: 1 }).effect,
       )
       yield* TestClock.adjust(1999)
       assert.isUndefined(fiber.pollUnsafe())
       yield* TestClock.adjust(1)
-      assert.deepStrictEqual(
-        yield* Fiber.join(fiber),
-        PostPageMessage.CompletedWaitBeforeCopyReset({ revision: 1 }),
-      )
+      assert.deepStrictEqual(yield* Fiber.join(fiber), {
+        _tag: 'CompletedWaitBeforeCopyReset',
+        revision: 1,
+      })
     }),
   )
 })
@@ -292,12 +279,12 @@ describe('command bodies', () => {
   it.effect('report whether the post module loaded', () =>
     Effect.gen(function* () {
       assert.deepStrictEqual(
-        yield* LoadPost.make({ slug: 'chaotic-pendulum' }).effect,
-        PostPageMessage.SucceededLoadPost(),
+        yield* loadPost.make({ slug: 'chaotic-pendulum' }).effect,
+        { _tag: 'SucceededLoadPost' },
       )
       assert.deepStrictEqual(
-        yield* LoadPost.make({ slug: 'no-such-post' }).effect,
-        PostPageMessage.FailedLoadPost(),
+        yield* loadPost.make({ slug: 'no-such-post' }).effect,
+        { _tag: 'FailedLoadPost' },
       )
     }),
   )
@@ -313,8 +300,8 @@ describe('command bodies', () => {
       const writeText = vi.fn(async () => undefined)
       clipboard(writeText)
       assert.deepStrictEqual(
-        yield* CopyLink.make({ url: copyUrl, revision: 3 }).effect,
-        PostPageMessage.SucceededCopyLink({ revision: 3 }),
+        yield* copyLink.make({ url: copyUrl, revision: 3 }).effect,
+        { _tag: 'SucceededCopyLink', revision: 3 },
       )
       assert.deepStrictEqual(writeText.mock.calls, [[copyUrl]])
     }),
@@ -326,8 +313,8 @@ describe('command bodies', () => {
         throw new Error('denied')
       })
       assert.deepStrictEqual(
-        yield* CopyLink.make({ url: copyUrl, revision: 4 }).effect,
-        PostPageMessage.FailedCopyLink({ revision: 4 }),
+        yield* copyLink.make({ url: copyUrl, revision: 4 }).effect,
+        { _tag: 'FailedCopyLink', revision: 4 },
       )
     }),
   )
@@ -335,15 +322,15 @@ describe('command bodies', () => {
   it.effect('reset the copied mark after two seconds', () =>
     Effect.gen(function* () {
       const fiber = yield* Effect.forkChild(
-        WaitBeforeCopyReset.make({ revision: 2 }).effect,
+        waitBeforeCopyReset.make({ revision: 2 }).effect,
       )
       yield* TestClock.adjust(1999)
       assert.isUndefined(fiber.pollUnsafe())
       yield* TestClock.adjust(1)
-      assert.deepStrictEqual(
-        yield* Fiber.join(fiber),
-        PostPageMessage.CompletedWaitBeforeCopyReset({ revision: 2 }),
-      )
+      assert.deepStrictEqual(yield* Fiber.join(fiber), {
+        _tag: 'CompletedWaitBeforeCopyReset',
+        revision: 2,
+      })
     }),
   )
 })
@@ -353,9 +340,10 @@ describe('links inside the post', () => {
     Effect.gen(function* () {
       const s = yield* direct()
       const route = sectionRoute('thought')
-      s.send(PostPageMessage.ClickedInternalLink({ route })).emitted(
-        PostPageEvents.RequestedNavigation({ route }),
-      )
+      s.send({ _tag: 'ClickedInternalLink', route }).emitted({
+        _tag: 'RequestedNavigation',
+        route,
+      })
     }),
   )
 })

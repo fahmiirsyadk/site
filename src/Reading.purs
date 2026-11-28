@@ -8,6 +8,9 @@ module Site.Reading
   , progressScrollTarget
   , readingProgressOf
   , progressCommandOf
+  , emptyReadingProgress
+  , readingProgressSchema
+  , progressCommandSchema
   ) where
 
 import Prelude
@@ -16,6 +19,7 @@ import Data.Function.Uncurried (Fn2, mkFn2)
 import Data.Int (floor)
 import Data.Maybe (Maybe(..))
 import EffectTS.Option (Option, fromMaybe)
+import EffectTS.Schema (Schema, array, int, string, struct, taggedUnion)
 import EffectTS.TaggedUnion (TaggedUnion, tagged)
 import Site.Ffi.ReadingBrowser (Geometry)
 
@@ -79,3 +83,18 @@ progressCommandOf key = fromMaybe case key of
   "Home" -> Just (selectAt 0)
   "End" -> Just (selectAt 100)
   _ -> Nothing
+
+emptyReadingProgress :: ReadingProgress
+emptyReadingProgress = { percent: 0, headings: [] }
+
+readingProgressSchema :: Schema ReadingProgress
+readingProgressSchema = struct
+  { percent: int
+  , headings: array (struct { id: string, level: int, progress: int })
+  }
+
+progressCommandSchema :: Schema ProgressCommand
+progressCommandSchema = taggedUnion
+  { "AdjustBy": { delta: int }
+  , "SelectAt": { percent: int }
+  }

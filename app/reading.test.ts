@@ -1,8 +1,6 @@
 import { Option } from 'effect'
 import { describe, expect, test } from 'vitest'
 
-import { ProgressCommand } from './reading'
-
 import {
   clampPercent,
   progressCommandOf,
@@ -56,10 +54,10 @@ describe('readingProgressOf', () => {
 describe('progressCommandOf', () => {
   test('maps the keys the rail answers to and ignores every other key', () => {
     expect(progressCommandOf('PageDown')).toEqual(
-      Option.some(ProgressCommand.AdjustBy({ delta: 10 })),
+      Option.some({ _tag: 'AdjustBy', delta: 10 }),
     )
     expect(progressCommandOf('End')).toEqual(
-      Option.some(ProgressCommand.SelectAt({ percent: 100 })),
+      Option.some({ _tag: 'SelectAt', percent: 100 }),
     )
     expect(progressCommandOf('Enter')).toEqual(Option.none())
     expect(progressCommandOf('constructor')).toEqual(Option.none())

@@ -1,23 +1,25 @@
 import { Option, Schema } from 'effect'
 import { describe, expect, test } from 'vitest'
 
-import { GitHubContributions, GitHubProfile, type GitHubStatus } from './github'
+import {
+  type Contributions,
+  type Status,
+  contributionsSchema,
+  statusOf,
+} from '#ps/Site.GitHub'
 
-import { statusOf } from '#ps/Site.GitHub'
+const profile = Option.some({ followers: 7 })
 
-const profile = Option.some(GitHubProfile.make({ followers: 7 }))
-
-const contributionsWith = (levels: ReadonlyArray<number>) =>
-  GitHubContributions.make({
-    total: { lastYear: 1234 },
-    contributions: levels.map(level => ({ level })),
-  })
+const contributionsWith = (levels: ReadonlyArray<number>): Contributions => ({
+  total: { lastYear: 1234 },
+  contributions: levels.map(level => ({ level })),
+})
 
 const contributions = Option.some(
   contributionsWith(Array.from({ length: 60 }, (_, index) => index % 5)),
 )
 
-const tagOf = (status: GitHubStatus): string => status._tag
+const tagOf = (status: Status): string => status._tag
 
 describe('GitHub card status', () => {
   test('is loading while either response is still missing', () => {
@@ -49,7 +51,7 @@ describe('GitHub card status', () => {
   test('rejects a contributions response without its yearly total', () => {
     expect(
       Option.isNone(
-        Schema.decodeUnknownOption(GitHubContributions)({
+        Schema.decodeOption(contributionsSchema)({
           contributions: [{ level: 1 }],
         }),
       ),

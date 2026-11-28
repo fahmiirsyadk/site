@@ -3,9 +3,10 @@ import { Effect, Layer, Option } from 'effect'
 import { Router } from '@effect/ui'
 import { BrowserRouter, HtmlHydrate } from '@effect/ui/html'
 
-import { App } from './App'
 import { findPost, loadPost, prefetchPosts } from './content'
 import { AppRoute } from './route'
+
+import { app } from '#ps/Site.App'
 
 const bootPost = AppRoute.parse(window.location.pathname).pipe(
   Option.flatMap(route =>
@@ -28,7 +29,7 @@ if (root === null || state === undefined || state === null) {
 }
 
 const Main = HtmlHydrate.hydrate(
-  App,
+  app,
   Router.props(AppRoute),
   root,
   JSON.parse(state),

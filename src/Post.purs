@@ -1,5 +1,9 @@
 module Site.Post
   ( PostReveal
+  , CopyStatus
+  , CopyState
+  , postRevealSchema
+  , copyStateSchema
   , socialCardPath
   , socialCardAlt
   , oldestFirst
@@ -18,6 +22,7 @@ import Data.Array as Array
 import Data.Function.Uncurried (Fn2, mkFn2, runFn2)
 import Data.Maybe (Maybe(..), fromMaybe)
 import EffectTS.Option (Option, toMaybe)
+import EffectTS.Schema (Schema, int, struct, taggedUnion)
 import EffectTS.TaggedUnion (TaggedUnion, case_, on, tagged)
 import Site.Ffi.Post (parseDate, siteName, socialDirectory, sortedCopy, Summary)
 
@@ -25,6 +30,19 @@ type PostReveal = TaggedUnion
   ( "Complete" :: {}
   , "Revealing" :: { shown :: Int }
   )
+
+type CopyStatus = TaggedUnion ( "NotCopied" :: {}, "Copied" :: {} )
+
+type CopyState = { status :: CopyStatus, revision :: Int }
+
+postRevealSchema :: Schema PostReveal
+postRevealSchema = taggedUnion { "Complete": {}, "Revealing": { shown: int } }
+
+copyStateSchema :: Schema CopyState
+copyStateSchema = struct
+  { status: taggedUnion { "NotCopied": {}, "Copied": {} }
+  , revision: int
+  }
 
 socialCardPath :: { section :: String, slug :: String } -> String
 socialCardPath post = socialDirectory <> "/" <> post.section <> "/" <> post.slug <> ".png"

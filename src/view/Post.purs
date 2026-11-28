@@ -1,8 +1,6 @@
 module Site.View.Post
   ( PostMessages
   , PostModel
-  , Article
-  , Neighbors
   , ditherImages
   , trackReadingProgress
   , postView
@@ -23,6 +21,7 @@ import EffectTS.Option (Option, toMaybe)
 import EffectTS.TaggedUnion (TaggedUnion)
 import Site.Ffi.BodyNode (BodyNode)
 import Site.DitherArticle (attachDitheredImages)
+import Site.Ffi.Content (Article, Neighbors)
 import Site.Dom (attachedStream)
 import Site.Html (attr, attrs, children, class_, element, empty, issue, issueSilent, key, mapMount, mountStream, node, onMount, text, (:=))
 import Site.Ffi.Html (Builder, Child, H, MountDef)
@@ -49,18 +48,6 @@ type PostModel =
   , reading :: ReadingProgress
   , copy :: { status :: TaggedUnion ( "NotCopied" :: {}, "Copied" :: {} ), revision :: Int }
   }
-
-type Article =
-  { slug :: String
-  , title :: String
-  , section :: Section
-  , dateLabel :: String
-  , banner :: Option String
-  , toc :: Array { id :: String, label :: String, level :: Int }
-  , slices :: Array (Array BodyNode)
-  }
-
-type Neighbors = { older :: Option Summary, newer :: Option Summary }
 
 ditherImages :: MountDef Void
 ditherImages = mountStream "DitherImages" (attachedStream attachDitheredImages)

@@ -15,7 +15,7 @@ import Effect.Class (liftEffect)
 import Effect.Ref as Ref
 import EffectTS (Eff, catchAll, never, optional, retry, spaced, tapError, timeoutOption)
 import EffectTS.Scope (Scoped, fiberRunner, scoped)
-import Site.Ffi.AppCommand (reducedMotionQuery)
+import Site.Ffi.Config (reducedMotionQuery)
 import Site.Ffi.Browser (matchesMedia)
 import Site.Dom (acquireFrameLoop, attribute, listen, listenCapture, observeAttributes, observeIntersection, observeResize, toCanvas, waitForIdle)
 import Site.Ffi.Dom (Canvas, Element, boundingSize, canvasElement, devicePixelRatio, documentElement, documentTarget, elementTarget, isDocumentVisible, now, preventDefault, setAttribute)

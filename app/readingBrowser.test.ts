@@ -1,9 +1,8 @@
 import { Effect, Fiber, Stream } from 'effect'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { type ReadingProgress } from './reading'
-
 import { reducedMotionQuery } from '#ffi/dither/contract.ts'
+import { type ReadingProgress } from '#ps/Site.Reading'
 import {
   readingProgressStream,
   scrollToReadingProgress,

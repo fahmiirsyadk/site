@@ -19,7 +19,7 @@ import Effect.Ref as Ref
 import EffectTS (Eff, callback, catchAll, never, optional, retry, spaced, tapError)
 import EffectTS.Option (toMaybe) as Opt
 import EffectTS.Scope (Scoped, acquireRelease, fiberRunner, scoped)
-import Site.Ffi.AppCommand (reducedMotionQuery)
+import Site.Ffi.Config (reducedMotionQuery)
 import Site.Ffi.Browser (matchesMedia)
 import Site.Dom (acquireFrameLoop, attribute, listen, listenCapture, observeAttributes, observeIntersection, observeResize, querySelector, toCanvas, waitForIdle)
 import Site.Ffi.Dom (Canvas, Element, Image, boundingSize, canvasElement, devicePixelRatio, documentTarget, elementTarget, imageTarget, isDocumentVisible, now, observeAttributesImpl, preventDefault, setAttribute)

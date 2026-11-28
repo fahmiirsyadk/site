@@ -1,19 +1,29 @@
 module Site.Head
   ( MetaAttribute
   , MetaTag
+  , PageHead
   , presentMetaTags
+  , metaForRoute
+  , pageHeadFor
+  , pageHeadOf
+  , headEntries
   ) where
 
 import Prelude
 
 import Data.Array as Array
-import Data.Maybe (Maybe(..))
+import Data.Maybe (Maybe(..), maybe)
 import Data.Number.Format as Number
 import Data.Unit (Unit)
 import EffectTS.Literal (Literal, literal, literalLabel)
 import EffectTS.Option (toMaybe)
-import Site.Meta (Meta)
-import Site.Ffi.Head (githubProfileUrl, siteName)
+import EffectTS.TaggedUnion (case_, on)
+import Site.Ffi.Content (findPost)
+import Site.Ffi.Head (HeadEntry, canonicalLink, githubProfileUrl, jsonLd, lang, namedMeta, propertyMeta, siteName, title)
+import Site.Ffi.Meta (JsonLd)
+import Site.Ffi.Route (Route, routeCase)
+import Site.Meta (Meta, homeMeta, jsonLdOf, notFoundMeta, postMeta, sectionMeta)
+import Site.Route (canonicalFor)
 
 type MetaAttribute = Literal ( name :: Unit, property :: Unit )
 
@@ -60,3 +70,44 @@ presentMetaTags meta =
   Array.mapMaybe
     (\slot -> map (\content -> { attribute: slot.attribute, key: slot.key, content }) (slot.value meta))
     slots
+
+type PageHead = { meta :: Array MetaTag, structuredData :: JsonLd }
+
+metaForRoute :: Route -> Meta
+metaForRoute route = metaOf (routeCase route)
+  where
+  metaOf =
+    case_
+      # on @"Home" (\_ -> homeMeta)
+      # on @"Section" (\{ section } -> sectionMeta section)
+      # on @"Post" (\{ section, slug } -> maybe notFoundMeta postMeta (toMaybe (findPost section slug)))
+      # on @"NotFound" (\_ -> notFoundMeta)
+
+pageHeadFor :: Route -> Meta -> PageHead
+pageHeadFor route meta =
+  { meta: presentMetaTags meta
+  , structuredData: jsonLdOf (canonicalFor route) meta
+  }
+
+pageHeadOf :: Route -> PageHead
+pageHeadOf route = pageHeadFor route (metaForRoute route)
+
+metaEntry :: MetaTag -> HeadEntry
+metaEntry tag
+  | tag.attribute == literal @"name" = namedMeta tag.key tag.content
+  | otherwise = propertyMeta tag.key tag.content
+
+headEntries :: Route -> Array HeadEntry
+headEntries route =
+  let
+    meta = metaForRoute route
+    head = pageHeadFor route meta
+    canonical = canonicalFor route
+  in
+    [ title meta.title
+    , lang "en"
+    , canonicalLink canonical
+    , propertyMeta "og:url" canonical
+    ]
+      <> map metaEntry head.meta
+      <> [ jsonLd head.structuredData ]

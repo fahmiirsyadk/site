@@ -5,13 +5,11 @@ import { HtmlLocator, HtmlScene } from '@effect/ui/html/testing'
 import { Locator } from '@effect/ui/testing'
 import { describe, it } from '@effect/vitest'
 
-import { App, BootTheme, WaitBeforeNavigation } from './App'
-import { AppMessage } from './message'
-import { HomePage } from './pages/HomePage'
-import { HomePageEvents } from './pages/HomePageSchema'
 import { AppRoute, homeRoute, postRoute, sectionRoute } from './route'
-import { Theme } from './theme'
 
+import { app, bootTheme, waitBeforeNavigation } from '#ps/Site.App'
+import { homePage } from '#ps/Site.HomePage'
+import { type Theme } from '#ps/Site.Theme'
 import { drawHollowMark, drawSeaFooter } from '#ps/Site.View.Shell'
 
 const thoughtRoute = sectionRoute('thought')
@@ -23,9 +21,9 @@ const pageView = Locator.attr('id', 'page-view')
 const labLink = HtmlLocator.role('link', { name: 'lab' })
 
 const shown = (route: AppRoute = homeRoute, theme: Theme = 'light') =>
-  Effect.map(HtmlScene.make(App, { route }), s =>
+  Effect.map(HtmlScene.make(app, { route }), s =>
     s
-      .resolve(BootTheme, AppMessage.CompletedBootTheme({ theme }))
+      .resolve(bootTheme, { _tag: 'CompletedBootTheme', theme })
       .expectMount(drawSeaFooter())
       .expectMount(drawHollowMark()),
   )
@@ -107,10 +105,10 @@ describe('pages without the shell', () => {
     'an unknown path shows the not-found view with the path and a way back',
     () =>
       Effect.gen(function* () {
-        const s = yield* HtmlScene.make(App, {
+        const s = yield* HtmlScene.make(app, {
           route: AppRoute.NotFound({ params: { '*': 'about' } }),
         })
-        s.resolve(BootTheme, AppMessage.CompletedBootTheme({ theme: 'light' }))
+        s.resolve(bootTheme, { _tag: 'CompletedBootTheme', theme: 'light' })
           .expect(Locator.text('Not found'))
           .toExist()
           .expect(Locator.text('/about'))
@@ -126,10 +124,10 @@ describe('pages without the shell', () => {
 
   it.effect('a post that is not published in that section is not found', () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(App, {
+      const s = yield* HtmlScene.make(app, {
         route: postRoute('lab', 'chaotic-pendulum'),
       })
-      s.resolve(BootTheme, AppMessage.CompletedBootTheme({ theme: 'light' }))
+      s.resolve(bootTheme, { _tag: 'CompletedBootTheme', theme: 'light' })
         .expect(Locator.text('Not found'))
         .toExist()
         .expect(Locator.text('/lab/chaotic-pendulum'))
@@ -139,10 +137,10 @@ describe('pages without the shell', () => {
 
   it.effect('a draft has no address of its own', () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(App, {
+      const s = yield* HtmlScene.make(app, {
         route: postRoute('thought', 'everyone-is-narcissistic-today'),
       })
-      s.resolve(BootTheme, AppMessage.CompletedBootTheme({ theme: 'light' }))
+      s.resolve(bootTheme, { _tag: 'CompletedBootTheme', theme: 'light' })
         .expect(Locator.text('Not found'))
         .toExist()
         .expect(Locator.text('/thought/everyone-is-narcissistic-today'))
@@ -201,19 +199,17 @@ describe('route motion', () => {
   it.effect('a link from the home page fades the page out', () =>
     Effect.gen(function* () {
       const s = yield* shown()
-      s.childEmit(
-        HomePage,
-        HomePageEvents.RequestedNavigation({ route: thoughtRoute }),
-      )
+      s.childEmit(homePage, {
+        _tag: 'RequestedNavigation',
+        route: thoughtRoute,
+      })
         .expect(pageView)
         .toHaveAttribute('data-route-motion', 'leaving')
-        .resolve(
-          WaitBeforeNavigation,
-          AppMessage.CompletedWaitBeforeNavigation({
-            route: thoughtRoute,
-            revision: 1,
-          }),
-        )
+        .resolve(waitBeforeNavigation, {
+          _tag: 'CompletedWaitBeforeNavigation',
+          route: thoughtRoute,
+          revision: 1,
+        })
         .resolve(Router.Push, 'navigated')
     }),
   )

@@ -8,27 +8,28 @@ import { Router } from '@effect/ui'
 import { Story } from '@effect/ui/testing'
 import { assert, describe, it } from '@effect/vitest'
 
-import {
-  App,
-  ApplyTheme,
-  BootTheme,
-  ResetContentScroll,
-  WaitBeforeNavigation,
-} from './App'
 import { routeLeaveMilliseconds } from './config'
-import { AppMessage } from './message'
-import { Navigation } from './navigation'
 import { AppRoute, homeRoute, postRoute, sectionRoute } from './route'
+
+import {
+  type AppMessage,
+  app,
+  applyTheme,
+  bootTheme,
+  resetContentScroll,
+  waitBeforeNavigation,
+} from '#ps/Site.App'
+import { type Navigation } from '#ps/Site.View.Shell'
 
 const thoughtRoute = sectionRoute('thought')
 const labRoute = sectionRoute('lab')
 const postOnThought = postRoute('thought', 'chaotic-pendulum')
 
 const booted = (route: AppRoute = homeRoute) =>
-  Effect.map(Story.make(App, { route }), s =>
+  Effect.map(Story.make(app, { route }), s =>
     s
-      .expectExact(BootTheme)
-      .resolve(BootTheme, AppMessage.CompletedBootTheme({ theme: 'light' })),
+      .expectExact(bootTheme)
+      .resolve(bootTheme, { _tag: 'CompletedBootTheme', theme: 'light' }),
   )
 
 const routeKey = (s: { readonly subscriptions: ReadonlyArray<string> }) => {
@@ -37,8 +38,11 @@ const routeKey = (s: { readonly subscriptions: ReadonlyArray<string> }) => {
   return key ?? ''
 }
 
-const leavingFor = (route: AppRoute, revision: number) =>
-  Navigation.Leaving({ route, revision })
+const leavingFor = (route: AppRoute, revision: number): Navigation => ({
+  _tag: 'Leaving',
+  route,
+  revision,
+})
 
 const mediaMatches = (matches: (query: string) => boolean) => {
   vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
@@ -68,31 +72,29 @@ describe('leaving a page', () => {
     () =>
       Effect.gen(function* () {
         const s = yield* booted()
-        s.send(AppMessage.RequestedNavigation({ route: thoughtRoute }))
+        s.send({ _tag: 'RequestedNavigation', route: thoughtRoute })
         assert.deepStrictEqual(s.model.navigation, leavingFor(thoughtRoute, 1))
         assert.deepStrictEqual(s.model.route, homeRoute)
 
         s.expectExact(
-          WaitBeforeNavigation.make({ route: thoughtRoute, revision: 1 }),
+          waitBeforeNavigation.make({ route: thoughtRoute, revision: 1 }),
         )
-          .resolve(
-            WaitBeforeNavigation,
-            AppMessage.CompletedWaitBeforeNavigation({
-              route: thoughtRoute,
-              revision: 1,
-            }),
-          )
+          .resolve(waitBeforeNavigation, {
+            _tag: 'CompletedWaitBeforeNavigation',
+            route: thoughtRoute,
+            revision: 1,
+          })
           .expectExact(Router.push(AppRoute, thoughtRoute))
           .resolve(Router.Push, 'navigated')
-          .subscription(
-            routeKey(s),
-            AppMessage.ChangedRoute({ route: thoughtRoute }),
-          )
+          .subscription(routeKey(s), {
+            _tag: 'ChangedRoute',
+            route: thoughtRoute,
+          })
         assert.deepStrictEqual(s.model.route, thoughtRoute)
-        assert.deepStrictEqual(s.model.navigation, Navigation.Settled())
+        assert.deepStrictEqual(s.model.navigation, { _tag: 'Settled' })
         assert.isTrue(s.model.navigated)
 
-        s.expectExact(ResetContentScroll).resolve(ResetContentScroll, undefined)
+        s.expectExact(resetContentScroll).resolve(resetContentScroll, undefined)
       }),
   )
 
@@ -101,33 +103,32 @@ describe('leaving a page', () => {
     () =>
       Effect.gen(function* () {
         const s = yield* booted()
-        s.send(AppMessage.RequestedNavigation({ route: thoughtRoute }))
-          .keepPending(WaitBeforeNavigation)
-          .send(AppMessage.RequestedNavigation({ route: labRoute }))
+        s.send({ _tag: 'RequestedNavigation', route: thoughtRoute })
+          .keepPending(waitBeforeNavigation)
+          .send({ _tag: 'RequestedNavigation', route: labRoute })
           .expectExact(
-            WaitBeforeNavigation.make({ route: thoughtRoute, revision: 1 }),
-            WaitBeforeNavigation.make({ route: labRoute, revision: 2 }),
+            waitBeforeNavigation.make({ route: thoughtRoute, revision: 1 }),
+            waitBeforeNavigation.make({ route: labRoute, revision: 2 }),
           )
         assert.deepStrictEqual(s.model.navigation, leavingFor(labRoute, 2))
 
         s.resolve(
-          WaitBeforeNavigation.make({ route: thoughtRoute, revision: 1 }),
-          AppMessage.CompletedWaitBeforeNavigation({
+          waitBeforeNavigation.make({ route: thoughtRoute, revision: 1 }),
+          {
+            _tag: 'CompletedWaitBeforeNavigation',
             route: thoughtRoute,
             revision: 1,
-          }),
+          },
         ).expectExact(
-          WaitBeforeNavigation.make({ route: labRoute, revision: 2 }),
+          waitBeforeNavigation.make({ route: labRoute, revision: 2 }),
         )
         assert.deepStrictEqual(s.model.navigation, leavingFor(labRoute, 2))
 
-        s.resolve(
-          WaitBeforeNavigation,
-          AppMessage.CompletedWaitBeforeNavigation({
-            route: labRoute,
-            revision: 2,
-          }),
-        )
+        s.resolve(waitBeforeNavigation, {
+          _tag: 'CompletedWaitBeforeNavigation',
+          route: labRoute,
+          revision: 2,
+        })
           .expectExact(Router.push(AppRoute, labRoute))
           .resolve(Router.Push, 'navigated')
       }),
@@ -138,23 +139,18 @@ describe('leaving a page', () => {
     () =>
       Effect.gen(function* () {
         const s = yield* booted()
-        s.send(AppMessage.RequestedNavigation({ route: thoughtRoute }))
-          .keepPending(WaitBeforeNavigation)
-          .subscription(
-            routeKey(s),
-            AppMessage.ChangedRoute({ route: labRoute }),
-          )
-          .expectExact(WaitBeforeNavigation)
+        s.send({ _tag: 'RequestedNavigation', route: thoughtRoute })
+          .keepPending(waitBeforeNavigation)
+          .subscription(routeKey(s), { _tag: 'ChangedRoute', route: labRoute })
+          .expectExact(waitBeforeNavigation)
         assert.deepStrictEqual(s.model.route, labRoute)
-        assert.deepStrictEqual(s.model.navigation, Navigation.Settled())
+        assert.deepStrictEqual(s.model.navigation, { _tag: 'Settled' })
 
-        s.resolve(
-          WaitBeforeNavigation,
-          AppMessage.CompletedWaitBeforeNavigation({
-            route: thoughtRoute,
-            revision: 1,
-          }),
-        ).expectNone()
+        s.resolve(waitBeforeNavigation, {
+          _tag: 'CompletedWaitBeforeNavigation',
+          route: thoughtRoute,
+          revision: 1,
+        }).expectNone()
       }),
   )
 
@@ -163,25 +159,23 @@ describe('leaving a page', () => {
     () =>
       Effect.gen(function* () {
         const s = yield* booted()
-        s.send(AppMessage.RequestedNavigation({ route: thoughtRoute }))
-          .keepPending(WaitBeforeNavigation)
-          .send(AppMessage.RequestedNavigation({ route: homeRoute }))
-        assert.deepStrictEqual(s.model.navigation, Navigation.Settled())
+        s.send({ _tag: 'RequestedNavigation', route: thoughtRoute })
+          .keepPending(waitBeforeNavigation)
+          .send({ _tag: 'RequestedNavigation', route: homeRoute })
+        assert.deepStrictEqual(s.model.navigation, { _tag: 'Settled' })
 
         s.expectExact(
-          WaitBeforeNavigation,
+          waitBeforeNavigation,
           Router.push(AppRoute, homeRoute),
-          ResetContentScroll,
+          resetContentScroll,
         )
           .resolve(Router.Push, 'navigated')
-          .resolve(ResetContentScroll, undefined)
-          .resolve(
-            WaitBeforeNavigation,
-            AppMessage.CompletedWaitBeforeNavigation({
-              route: thoughtRoute,
-              revision: 1,
-            }),
-          )
+          .resolve(resetContentScroll, undefined)
+          .resolve(waitBeforeNavigation, {
+            _tag: 'CompletedWaitBeforeNavigation',
+            route: thoughtRoute,
+            revision: 1,
+          })
           .expectNone()
       }),
   )
@@ -194,26 +188,27 @@ describe('leaving a page', () => {
         assert.isFalse(direct.model.navigated)
 
         const s = yield* booted()
-        s.subscription(
-          routeKey(s),
-          AppMessage.ChangedRoute({ route: postOnThought }),
-        )
+        s.subscription(routeKey(s), {
+          _tag: 'ChangedRoute',
+          route: postOnThought,
+        })
         assert.isTrue(s.model.navigated)
       }),
   )
 })
 
 describe('the fade before navigating', () => {
-  const completed = AppMessage.CompletedWaitBeforeNavigation({
+  const completed: AppMessage = {
+    _tag: 'CompletedWaitBeforeNavigation',
     route: thoughtRoute,
     revision: 1,
-  })
+  }
 
   it.effect(`lasts ${routeLeaveMilliseconds} milliseconds`, () =>
     Effect.gen(function* () {
       reduceMotion(false)
       const fiber = yield* Effect.forkChild(
-        WaitBeforeNavigation.make({ route: thoughtRoute, revision: 1 }).effect,
+        waitBeforeNavigation.make({ route: thoughtRoute, revision: 1 }).effect,
       )
       yield* TestClock.adjust(routeLeaveMilliseconds - 1)
       assert.isUndefined(fiber.pollUnsafe())
@@ -225,7 +220,7 @@ describe('the fade before navigating', () => {
   it.effect('is skipped when the reader prefers reduced motion', () =>
     Effect.gen(function* () {
       reduceMotion(true)
-      const result = yield* WaitBeforeNavigation.make({
+      const result = yield* waitBeforeNavigation.make({
         route: thoughtRoute,
         revision: 1,
       }).effect
@@ -254,8 +249,8 @@ describe('the fade before navigating', () => {
 describe('theme', () => {
   it.effect('adopts the theme the reader chose before the page was shown', () =>
     Effect.gen(function* () {
-      const s = yield* Story.make(App, { route: homeRoute })
-      s.resolve(BootTheme, AppMessage.CompletedBootTheme({ theme: 'dark' }))
+      const s = yield* Story.make(app, { route: homeRoute })
+      s.resolve(bootTheme, { _tag: 'CompletedBootTheme', theme: 'dark' })
       assert.strictEqual(s.model.theme, 'dark')
     }),
   )
@@ -263,9 +258,9 @@ describe('theme', () => {
   it.effect('switches the theme and stores the one it switched to', () =>
     Effect.gen(function* () {
       const s = yield* booted()
-      s.send(AppMessage.ToggledTheme())
-        .expectExact(ApplyTheme.make({ theme: 'dark' }))
-        .resolve(ApplyTheme, undefined)
+      s.send({ _tag: 'ToggledTheme' })
+        .expectExact(applyTheme.make({ theme: 'dark' }))
+        .resolve(applyTheme, undefined)
       assert.strictEqual(s.model.theme, 'dark')
     }),
   )
@@ -279,10 +274,10 @@ describe('reading and storing the theme', () => {
     Effect.gen(function* () {
       prefersDark(true)
       localStorage.setItem('theme', 'light')
-      assert.deepStrictEqual(
-        yield* BootTheme.make().effect,
-        AppMessage.CompletedBootTheme({ theme: 'light' }),
-      )
+      assert.deepStrictEqual(yield* bootTheme.make().effect, {
+        _tag: 'CompletedBootTheme',
+        theme: 'light',
+      })
     }),
   )
 
@@ -293,10 +288,10 @@ describe('reading and storing the theme', () => {
         Effect.gen(function* () {
           prefersDark(true)
           localStorage.setItem('theme', stored)
-          assert.deepStrictEqual(
-            yield* BootTheme.make().effect,
-            AppMessage.CompletedBootTheme({ theme: 'dark' }),
-          )
+          assert.deepStrictEqual(yield* bootTheme.make().effect, {
+            _tag: 'CompletedBootTheme',
+            theme: 'dark',
+          })
         }),
     )
   }
@@ -309,19 +304,19 @@ describe('reading and storing the theme', () => {
       vi.spyOn(window, 'matchMedia').mockImplementation(() => {
         throw new Error('missing')
       })
-      assert.deepStrictEqual(
-        yield* BootTheme.make().effect,
-        AppMessage.CompletedBootTheme({ theme: 'light' }),
-      )
+      assert.deepStrictEqual(yield* bootTheme.make().effect, {
+        _tag: 'CompletedBootTheme',
+        theme: 'light',
+      })
     }),
   )
 
   it.effect('marks the page dark and remembers the choice', () =>
     Effect.gen(function* () {
-      yield* ApplyTheme.make({ theme: 'dark' }).effect
+      yield* applyTheme.make({ theme: 'dark' }).effect
       assert.isTrue(document.documentElement.classList.contains('dark'))
       assert.strictEqual(localStorage.getItem('theme'), 'dark')
-      yield* ApplyTheme.make({ theme: 'light' }).effect
+      yield* applyTheme.make({ theme: 'light' }).effect
       assert.isFalse(document.documentElement.classList.contains('dark'))
       assert.strictEqual(localStorage.getItem('theme'), 'light')
     }),
@@ -332,7 +327,7 @@ describe('reading and storing the theme', () => {
       vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
         throw new Error('blocked')
       })
-      yield* ApplyTheme.make({ theme: 'dark' }).effect
+      yield* applyTheme.make({ theme: 'dark' }).effect
       assert.isTrue(document.documentElement.classList.contains('dark'))
     }),
   )
@@ -342,9 +337,9 @@ describe('lab link', () => {
   it.effect('engages while hovered and rests once the page changes', () =>
     Effect.gen(function* () {
       const s = yield* booted()
-      s.send(AppMessage.EnteredLabLink())
+      s.send({ _tag: 'EnteredLabLink' })
       assert.strictEqual(s.model.labLink, 'Engaged')
-      s.subscription(routeKey(s), AppMessage.ChangedRoute({ route: labRoute }))
+      s.subscription(routeKey(s), { _tag: 'ChangedRoute', route: labRoute })
       assert.strictEqual(s.model.labLink, 'Resting')
     }),
   )
