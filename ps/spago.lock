@@ -7,6 +7,7 @@
           "dependencies": [
             "arrays",
             "effect",
+            "effect-ts",
             "functions",
             "integers",
             "maybe",
@@ -684,7 +685,11 @@
         "zipperarray": "2.0.0"
       }
     },
-    "extra_packages": {}
+    "extra_packages": {
+      "effect-ts": {
+        "path": "../../purescript-effect"
+      }
+    }
   },
   "packages": {
     "arrays": {
@@ -768,6 +773,15 @@
       "version": "4.0.1",
       "integrity": "sha256-FfKM8RHkLDztVc9lVYXuZKmrspDWgN728pHPeYnIV3A=",
       "dependencies": [
+        "prelude"
+      ]
+    },
+    "effect-ts": {
+      "type": "local",
+      "path": "../../purescript-effect",
+      "dependencies": [
+        "effect",
+        "maybe",
         "prelude"
       ]
     },

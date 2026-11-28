@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "ps:build": "cd ps && iris build && node tools/dts-iris.ts output",
-    "ps:check-ffi": "cd ps && node tools/check-ffi.ts --iris output",
+    "ps:build": "cd ps && iris build && ps-effect-dts output",
+    "ps:check-ffi": "cd ps && ps-effect-check-ffi output",
     "predev": "npm run ps:build",
     "dev": "vite",
     "prebuild": "npm run ps:build",
@@ -41,6 +41,7 @@
     "oxlint": "1.85.0",
     "oxlint-tsgolint": "7.0.2003",
     "parse5": "8.1.1",
+    "purescript-effect": "file:../purescript-effect",
     "spago": "1.0.5",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",

@@ -3,6 +3,7 @@ package:
   dependencies:
     - arrays
     - effect
+    - effect-ts
     - functions
     - integers
     - maybe
@@ -12,4 +13,6 @@ package:
 workspace:
   packageSet:
     registry: 82.0.1
-  extraPackages: {}
+  extraPackages:
+    effect-ts:
+      path: ../../purescript-effect
