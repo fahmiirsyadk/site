@@ -690,7 +690,8 @@
     },
     "extra_packages": {
       "effect-ts": {
-        "path": "../../purescript-effect"
+        "git": "https://github.com/fahmiirsyadk/purescript-effect.git",
+        "ref": "9d14114b9fb41ae7e517fd36bc4a4794ae9c65ab"
       }
     }
   },
@@ -780,8 +781,9 @@
       ]
     },
     "effect-ts": {
-      "type": "local",
-      "path": "../../purescript-effect",
+      "type": "git",
+      "url": "https://github.com/fahmiirsyadk/purescript-effect.git",
+      "rev": "9d14114b9fb41ae7e517fd36bc4a4794ae9c65ab",
       "dependencies": [
         "effect",
         "foreign",

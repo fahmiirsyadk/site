@@ -32,9 +32,10 @@ type annotation; that annotation is the contract against the generated
 
 - The Effect bindings (`Eff`, `Option`, `Literal`, `TaggedUnion`, `Schema`)
   and the tools `ps-effect-dts` and `ps-effect-check-ffi` come from
-  `purescript-effect`, for now a sibling checkout at `../purescript-effect`
-  (`extraPackages` path in `ps/spago.yaml`, `file:` dependency in
-  `package.json`).
+  [`purescript-effect`](https://github.com/fahmiirsyadk/purescript-effect),
+  pinned to one commit in both `ps/spago.yaml` (`extraPackages` git) and
+  `package.json` (git dependency). To work on both at once, point them at a
+  local checkout with `path:` and `file:`.
 - `npm run ps:build` runs before `dev`, `build`, `test`, `typecheck` and
   `lint`: Iris, then the `.d.ts` generator. `npm run ps:check-ffi` checks
   each FFI export against its TypeScript implementation.
