@@ -134,11 +134,27 @@ const waitForMountPasses = (count: number): Promise<void> =>
     setTimeout(resolve, mountPassMilliseconds * count + 40),
   )
 
+// Budget for vi.waitFor. The default second is too short when every test file
+// runs at once and the mount timers drift.
+const settle = { timeout: 5000 }
+
+// A mounted image is watched by the visibility observer, the one created
+// without options (the reach observer has a root margin).
+const isMounted = (element: Element): boolean =>
+  observers.some(
+    observer => observer.options === undefined && observer.targets.has(element),
+  )
+
+// Bring images into reach, wait until each one is mounted, then report them
+// visible again so the mounted roots hear it. Waiting a fixed number of mount
+// passes instead lost the second report when the timers ran late.
 const comeIntoView = async (
   elements: ReadonlyArray<Element>,
 ): Promise<void> => {
   elements.forEach(element => report(element, true))
-  await waitForMountPasses(elements.length)
+  await vi.waitFor(() => {
+    expect(elements.every(isMounted)).toBe(true)
+  }, settle)
   elements.forEach(element => report(element, true))
 }
 
@@ -225,7 +241,7 @@ describe('images added after the first render', () => {
 
     await vi.waitFor(() => {
       expect(rootsIn(article)).toHaveLength(3)
-    })
+    }, settle)
     await comeIntoView(rootsIn(article))
 
     expect(attributesOf(article, 'data-dither-fallback')).toEqual([
@@ -323,7 +339,7 @@ describe('with WebGL', () => {
         'true',
         'true',
       ])
-    })
+    }, settle)
 
   test('covers an image that is still loading', async () => {
     const { article } = await mountInView()
@@ -356,7 +372,7 @@ describe('with WebGL', () => {
 
     await vi.waitFor(() => {
       expect(cover?.getAttribute('data-dither-fallback')).toBe('true')
-    })
+    }, settle)
   })
 
   test('leaves an image that failed to load to the browser', async () => {
@@ -439,7 +455,7 @@ describe('frame loop', () => {
     }
     await comeIntoView([cover])
     finishLoading(sourceOf(cover))
-    await vi.waitFor(() => expect(close).toHaveBeenCalled())
+    await vi.waitFor(() => expect(close).toHaveBeenCalled(), settle)
     const draws = () =>
       recording.calls.filter(call => call === 'drawArrays').length
     return { cover, draws, invocations: recording.invocations }
@@ -545,7 +561,7 @@ describe('frame loop', () => {
     await comeIntoView([cover])
     report(cover, false)
     finishLoading(sourceOf(cover))
-    await vi.waitFor(() => expect(close).toHaveBeenCalled())
+    await vi.waitFor(() => expect(close).toHaveBeenCalled(), settle)
     frames.run(3000)
     expect(recording.calls.filter(call => call === 'drawArrays')).toHaveLength(
       0,
