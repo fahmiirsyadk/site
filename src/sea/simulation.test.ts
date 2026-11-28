@@ -7,7 +7,7 @@ import {
   initialSeaState,
   renderLayout,
   seaFrame,
-} from './simulation'
+} from '../../ps/output/Site.Sea.Simulation/index.js'
 
 const footer = { width: 600, height: 300 }
 

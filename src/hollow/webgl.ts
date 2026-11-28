@@ -1,8 +1,14 @@
 import { Data, Effect, Option, type Scope } from 'effect'
 
-import { floatsPerVertex, hollowVertexCount } from './geometry'
+import {
+  floatsPerVertex,
+  hollowVertexCount,
+} from '../../ps/output/Site.Hollow.Geometry/index.js'
+import {
+  type HollowUniforms,
+  type RasterLayout,
+} from '../../ps/output/Site.Hollow.Simulation/index.js'
 import { hollowShaders } from './shaders'
-import { type HollowUniforms, type RasterLayout } from './simulation'
 
 export type HollowUnavailableReason =
   | 'NoContext'

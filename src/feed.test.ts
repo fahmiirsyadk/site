@@ -1,7 +1,7 @@
 import { Option } from 'effect'
 import { describe, expect, test } from 'vitest'
 
-import { feedXml, robotsTxt, sitemapXml } from './feed'
+import { feedXml, robotsTxt, sitemapXml } from '../ps/output/Site.Feed/index.js'
 import { type PostSummary } from './post'
 
 const post = (fields: Partial<PostSummary>): PostSummary => ({

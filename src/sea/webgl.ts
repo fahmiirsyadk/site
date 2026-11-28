@@ -1,7 +1,10 @@
 import { Array, Data, Effect, Option, type Scope } from 'effect'
 
+import {
+  type RenderLayout,
+  type SeaUniforms,
+} from '../../ps/output/Site.Sea.Simulation/index.js'
 import { seaShaders } from './shaders'
-import { type RenderLayout, type SeaUniforms } from './simulation'
 
 export type SeaUnavailableReason =
   | 'NoContext'

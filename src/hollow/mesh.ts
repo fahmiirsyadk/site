@@ -1,7 +1,10 @@
 import { Array, Data, Effect, Option } from 'effect'
 
-import { floatsPerVertex, hollowVertexCount } from './geometry'
-import { roundHalfEven } from './rounding'
+import {
+  floatsPerVertex,
+  hollowVertexCount,
+} from '../../ps/output/Site.Hollow.Geometry/index.js'
+import { roundHalfEven } from '../../ps/output/Site.Hollow.Rounding/index.js'
 
 const coordinateBits = 11
 const coordinateOffset = 1024

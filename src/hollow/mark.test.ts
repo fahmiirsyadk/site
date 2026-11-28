@@ -1,8 +1,8 @@
 import { Effect, Exit, Fiber, Scope } from 'effect'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
+import { hollowVertexCount } from '../../ps/output/Site.Hollow.Geometry/index.js'
 import { attachHollowMark } from '../../ps/output/Site.HollowMark/index.js'
-import { hollowVertexCount } from './geometry'
 import { packedMeshByteLength } from './mesh'
 
 type FakeContext = Readonly<{

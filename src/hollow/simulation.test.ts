@@ -8,7 +8,7 @@ import {
   hollowFrame,
   initialHollowState,
   rasterLayout,
-} from './simulation'
+} from '../../ps/output/Site.Hollow.Simulation/index.js'
 
 const fullTurn = Math.PI * 2
 const frameMilliseconds = 16

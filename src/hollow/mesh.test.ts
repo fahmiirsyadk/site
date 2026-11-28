@@ -2,7 +2,11 @@ import { Effect, Exit, Option } from 'effect'
 import { createHash } from 'node:crypto'
 import { describe, expect, test } from 'vitest'
 
-import { floatsPerVertex, hollowVertexCount, hollowVertices } from './geometry'
+import {
+  floatsPerVertex,
+  hollowVertexCount,
+  hollowVertices,
+} from '../../ps/output/Site.Hollow.Geometry/index.js'
 import { decodeHollowMesh, packHollowMesh, packedMeshByteLength } from './mesh'
 
 const vertices = hollowVertices()
