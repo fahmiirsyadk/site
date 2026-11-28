@@ -1,6 +1,6 @@
 import { Effect, Fiber, Option } from 'effect'
 import { TestClock } from 'effect/testing'
-import { beforeAll } from 'vitest'
+import { afterEach, beforeAll, vi } from 'vitest'
 
 import { Story } from '@effect/ui/testing'
 import { assert, describe, it } from '@effect/vitest'
@@ -36,6 +36,10 @@ const sliceCount = (): number =>
 
 beforeAll(async () => {
   await loadPost('chaotic-pendulum')
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
 })
 
 // Post yang sudah dimuat dan dibuka langsung: tidak ada Command di init.
@@ -282,6 +286,66 @@ describe('copying the link', () => {
       assert.deepStrictEqual(
         yield* Fiber.join(fiber),
         PostPageMessage.CompletedWaitBeforeCopyReset({ revision: 1 }),
+      )
+    }),
+  )
+})
+
+describe('command bodies', () => {
+  it.effect('report whether the post module loaded', () =>
+    Effect.gen(function* () {
+      assert.deepStrictEqual(
+        yield* LoadPost.make({ slug: 'chaotic-pendulum' }).effect,
+        PostPageMessage.SucceededLoadPost(),
+      )
+      assert.deepStrictEqual(
+        yield* LoadPost.make({ slug: 'no-such-post' }).effect,
+        PostPageMessage.FailedLoadPost(),
+      )
+    }),
+  )
+
+  const clipboard = (writeText: (text: string) => Promise<void>) =>
+    vi.spyOn(navigator, 'clipboard', 'get').mockReturnValue({
+      ...navigator.clipboard,
+      writeText,
+    })
+
+  it.effect('copy the canonical link and report the revision', () =>
+    Effect.gen(function* () {
+      const writeText = vi.fn(async () => undefined)
+      clipboard(writeText)
+      assert.deepStrictEqual(
+        yield* CopyLink.make({ url: copyUrl, revision: 3 }).effect,
+        PostPageMessage.SucceededCopyLink({ revision: 3 }),
+      )
+      assert.deepStrictEqual(writeText.mock.calls, [[copyUrl]])
+    }),
+  )
+
+  it.effect('report a refused clipboard as a failure', () =>
+    Effect.gen(function* () {
+      clipboard(async () => {
+        throw new Error('denied')
+      })
+      assert.deepStrictEqual(
+        yield* CopyLink.make({ url: copyUrl, revision: 4 }).effect,
+        PostPageMessage.FailedCopyLink({ revision: 4 }),
+      )
+    }),
+  )
+
+  it.effect('reset the copied mark after two seconds', () =>
+    Effect.gen(function* () {
+      const fiber = yield* Effect.forkChild(
+        WaitBeforeCopyReset.make({ revision: 2 }).effect,
+      )
+      yield* TestClock.adjust(1999)
+      assert.isUndefined(fiber.pollUnsafe())
+      yield* TestClock.adjust(1)
+      assert.deepStrictEqual(
+        yield* Fiber.join(fiber),
+        PostPageMessage.CompletedWaitBeforeCopyReset({ revision: 2 }),
       )
     }),
   )

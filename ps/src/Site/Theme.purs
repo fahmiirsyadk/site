@@ -1,15 +1,17 @@
 -- | Pergantian tema terang/gelap dan label tombolnya.
 -- |
--- | Dipakai dari TypeScript lewat `src/theme.ts`. `Theme` (Schema), `decodeTheme`, dan
--- | `antiFlashScript` tetap di TypeScript.
+-- | Dipakai dari TypeScript lewat `src/theme.ts`. `Theme` (Schema) dan `antiFlashScript`
+-- | tetap di TypeScript.
 module Site.Theme
   ( Theme
   , toggleTheme
   , toggleLabel
+  , themeOf
   ) where
 
 import Prelude
 
+import Data.Maybe (Maybe(..))
 import Data.Unit (Unit)
 import EffectTS.Literal (Literal, caseLiteral, literal, onLiteral)
 
@@ -28,3 +30,10 @@ toggleLabel =
   caseLiteral
     # onLiteral @"dark" (\_ -> "Use light theme")
     # onLiteral @"light" (\_ -> "Use dark theme")
+
+-- | Tema dari teks tersimpan; `Nothing` untuk teks lain.
+themeOf :: String -> Maybe Theme
+themeOf = case _ of
+  "light" -> Just (literal @"light")
+  "dark" -> Just (literal @"dark")
+  _ -> Nothing

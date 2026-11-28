@@ -1,15 +1,10 @@
-import { Data, Effect, Option, Schema } from 'effect'
+import { Effect, Option } from 'effect'
 
 import { Command } from '@effect/ui'
 import { Html } from '@effect/ui/html'
 
-import {
-  GitHubContributions,
-  GitHubProfile,
-  contributionsUrl,
-  profileUrl,
-  statusOf,
-} from '../github.ts'
+import * as HomeCommand from '../../ps/output/Site.HomeCommand/index.js'
+import { statusOf } from '../github.ts'
 import { HomeView } from '../view/home.ts'
 import {
   HomePageEvents,
@@ -19,45 +14,24 @@ import {
 
 // COMMAND
 
-class GitHubRequestFailed extends Data.TaggedError('GitHubRequestFailed')<{
-  readonly url: string
-  readonly cause: unknown
-}> {}
+// Isi Command ditulis di PureScript (ps/src/Site/HomeCommand.purs). Anotasinya
+// adalah kontrak terhadap tipe hasil generator.
+const loadGitHubProfile: Effect.Effect<HomePageMessage> =
+  HomeCommand.loadGitHubProfile
 
-const fetchGitHubJson = <A, I>(url: string, schema: Schema.Codec<A, I>) =>
-  Effect.tryPromise({
-    try: async () => {
-      const response = await fetch(url)
-      if (!response.ok) {
-        throw new Error(`${url} responded with ${response.status}`)
-      }
-      const body: unknown = await response.json()
-      return body
-    },
-    catch: cause => new GitHubRequestFailed({ url, cause }),
-  }).pipe(Effect.flatMap(Schema.decodeUnknownEffect(schema)))
+const loadGitHubContributions: Effect.Effect<HomePageMessage> =
+  HomeCommand.loadGitHubContributions
 
-export const LoadGitHubProfile = Command.make('LoadGitHubProfile', {}, () =>
-  fetchGitHubJson(profileUrl, GitHubProfile).pipe(
-    Effect.match({
-      onSuccess: profile =>
-        HomePageMessage.SucceededLoadGitHubProfile({ profile }),
-      onFailure: () => HomePageMessage.FailedLoadGitHubProfile(),
-    }),
-  ),
+export const LoadGitHubProfile = Command.make(
+  'LoadGitHubProfile',
+  {},
+  () => loadGitHubProfile,
 )
 
 export const LoadGitHubContributions = Command.make(
   'LoadGitHubContributions',
   {},
-  () =>
-    fetchGitHubJson(contributionsUrl, GitHubContributions).pipe(
-      Effect.match({
-        onSuccess: contributions =>
-          HomePageMessage.SucceededLoadGitHubContributions({ contributions }),
-        onFailure: () => HomePageMessage.FailedLoadGitHubContributions(),
-      }),
-    ),
+  () => loadGitHubContributions,
 )
 
 // COMPONENT

@@ -4,9 +4,12 @@ package:
     - arrays
     - effect
     - effect-ts
+    - foreign
     - functions
     - integers
+    - js-uri
     - maybe
+    - nullable
     - numbers
     - prelude
     - strings

@@ -6,8 +6,6 @@ import { darkClassName, prefersDarkQuery, themeStorageKey } from './config'
 export const Theme = Schema.Literals(['light', 'dark'])
 export type Theme = typeof Theme.Type
 
-export const decodeTheme = Schema.decodeUnknownOption(Theme)
-
 // Implementasinya ditulis di PureScript (ps/src/Site/Theme.purs).
 export const toggleTheme: (theme: Theme) => Theme = ThemePs.toggleTheme
 

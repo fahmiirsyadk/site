@@ -3,98 +3,52 @@ import { Effect, Option, Schema } from 'effect'
 import { Command, Router } from '@effect/ui'
 import { Html } from '@effect/ui/html'
 
-import {
-  contentScrollSelector,
-  darkClassName,
-  prefersDarkQuery,
-  routeLeaveMilliseconds,
-  themeStorageKey,
-} from './config.ts'
+import * as AppCommand from '../ps/output/Site.AppCommand/index.js'
 import { findPost } from './content.ts'
-import { reducedMotionQuery } from './dither/contract.ts'
 import { headEntries } from './head.ts'
 import { AppMessage } from './message.ts'
 import { AppModel } from './model.ts'
 import { Navigation } from './navigation.ts'
 import { HomePage } from './pages/HomePage.ts'
 import { PostPage } from './pages/PostPage.ts'
-import { afterPaint } from './paint.ts'
 import { AppRoute, notFoundPathOf } from './route.ts'
-import { Theme, decodeTheme, toggleTheme } from './theme.ts'
+import { Theme, toggleTheme } from './theme.ts'
 import { SectionView } from './view/section.ts'
 import { NotFoundBody, StandardBody } from './view/shell.ts'
 
 // COMMAND
 
-const prefersReducedMotion: Effect.Effect<boolean> = Effect.try(
-  () => window.matchMedia(reducedMotionQuery).matches,
-).pipe(Effect.catch(() => Effect.succeed(false)))
+// Isi Command ditulis di PureScript (ps/src/Site/AppCommand.purs). Anotasinya
+// adalah kontrak terhadap tipe hasil generator.
+const waitBeforeNavigation: (
+  route: AppRoute,
+  revision: number,
+) => Effect.Effect<AppMessage> = AppCommand.waitBeforeNavigation
+
+const resetContentScroll: Effect.Effect<void> = AppCommand.resetContentScroll
+
+const bootTheme: Effect.Effect<AppMessage> = AppCommand.bootTheme
+
+const applyTheme: (theme: Theme) => Effect.Effect<void> = AppCommand.applyTheme
 
 export const WaitBeforeNavigation = Command.make(
   'WaitBeforeNavigation',
   { args: { route: AppRoute, revision: Schema.Int } },
-  ({ route, revision }) =>
-    prefersReducedMotion.pipe(
-      Effect.flatMap(reduced =>
-        reduced ? Effect.void : Effect.sleep(routeLeaveMilliseconds),
-      ),
-      Effect.as(AppMessage.CompletedWaitBeforeNavigation({ route, revision })),
-    ),
+  ({ route, revision }) => waitBeforeNavigation(route, revision),
 )
 
-// Halaman di-scroll di #content-scroll, bukan di window, jadi kembali ke atas
-// setelah link diikuti dikerjakan di sini. Hash ditangani BrowserRouter.
-export const ResetContentScroll = Command.make('ResetContentScroll', {}, () =>
-  afterPaint.pipe(
-    Effect.andThen(
-      Effect.sync(() => {
-        document
-          .querySelector<HTMLElement>(contentScrollSelector)
-          ?.scrollTo({ top: 0, left: 0, behavior: 'instant' })
-      }),
-    ),
-  ),
+export const ResetContentScroll = Command.make(
+  'ResetContentScroll',
+  {},
+  () => resetContentScroll,
 )
 
-const storedTheme: Effect.Effect<Option.Option<Theme>> = Effect.try(() =>
-  localStorage.getItem(themeStorageKey),
-).pipe(
-  Effect.map(value => Option.flatMap(Option.fromNullishOr(value), decodeTheme)),
-  Effect.catch(() => Effect.succeed(Option.none<Theme>())),
-)
-
-const systemPrefersDark: Effect.Effect<boolean> = Effect.try(
-  () => window.matchMedia(prefersDarkQuery).matches,
-).pipe(Effect.catch(() => Effect.succeed(false)))
-
-export const BootTheme = Command.make('BootTheme', {}, () =>
-  storedTheme.pipe(
-    Effect.flatMap(stored =>
-      Option.match(stored, {
-        onSome: theme => Effect.succeed(theme),
-        onNone: () =>
-          systemPrefersDark.pipe(
-            Effect.map((dark): Theme => (dark ? 'dark' : 'light')),
-          ),
-      }),
-    ),
-    Effect.map(theme => AppMessage.CompletedBootTheme({ theme })),
-  ),
-)
+export const BootTheme = Command.make('BootTheme', {}, () => bootTheme)
 
 export const ApplyTheme = Command.make(
   'ApplyTheme',
   { args: { theme: Theme } },
-  ({ theme }) =>
-    Effect.sync(() => {
-      document.documentElement.classList.toggle(darkClassName, theme === 'dark')
-    }).pipe(
-      Effect.andThen(
-        Effect.try(() => localStorage.setItem(themeStorageKey, theme)).pipe(
-          Effect.catch(() => Effect.void),
-        ),
-      ),
-    ),
+  ({ theme }) => applyTheme(theme),
 )
 
 const pushRoute = (route: AppRoute) =>

@@ -3,9 +3,9 @@ import { Effect, Option, Schema, Stream } from 'effect'
 import { Command, Subscription } from '@effect/ui'
 import { Html } from '@effect/ui/html'
 
+import * as PostCommand from '../../ps/output/Site.PostCommand/index.js'
 import { postSliceMilliseconds } from '../config.ts'
-import { findLoadedPost, loadPost } from '../content.ts'
-import { afterPaint } from '../paint.ts'
+import { findLoadedPost } from '../content.ts'
 import {
   type CopyState,
   CopyStatus,
@@ -30,48 +30,37 @@ import {
 
 // COMMAND
 
+// Isi Command ditulis di PureScript (ps/src/Site/PostCommand.purs). Anotasinya
+// adalah kontrak terhadap tipe hasil generator.
+const loadPost: (slug: string) => Effect.Effect<PostPageMessage> =
+  PostCommand.loadPost
+
+const readFragment: Effect.Effect<PostPageMessage> = PostCommand.readFragment
+
+const scrollToFragment: (id: string) => Effect.Effect<void> =
+  PostCommand.scrollToFragment
+
+const copyLink: (
+  url: string,
+  revision: number,
+) => Effect.Effect<PostPageMessage> = PostCommand.copyLink
+
+const waitBeforeCopyReset: (
+  revision: number,
+) => Effect.Effect<PostPageMessage> = PostCommand.waitBeforeCopyReset
+
 export const LoadPost = Command.make(
   'LoadPost',
   { args: { slug: Schema.String } },
-  ({ slug }) =>
-    Effect.tryPromise(() => loadPost(slug)).pipe(
-      Effect.match({
-        onSuccess: () => PostPageMessage.SucceededLoadPost(),
-        onFailure: () => PostPageMessage.FailedLoadPost(),
-      }),
-    ),
+  ({ slug }) => loadPost(slug),
 )
 
-const decodeFragment = (fragment: string): string => {
-  try {
-    return decodeURIComponent(fragment)
-  } catch {
-    return fragment
-  }
-}
-
-export const ReadFragment = Command.make('ReadFragment', {}, () =>
-  Effect.sync(() => {
-    const id = decodeFragment(window.location.hash.slice(1))
-    return PostPageMessage.CompletedReadFragment({
-      fragment: id === '' ? null : id,
-    })
-  }),
-)
+export const ReadFragment = Command.make('ReadFragment', {}, () => readFragment)
 
 export const ScrollToFragment = Command.make(
   'ScrollToFragment',
   { args: { id: Schema.String } },
-  ({ id }) =>
-    afterPaint.pipe(
-      Effect.andThen(
-        Effect.sync(() => {
-          const target = document.getElementById(id)
-          target?.scrollIntoView({ block: 'start' })
-          target?.focus({ preventScroll: true })
-        }),
-      ),
-    ),
+  ({ id }) => scrollToFragment(id),
 )
 
 export const ScrollToReadingProgress = Command.make(
@@ -83,22 +72,13 @@ export const ScrollToReadingProgress = Command.make(
 export const CopyLink = Command.make(
   'CopyLink',
   { args: { url: Schema.String, revision: Schema.Int } },
-  ({ url, revision }) =>
-    Effect.tryPromise(() => navigator.clipboard.writeText(url)).pipe(
-      Effect.match({
-        onSuccess: () => PostPageMessage.SucceededCopyLink({ revision }),
-        onFailure: () => PostPageMessage.FailedCopyLink({ revision }),
-      }),
-    ),
+  ({ url, revision }) => copyLink(url, revision),
 )
 
 export const WaitBeforeCopyReset = Command.make(
   'WaitBeforeCopyReset',
   { args: { revision: Schema.Int } },
-  ({ revision }) =>
-    Effect.sleep('2 seconds').pipe(
-      Effect.as(PostPageMessage.CompletedWaitBeforeCopyReset({ revision })),
-    ),
+  ({ revision }) => waitBeforeCopyReset(revision),
 )
 
 // COMPONENT

@@ -41,8 +41,27 @@ const routeKey = (s: { readonly subscriptions: ReadonlyArray<string> }) => {
 const leavingFor = (route: AppRoute, revision: number) =>
   Navigation.Leaving({ route, revision })
 
+// matchMedia dengan hasil `matches` per query.
+const mediaMatches = (matches: (query: string) => boolean) => {
+  vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
+    matches: matches(query),
+    media: query,
+    onchange: null,
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    dispatchEvent: () => false,
+  }))
+}
+
+const reduceMotion = (reduced: boolean) =>
+  mediaMatches(query => reduced && query.includes('reduce'))
+
 afterEach(() => {
   vi.restoreAllMocks()
+  localStorage.clear()
+  document.documentElement.classList.remove('dark')
 })
 
 describe('leaving a page', () => {
@@ -189,19 +208,6 @@ describe('leaving a page', () => {
 })
 
 describe('the fade before navigating', () => {
-  const reduceMotion = (reduced: boolean) => {
-    vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
-      matches: reduced && query.includes('reduce'),
-      media: query,
-      onchange: null,
-      addListener: () => undefined,
-      removeListener: () => undefined,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-      dispatchEvent: () => false,
-    }))
-  }
-
   const completed = AppMessage.CompletedWaitBeforeNavigation({
     route: thoughtRoute,
     revision: 1,
@@ -265,6 +271,73 @@ describe('theme', () => {
         .expectExact(ApplyTheme.make({ theme: 'dark' }))
         .resolve(ApplyTheme, undefined)
       assert.strictEqual(s.model.theme, 'dark')
+    }),
+  )
+})
+
+describe('reading and storing the theme', () => {
+  const prefersDark = (dark: boolean) =>
+    mediaMatches(query => dark && query.includes('dark'))
+
+  it.effect('uses the stored theme over the system preference', () =>
+    Effect.gen(function* () {
+      prefersDark(true)
+      localStorage.setItem('theme', 'light')
+      assert.deepStrictEqual(
+        yield* BootTheme.make().effect,
+        AppMessage.CompletedBootTheme({ theme: 'light' }),
+      )
+    }),
+  )
+
+  for (const stored of ['auto', 'Dark', '']) {
+    it.effect(
+      `follows the system for the stored value ${JSON.stringify(stored)}`,
+      () =>
+        Effect.gen(function* () {
+          prefersDark(true)
+          localStorage.setItem('theme', stored)
+          assert.deepStrictEqual(
+            yield* BootTheme.make().effect,
+            AppMessage.CompletedBootTheme({ theme: 'dark' }),
+          )
+        }),
+    )
+  }
+
+  it.effect('falls back to light when storage and matchMedia both fail', () =>
+    Effect.gen(function* () {
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new Error('blocked')
+      })
+      vi.spyOn(window, 'matchMedia').mockImplementation(() => {
+        throw new Error('missing')
+      })
+      assert.deepStrictEqual(
+        yield* BootTheme.make().effect,
+        AppMessage.CompletedBootTheme({ theme: 'light' }),
+      )
+    }),
+  )
+
+  it.effect('marks the page dark and remembers the choice', () =>
+    Effect.gen(function* () {
+      yield* ApplyTheme.make({ theme: 'dark' }).effect
+      assert.isTrue(document.documentElement.classList.contains('dark'))
+      assert.strictEqual(localStorage.getItem('theme'), 'dark')
+      yield* ApplyTheme.make({ theme: 'light' }).effect
+      assert.isFalse(document.documentElement.classList.contains('dark'))
+      assert.strictEqual(localStorage.getItem('theme'), 'light')
+    }),
+  )
+
+  it.effect('still switches the class when storage is blocked', () =>
+    Effect.gen(function* () {
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('blocked')
+      })
+      yield* ApplyTheme.make({ theme: 'dark' }).effect
+      assert.isTrue(document.documentElement.classList.contains('dark'))
     }),
   )
 })
