@@ -11,10 +11,13 @@
   "Site.SeaFooter.GL": "WebGL2RenderingContext",
   "Site.ScribbleWidget.Path": "SVGPathElement",
   "Site.Html.H": "import(\"@effect/ui/html\").Html.H<T0>",
-  "Site.Html.Builder": "import(\"@effect/ui\").View.ElementBuilder<T0, any, any, any, any>",
-  "Site.Html.Child": "import(\"@effect/ui\").View.Content<T0, any> | string",
+  "Site.Html.Builder": "import(\"@effect/ui\").View.ElementBuilder<T0, never, any, any, any>",
+  "Site.Html.Child": "import(\"@effect/ui\").View.Content<T0, never> | string | null",
   "Site.Html.Mount": "import(\"@effect/ui\").Mount.Issued<T0 | import(\"@effect/ui\").Component.Noop, any, any, never>",
   "Site.DitherRoot.Texture": "WebGLTexture",
   "Site.DitherRoot.Bitmap": "ImageBitmap",
-  "Site.DitherRoot.Context2D": "CanvasRenderingContext2D"
+  "Site.DitherRoot.Context2D": "CanvasRenderingContext2D",
+  "Site.Html.MountDef": "import(\"@effect/ui\").Mount.Factory<{}, T0, any, never>",
+  "Site.Route.Route": "import(\"../../../src/route.ts\").AppRoute",
+  "Site.BodyNode.BodyNode": "import(\"../../../src/postBody.ts\").BodyNode"
 }

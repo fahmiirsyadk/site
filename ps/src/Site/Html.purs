@@ -3,6 +3,7 @@ module Site.Html
   , Builder
   , Child
   , Mount
+  , MountDef
   , Attr
   , Pointer
   , Key
@@ -10,6 +11,7 @@ module Site.Html
   , (:=)
   , element
   , text
+  , empty
   , node
   , class_
   , attr
@@ -23,8 +25,12 @@ module Site.Html
   , onKey
   , onMount
   , mountStream
+  , issue
+  , issueSilent
+  , mapMount
   , elementImpl
   , textImpl
+  , emptyImpl
   , nodeImpl
   , classImpl
   , attrImpl
@@ -38,6 +44,9 @@ module Site.Html
   , onKeyImpl
   , onMountImpl
   , mountStreamImpl
+  , issueImpl
+  , issueSilentImpl
+  , mapMountImpl
   ) where
 
 import Prelude
@@ -56,6 +65,8 @@ foreign import data Child :: Type -> Type
 
 foreign import data Mount :: Type -> Type
 
+foreign import data MountDef :: Type -> Type
+
 type Attr = { name :: String, value :: String }
 
 type Pointer = { button :: Int, shift :: Boolean, ctrl :: Boolean, alt :: Boolean, meta :: Boolean }
@@ -70,6 +81,8 @@ infix 4 attribute as :=
 foreign import elementImpl :: forall m. String -> H m -> Builder m
 
 foreign import textImpl :: forall m. String -> Child m
+
+foreign import emptyImpl :: forall m. Child m
 
 foreign import nodeImpl :: forall m. Builder m -> Child m
 
@@ -95,13 +108,22 @@ foreign import onKeyImpl :: forall m. String -> Boolean -> (Key -> Nullable m) -
 
 foreign import onMountImpl :: forall m. Mount m -> Builder m -> Builder m
 
-foreign import mountStreamImpl :: forall m. String -> (Element -> Stream () () Void) -> Mount m
+foreign import mountStreamImpl :: forall a. String -> (Element -> Stream () () a) -> MountDef a
+
+foreign import issueImpl :: forall a. MountDef a -> Mount a
+
+foreign import issueSilentImpl :: forall m. MountDef Void -> Mount m
+
+foreign import mapMountImpl :: forall a m. (a -> m) -> Mount a -> Mount m
 
 element :: forall m. String -> H m -> Builder m
 element = elementImpl
 
 text :: forall m. String -> Child m
 text = textImpl
+
+empty :: forall m. Child m
+empty = emptyImpl
 
 node :: forall m. Builder m -> Child m
 node = nodeImpl
@@ -139,5 +161,14 @@ onKey event preventDefault handler = onKeyImpl event preventDefault (handler >>>
 onMount :: forall m. Mount m -> Builder m -> Builder m
 onMount = onMountImpl
 
-mountStream :: forall m. String -> (Element -> Stream () () Void) -> Mount m
+mountStream :: forall a. String -> (Element -> Stream () () a) -> MountDef a
 mountStream = mountStreamImpl
+
+issue :: forall a. MountDef a -> Mount a
+issue = issueImpl
+
+issueSilent :: forall m. MountDef Void -> Mount m
+issueSilent = issueSilentImpl
+
+mapMount :: forall a m. (a -> m) -> Mount a -> Mount m
+mapMount = mapMountImpl

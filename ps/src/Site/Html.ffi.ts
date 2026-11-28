@@ -1,18 +1,15 @@
 import { type Stream } from 'effect'
 
-import { Mount, type View } from '@effect/ui'
+import { type Component, Mount, type View } from '@effect/ui'
 import { Html } from '@effect/ui/html'
 
-type Builder<M> = View.ElementBuilder<M, any, any, any, any>
+type Builder<M> = View.ElementBuilder<M, never, any, any, any>
 
-type Child<M> = View.Content<M, any> | string
+type Child<M> = View.Content<M, never> | string | null
 
-type Issued<M> = Mount.Issued<
-  M | import('@effect/ui').Component.Noop,
-  any,
-  any,
-  never
->
+type Issued<M> = Mount.Issued<M | Component.Noop, any, any, never>
+
+type Factory<A> = Mount.Factory<{}, A, any, never>
 
 type Attr = { readonly name: string; readonly value: string }
 
@@ -27,6 +24,8 @@ export const elementImpl =
   }
 
 export const textImpl = <M>(value: string): Child<M> => value
+
+export const emptyImpl: Child<never> = null
 
 export const nodeImpl = <M>(builder: Builder<M>): Child<M> => builder
 
@@ -111,5 +110,15 @@ export const onMountImpl =
 
 export const mountStreamImpl =
   (name: string) =>
-  (attach: (element: Element) => Stream.Stream<never>): Issued<never> =>
-    Mount.makeStream(name, {}, (element: HTMLElement) => attach(element))()
+  <A>(attach: (element: Element) => Stream.Stream<A>): Factory<A> =>
+    Mount.makeStream(name, {}, (element: HTMLElement) => attach(element))
+
+export const issueImpl = <A>(factory: Factory<A>): Issued<A> => factory()
+
+export const issueSilentImpl = <M>(factory: Factory<never>): Issued<M> =>
+  factory()
+
+export const mapMountImpl =
+  <A, M>(f: (a: A) => M) =>
+  (mount: Issued<A>): Issued<M> =>
+    mount.pipe(Mount.map(f))
