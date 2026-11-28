@@ -5,8 +5,9 @@ import { Html } from '@effect/ui/html'
 
 import * as PostCommand from '../../ps/output/Site.PostCommand/index.js'
 import { scrollToReadingProgress } from '../../ps/output/Site.ReadingBrowser/index.js'
+import { postView } from '../../ps/output/Site.View.Post/index.js'
 import { postSliceMilliseconds } from '../config.ts'
-import { findLoadedPost } from '../content.ts'
+import { findLoadedPost, neighboringPosts } from '../content.ts'
 import {
   type CopyState,
   CopyStatus,
@@ -16,11 +17,11 @@ import {
 } from '../post.ts'
 import {
   ProgressCommand,
+  type ReadingProgress,
   clampProgress,
   emptyReadingProgress,
 } from '../reading.ts'
-import { canonicalForRoute, postRoute } from '../route.ts'
-import { PostView } from '../view/post.ts'
+import { type AppRoute, canonicalForRoute, postRoute } from '../route.ts'
 import {
   PostPageEvents,
   PostPageMessage,
@@ -102,6 +103,17 @@ const isRevealing = (model: PostPageModel, slug: string): boolean =>
   Option.exists(findLoadedPost(slug), post =>
     isRevealPending(model.reveal, post.slices),
   )
+
+const postMessages = {
+  navigate: (route: AppRoute) => PostPageMessage.ClickedInternalLink({ route }),
+  clickedTick: (percent: number) =>
+    PostPageMessage.ClickedReadingTick({ percent }),
+  pressedKey: (command: ProgressCommand) =>
+    PostPageMessage.PressedReadingProgressKey({ command }),
+  clickedCopyLink: PostPageMessage.ClickedCopyLink(),
+  updatedProgress: (progress: ReadingProgress) =>
+    PostPageMessage.UpdatedReadingProgress({ progress }),
+}
 
 export const PostPage = PostPageDef.make({
   init: $ => {
@@ -185,10 +197,9 @@ export const PostPage = PostPageDef.make({
       ),
   ],
   view: (h, model) =>
-    PostView(
-      h,
-      model,
-      h.props.summary,
+    postView(h)(postMessages)(model)(h.props.summary)(
+      neighboringPosts(h.props.summary),
+    )(
       model.load === 'Loaded'
         ? findLoadedPost(h.props.summary.slug)
         : Option.none(),

@@ -5,9 +5,12 @@ import { HtmlLocator, HtmlScene } from '@effect/ui/html/testing'
 import { Locator } from '@effect/ui/testing'
 import { describe, it } from '@effect/vitest'
 
+import {
+  ditherImages,
+  trackReadingProgress,
+} from '../../ps/output/Site.View.Post/index.js'
 import { findLoadedPost, findPost, loadPost } from '../content'
 import { canonicalForRoute, postRoute } from '../route'
-import { DitherImages, TrackReadingProgress } from '../view/post'
 import {
   CopyLink,
   LoadPost,
@@ -34,7 +37,7 @@ beforeAll(async () => {
 
 const shown = (initialReveal = false) =>
   Effect.map(HtmlScene.make(PostPage, { summary: chaotic, initialReveal }), s =>
-    s.expectMount(TrackReadingProgress()).expectMount(DitherImages()),
+    s.expectMount(trackReadingProgress()).expectMount(ditherImages()),
   )
 
 describe('post page', () => {
@@ -79,8 +82,8 @@ describe('post page', () => {
           summary: chaotic,
           initialReveal: true,
         })
-        s.expectMount(TrackReadingProgress())
-          .expectMount(DitherImages())
+        s.expectMount(trackReadingProgress())
+          .expectMount(ditherImages())
           .resolve(
             ReadFragment,
             PostPageMessage.CompletedReadFragment({ fragment: null }),
@@ -123,7 +126,7 @@ describe('reading furniture of a post', () => {
       const s = yield* shown()
       s.expect(rail)
         .toHaveAttribute('aria-valuetext', '0% read')
-        .mounted(TrackReadingProgress, { percent: 35, headings: [] })
+        .mounted(trackReadingProgress, { percent: 35, headings: [] })
         .expect(rail)
         .toHaveAttribute('aria-valuetext', '35% read')
     }),

@@ -48,11 +48,6 @@ export type BodyTag = typeof BodyTag.Type
 
 export const isBodyTag = Schema.is(BodyTag)
 
-export const VoidBodyTag = Schema.Literals(['br', 'hr', 'img'])
-export type VoidBodyTag = typeof VoidBodyTag.Type
-
-export const isVoidBodyTag = Schema.is(VoidBodyTag)
-
 export interface BodyElement {
   readonly tag: BodyTag
   readonly attrs: { readonly [name: string]: string }
