@@ -21,7 +21,9 @@ workspace:
     registry: 82.0.1
   extraPackages:
     effect-ts-ui:
-      path: ../purescript-effect/ui
+      git: https://github.com/fahmiirsyadk/purescript-effect.git
+      ref: 96c43aeb0074a7f0e50b92117eec4e3e19896017
+      subdir: ui
     effect-ts:
       git: https://github.com/fahmiirsyadk/purescript-effect.git
-      ref: a94e41cb8f86e368cc0d4021f872cc34065f76fb
+      ref: 96c43aeb0074a7f0e50b92117eec4e3e19896017
