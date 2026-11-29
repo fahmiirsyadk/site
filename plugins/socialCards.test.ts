@@ -14,8 +14,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 
 import { runMagick } from './imageMagick.ts'
 import { type SocialAsset, resolveSocialAsset } from './socialAsset.ts'
-import { ditherRgba, renderCard } from './socialCard.ts'
-import { SocialCardError } from './socialCardError.ts'
+import { SocialCardError, ditherRgba, renderCard } from './socialCard.ts'
 import { generateSocialCards, socialCards } from './socialCards.ts'
 import { staticFiles } from './staticFiles.ts'
 

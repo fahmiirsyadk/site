@@ -1,19 +1,18 @@
-import { Data, Effect, Option, type Scope } from 'effect'
+import { Data, Effect, type Scope } from 'effect'
 
-import { hollowShaders } from './shaders'
+import markFragment from './shaders/mark.frag?raw'
+import markVertex from './shaders/mark.vert?raw'
 
+import {
+  type GlUnavailableReason,
+  glResources,
+  parallelCompile,
+} from '#ffi/glResources.ts'
 import { type HollowUniforms, type RasterLayout } from '#ps/Site.Ffi.HollowMark'
 import { floatsPerVertex, hollowVertexCount } from '#ps/Site.Hollow.Geometry'
 
-export type HollowUnavailableReason =
-  | 'NoContext'
-  | 'ContextLost'
-  | 'ShaderFailed'
-  | 'ProgramFailed'
-  | 'ResourceFailed'
-
 export class HollowUnavailable extends Data.TaggedError('HollowUnavailable')<{
-  readonly reason: HollowUnavailableReason
+  readonly reason: GlUnavailableReason
 }> {}
 
 export type HollowRenderer = Readonly<{
@@ -22,6 +21,11 @@ export type HollowRenderer = Readonly<{
   uploadMoon: (image: HTMLImageElement) => () => void
   draw: (uniforms: HollowUniforms) => () => void
 }>
+
+const hollowShaders = {
+  vertex: markVertex,
+  fragment: markFragment,
+}
 
 const contextAttributes: WebGLContextAttributes = {
   alpha: true,
@@ -33,133 +37,31 @@ const contextAttributes: WebGLContextAttributes = {
 const moonTextureUnit = 2
 const bytesPerFloat = 4
 
-const unavailable = (reason: HollowUnavailableReason) =>
-  Effect.fail(new HollowUnavailable({ reason }))
-
-const requireNonNull = <A>(
-  value: A | null,
-  reason: HollowUnavailableReason,
-): Effect.Effect<A, HollowUnavailable> =>
-  value === null ? unavailable(reason) : Effect.succeed(value)
-
-const releaseContext = (gl: WebGL2RenderingContext): void => {
-  if (!gl.isContextLost()) {
-    gl.getExtension('WEBGL_lose_context')?.loseContext()
-  }
-}
+const resources = glResources(
+  reason => new HollowUnavailable({ reason }),
+  'hollow mark',
+)
 
 export const acquireHollowContext = (canvas: HTMLCanvasElement) =>
-  Effect.acquireRelease(
-    Effect.sync(() => canvas.getContext('webgl2', contextAttributes)).pipe(
-      Effect.flatMap(context => requireNonNull(context, 'NoContext')),
-    ),
-    gl => Effect.sync(() => releaseContext(gl)),
-  )
-
-const acquireShader = (
-  gl: WebGL2RenderingContext,
-  type: number,
-  source: string,
-) =>
-  Effect.acquireRelease(
-    Effect.sync(() => gl.createShader(type)).pipe(
-      Effect.flatMap(shader => requireNonNull(shader, 'ShaderFailed')),
-      Effect.tap(shader =>
-        Effect.sync(() => {
-          gl.shaderSource(shader, source)
-          gl.compileShader(shader)
-        }),
-      ),
-    ),
-    shader => Effect.sync(() => gl.deleteShader(shader)),
-  )
-
-const nextAnimationFrame = Effect.callback<number>(resume => {
-  const handle = window.requestAnimationFrame(timestamp =>
-    resume(Effect.succeed(timestamp)),
-  )
-  return Effect.sync(() => window.cancelAnimationFrame(handle))
-})
-
-const awaitLink = (
-  gl: WebGL2RenderingContext,
-  maybeParallel: Option.Option<KHR_parallel_shader_compile>,
-  program: WebGLProgram,
-): Effect.Effect<void, HollowUnavailable> =>
-  nextAnimationFrame.pipe(
-    Effect.flatMap(() => {
-      if (gl.isContextLost()) {
-        return unavailable('ContextLost')
-      }
-      const isSettled = Option.match(maybeParallel, {
-        onNone: () => true,
-        onSome: parallel =>
-          Boolean(
-            gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR),
-          ),
-      })
-      return isSettled
-        ? Effect.void
-        : Effect.suspend(() => awaitLink(gl, maybeParallel, program))
-    }),
-  )
-
-const reportLinkFailure = (
-  gl: WebGL2RenderingContext,
-  shaders: ReadonlyArray<WebGLShader>,
-  program: WebGLProgram,
-): void => {
-  shaders.forEach(shader => {
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-      console.error(
-        'hollow mark shader failed to compile',
-        gl.getShaderInfoLog(shader),
-      )
-    }
-  })
-  console.error(
-    'hollow mark program failed to link',
-    gl.getProgramInfoLog(program),
-  )
-}
+  resources.acquireContext(canvas, contextAttributes)
 
 const acquireProgram = (
   gl: WebGL2RenderingContext,
 ): Effect.Effect<WebGLProgram, HollowUnavailable, Scope.Scope> =>
   Effect.gen(function* () {
-    const maybeParallel = Option.fromNullishOr(
-      gl.getExtension('KHR_parallel_shader_compile'),
-    )
-    const vertex = yield* acquireShader(
+    const parallel = parallelCompile(gl)
+    const vertex = yield* resources.acquireShader(
       gl,
       gl.VERTEX_SHADER,
       hollowShaders.vertex,
     )
-    const fragment = yield* acquireShader(
+    const fragment = yield* resources.acquireShader(
       gl,
       gl.FRAGMENT_SHADER,
       hollowShaders.fragment,
     )
-    const program = yield* Effect.acquireRelease(
-      Effect.sync(() => gl.createProgram()).pipe(
-        Effect.flatMap(value => requireNonNull(value, 'ProgramFailed')),
-        Effect.tap(value =>
-          Effect.sync(() => {
-            gl.attachShader(value, vertex)
-            gl.attachShader(value, fragment)
-            gl.linkProgram(value)
-          }),
-        ),
-      ),
-      value => Effect.sync(() => gl.deleteProgram(value)),
-    )
-    yield* awaitLink(gl, maybeParallel, program)
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      reportLinkFailure(gl, [vertex, fragment], program)
-      return yield* unavailable(
-        gl.isContextLost() ? 'ContextLost' : 'ProgramFailed',
-      )
-    }
+    const program = yield* resources.acquireProgram(gl, vertex, fragment)
+    yield* resources.awaitLinked(gl, parallel, [vertex, fragment], [program])
     return program
   })
 
@@ -191,11 +93,9 @@ const acquireMesh = (
   vertices: Float32Array,
 ): Effect.Effect<void, HollowUnavailable, Scope.Scope> =>
   Effect.gen(function* () {
-    const buffer = yield* Effect.acquireRelease(
-      Effect.sync(() => gl.createBuffer()).pipe(
-        Effect.flatMap(value => requireNonNull(value, 'ResourceFailed')),
-      ),
-      value => Effect.sync(() => gl.deleteBuffer(value)),
+    const buffer = yield* resources.acquire(
+      () => gl.createBuffer(),
+      value => gl.deleteBuffer(value),
     )
     gl.useProgram(program)
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
@@ -215,11 +115,9 @@ const acquireMoonTexture = (
   program: WebGLProgram,
 ): Effect.Effect<WebGLTexture, HollowUnavailable, Scope.Scope> =>
   Effect.gen(function* () {
-    const texture = yield* Effect.acquireRelease(
-      Effect.sync(() => gl.createTexture()).pipe(
-        Effect.flatMap(value => requireNonNull(value, 'ResourceFailed')),
-      ),
-      value => Effect.sync(() => gl.deleteTexture(value)),
+    const texture = yield* resources.acquire(
+      () => gl.createTexture(),
+      value => gl.deleteTexture(value),
     )
     gl.activeTexture(gl.TEXTURE0 + moonTextureUnit)
     gl.bindTexture(gl.TEXTURE_2D, texture)

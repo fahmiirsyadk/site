@@ -2,7 +2,7 @@ import { existsSync, realpathSync, statSync } from 'node:fs'
 import { extname, resolve, sep } from 'node:path'
 
 import { identifyFrames, runProgram } from './imageMagick.ts'
-import { SocialCardError } from './socialCardError.ts'
+import { SocialCardError } from './socialCard.ts'
 
 import { socialDirectory } from '#app/config.ts'
 

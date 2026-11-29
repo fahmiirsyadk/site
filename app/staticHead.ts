@@ -1,5 +1,23 @@
-import { feedPath, hollowMeshPath, siteName } from './config.ts'
-import { antiFlashScript } from './theme.ts'
+import {
+  darkClassName,
+  feedPath,
+  hollowMeshPath,
+  prefersDarkQuery,
+  siteName,
+  themeStorageKey,
+} from './config.ts'
+
+const antiFlashScript = [
+  '(function(){',
+  "document.documentElement.classList.add('js');",
+  'var systemDark=false;',
+  `try{systemDark=window.matchMedia('${prefersDarkQuery}').matches;}catch(_){}`,
+  'var stored=null;',
+  `try{stored=localStorage.getItem('${themeStorageKey}');}catch(_){}`,
+  "var dark=stored==='dark'||(stored!=='light'&&systemDark);",
+  `document.documentElement.classList.toggle('${darkClassName}',dark);`,
+  '})()',
+].join('')
 
 const favicon = '<link rel="icon" href="/favicon.svg" type="image/svg+xml">'
 

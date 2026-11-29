@@ -1,17 +1,13 @@
-import { Data, Effect, Option, type Scope } from 'effect'
+import { Data, Effect, type Scope } from 'effect'
 
-import { imageShaders } from './shaders'
+import imageFragment from './shaders/image.frag?raw'
+import imageVertex from './shaders/image.vert?raw'
 
+import { type GlUnavailableReason, glResources } from '#ffi/glResources.ts'
 import { type DitherGrid, type Ink } from '#ps/Site.Ffi.DitherRoot'
 
-export type DitherUnavailableReason =
-  | 'NoContext'
-  | 'ShaderFailed'
-  | 'ProgramFailed'
-  | 'ResourceFailed'
-
 export class DitherUnavailable extends Data.TaggedError('DitherUnavailable')<{
-  readonly reason: DitherUnavailableReason
+  readonly reason: GlUnavailableReason
 }> {}
 
 export type DitherFrame = Readonly<{
@@ -30,110 +26,26 @@ export type DitherRenderer = Readonly<{
   draw: (target: CanvasRenderingContext2D) => (frame: DitherFrame) => () => void
 }>
 
+const imageShaders = {
+  vertex: imageVertex,
+  fragment: imageFragment,
+}
+
 const contextAttributes: WebGLContextAttributes = {
   alpha: true,
   antialias: false,
   depth: false,
 }
 
-const requireSome = <A>(
-  maybeValue: Option.Option<A>,
-  reason: DitherUnavailableReason,
-): Effect.Effect<A, DitherUnavailable> =>
-  Option.match(maybeValue, {
-    onNone: () => Effect.fail(new DitherUnavailable({ reason })),
-    onSome: value => Effect.succeed(value),
-  })
-
-const requireNonNull = <A>(
-  value: A | null,
-  reason: DitherUnavailableReason,
-): Effect.Effect<A, DitherUnavailable> =>
-  requireSome(Option.fromNullishOr(value), reason)
-
-const releaseContext = (gl: WebGL2RenderingContext): void => {
-  if (!gl.isContextLost()) {
-    gl.getExtension('WEBGL_lose_context')?.loseContext()
-  }
-}
-
-const acquireContext = (canvas: HTMLCanvasElement) =>
-  Effect.acquireRelease(
-    Effect.sync(() => canvas.getContext('webgl2', contextAttributes)).pipe(
-      Effect.flatMap(context => requireNonNull(context, 'NoContext')),
-    ),
-    gl => Effect.sync(() => releaseContext(gl)),
-  )
-
-const compileShader = (
-  gl: WebGL2RenderingContext,
-  type: number,
-  source: string,
-): Option.Option<WebGLShader> => {
-  const shader = gl.createShader(type)
-  if (shader === null) {
-    return Option.none()
-  }
-  gl.shaderSource(shader, source)
-  gl.compileShader(shader)
-  if (gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    return Option.some(shader)
-  }
-  console.error('dither shader failed to compile', gl.getShaderInfoLog(shader))
-  gl.deleteShader(shader)
-  return Option.none()
-}
-
-const acquireShader = (
-  gl: WebGL2RenderingContext,
-  type: number,
-  source: string,
-) =>
-  Effect.acquireRelease(
-    Effect.sync(() => compileShader(gl, type, source)).pipe(
-      Effect.flatMap(shader => requireSome(shader, 'ShaderFailed')),
-    ),
-    shader => Effect.sync(() => gl.deleteShader(shader)),
-  )
-
-const linkProgram = (
-  gl: WebGL2RenderingContext,
-  vertexShader: WebGLShader,
-  fragmentShader: WebGLShader,
-): Option.Option<WebGLProgram> => {
-  const program = gl.createProgram()
-  if (program === null) {
-    return Option.none()
-  }
-  gl.attachShader(program, vertexShader)
-  gl.attachShader(program, fragmentShader)
-  gl.linkProgram(program)
-  if (gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    return Option.some(program)
-  }
-  console.error('dither program failed to link', gl.getProgramInfoLog(program))
-  gl.deleteProgram(program)
-  return Option.none()
-}
-
-const acquireProgram = (
-  gl: WebGL2RenderingContext,
-  vertexShader: WebGLShader,
-  fragmentShader: WebGLShader,
-) =>
-  Effect.acquireRelease(
-    Effect.sync(() => linkProgram(gl, vertexShader, fragmentShader)).pipe(
-      Effect.flatMap(program => requireSome(program, 'ProgramFailed')),
-    ),
-    program => Effect.sync(() => gl.deleteProgram(program)),
-  )
+const resources = glResources(
+  reason => new DitherUnavailable({ reason }),
+  'dither',
+)
 
 const acquireTexture = (gl: WebGL2RenderingContext) =>
-  Effect.acquireRelease(
-    Effect.sync(() => gl.createTexture()).pipe(
-      Effect.flatMap(texture => requireNonNull(texture, 'ResourceFailed')),
-    ),
-    texture => Effect.sync(() => gl.deleteTexture(texture)),
+  resources.acquire(
+    () => gl.createTexture(),
+    texture => gl.deleteTexture(texture),
   )
 
 const prepareTexture = (
@@ -225,18 +137,23 @@ export const acquireDitherRenderer: Effect.Effect<
   Scope.Scope
 > = Effect.gen(function* () {
   const surface = document.createElement('canvas')
-  const gl = yield* acquireContext(surface)
-  const vertexShader = yield* acquireShader(
+  const gl = yield* resources.acquireContext(surface, contextAttributes)
+  const vertexShader = yield* resources.acquireShader(
     gl,
     gl.VERTEX_SHADER,
     imageShaders.vertex,
   )
-  const fragmentShader = yield* acquireShader(
+  const fragmentShader = yield* resources.acquireShader(
     gl,
     gl.FRAGMENT_SHADER,
     imageShaders.fragment,
   )
-  const program = yield* acquireProgram(gl, vertexShader, fragmentShader)
+  const program = yield* resources.acquireProgram(
+    gl,
+    vertexShader,
+    fragmentShader,
+  )
+  yield* resources.requireLinked(gl, [vertexShader, fragmentShader], [program])
   const gridLocation = gl.getUniformLocation(program, 'u_grid')
   const timeLocation = gl.getUniformLocation(program, 'u_time')
   const revealLocation = gl.getUniformLocation(program, 'u_reveal')

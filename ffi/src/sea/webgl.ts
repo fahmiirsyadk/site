@@ -1,18 +1,18 @@
-import { Array, Data, Effect, Option, type Scope } from 'effect'
+import { Data, Effect, type Scope } from 'effect'
 
-import { seaShaders } from './shaders'
+import compositeFragment from './shaders/composite.frag?raw'
+import footerFragment from './shaders/footer.frag?raw'
+import footerVertex from './shaders/footer.vert?raw'
 
+import {
+  type GlUnavailableReason,
+  glResources,
+  parallelCompile,
+} from '#ffi/glResources.ts'
 import { type RenderLayout, type SeaUniforms } from '#ps/Site.Ffi.SeaFooter'
 
-export type SeaUnavailableReason =
-  | 'NoContext'
-  | 'ContextLost'
-  | 'ShaderFailed'
-  | 'ProgramFailed'
-  | 'ResourceFailed'
-
 export class SeaUnavailable extends Data.TaggedError('SeaUnavailable')<{
-  readonly reason: SeaUnavailableReason
+  readonly reason: GlUnavailableReason
 }> {}
 
 export type SeaRenderer = Readonly<{
@@ -20,6 +20,12 @@ export type SeaRenderer = Readonly<{
   resize: (layout: RenderLayout) => () => void
   draw: (layout: RenderLayout) => (uniforms: SeaUniforms) => () => void
 }>
+
+const seaShaders = {
+  vertex: footerVertex,
+  sceneFragment: footerFragment,
+  compositeFragment,
+}
 
 const contextAttributes: WebGLContextAttributes = {
   alpha: true,
@@ -31,120 +37,10 @@ const contextAttributes: WebGLContextAttributes = {
 
 const cloudQuality = 0.6
 
-const unavailable = (reason: SeaUnavailableReason) =>
-  Effect.fail(new SeaUnavailable({ reason }))
-
-const requireNonNull = <A>(
-  value: A | null,
-  reason: SeaUnavailableReason,
-): Effect.Effect<A, SeaUnavailable> =>
-  value === null ? unavailable(reason) : Effect.succeed(value)
-
-const releaseContext = (gl: WebGL2RenderingContext): void => {
-  if (!gl.isContextLost()) {
-    gl.getExtension('WEBGL_lose_context')?.loseContext()
-  }
-}
+const resources = glResources(reason => new SeaUnavailable({ reason }), 'sea')
 
 export const acquireSeaContext = (canvas: HTMLCanvasElement) =>
-  Effect.acquireRelease(
-    Effect.sync(() => canvas.getContext('webgl2', contextAttributes)).pipe(
-      Effect.flatMap(context => requireNonNull(context, 'NoContext')),
-    ),
-    gl => Effect.sync(() => releaseContext(gl)),
-  )
-
-const acquireShader = (
-  gl: WebGL2RenderingContext,
-  type: number,
-  source: string,
-) =>
-  Effect.acquireRelease(
-    Effect.sync(() => gl.createShader(type)).pipe(
-      Effect.flatMap(shader => requireNonNull(shader, 'ShaderFailed')),
-      Effect.tap(shader =>
-        Effect.sync(() => {
-          gl.shaderSource(shader, source)
-          gl.compileShader(shader)
-        }),
-      ),
-    ),
-    shader => Effect.sync(() => gl.deleteShader(shader)),
-  )
-
-const acquireProgram = (
-  gl: WebGL2RenderingContext,
-  vertexShader: WebGLShader,
-  fragmentShader: WebGLShader,
-) =>
-  Effect.acquireRelease(
-    Effect.sync(() => gl.createProgram()).pipe(
-      Effect.flatMap(program => requireNonNull(program, 'ProgramFailed')),
-      Effect.tap(program =>
-        Effect.sync(() => {
-          gl.attachShader(program, vertexShader)
-          gl.attachShader(program, fragmentShader)
-          gl.linkProgram(program)
-        }),
-      ),
-    ),
-    program => Effect.sync(() => gl.deleteProgram(program)),
-  )
-
-const nextAnimationFrame = Effect.callback<number>(resume => {
-  const handle = window.requestAnimationFrame(timestamp =>
-    resume(Effect.succeed(timestamp)),
-  )
-  return Effect.sync(() => window.cancelAnimationFrame(handle))
-})
-
-const isLinkSettled = (
-  gl: WebGL2RenderingContext,
-  maybeParallel: Option.Option<KHR_parallel_shader_compile>,
-  programs: ReadonlyArray<WebGLProgram>,
-): boolean =>
-  Option.match(maybeParallel, {
-    onNone: () => true,
-    onSome: parallel =>
-      Array.every(programs, program =>
-        Boolean(
-          gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR),
-        ),
-      ),
-  })
-
-const awaitLinks = (
-  gl: WebGL2RenderingContext,
-  maybeParallel: Option.Option<KHR_parallel_shader_compile>,
-  programs: ReadonlyArray<WebGLProgram>,
-): Effect.Effect<void, SeaUnavailable> =>
-  nextAnimationFrame.pipe(
-    Effect.flatMap(() => {
-      if (gl.isContextLost()) {
-        return unavailable('ContextLost')
-      }
-      return isLinkSettled(gl, maybeParallel, programs)
-        ? Effect.void
-        : Effect.suspend(() => awaitLinks(gl, maybeParallel, programs))
-    }),
-  )
-
-const reportLinkFailure = (
-  gl: WebGL2RenderingContext,
-  shaders: ReadonlyArray<WebGLShader>,
-  programs: ReadonlyArray<WebGLProgram>,
-): void => {
-  shaders.forEach(shader => {
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-      console.error('sea shader failed to compile', gl.getShaderInfoLog(shader))
-    }
-  })
-  programs.forEach(program => {
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      console.error('sea program failed to link', gl.getProgramInfoLog(program))
-    }
-  })
-}
+  resources.acquireContext(canvas, contextAttributes)
 
 type SeaPrograms = Readonly<{
   scene: WebGLProgram
@@ -155,37 +51,34 @@ const acquirePrograms = (
   gl: WebGL2RenderingContext,
 ): Effect.Effect<SeaPrograms, SeaUnavailable, Scope.Scope> =>
   Effect.gen(function* () {
-    const maybeParallel = Option.fromNullishOr(
-      gl.getExtension('KHR_parallel_shader_compile'),
+    const parallel = parallelCompile(gl)
+    const vertex = yield* resources.acquireShader(
+      gl,
+      gl.VERTEX_SHADER,
+      seaShaders.vertex,
     )
-    const vertex = yield* acquireShader(gl, gl.VERTEX_SHADER, seaShaders.vertex)
-    const sceneFragment = yield* acquireShader(
+    const sceneFragment = yield* resources.acquireShader(
       gl,
       gl.FRAGMENT_SHADER,
       seaShaders.sceneFragment,
     )
-    const compositeFragment = yield* acquireShader(
+    const compositeFragment = yield* resources.acquireShader(
       gl,
       gl.FRAGMENT_SHADER,
       seaShaders.compositeFragment,
     )
-    const scene = yield* acquireProgram(gl, vertex, sceneFragment)
-    const composite = yield* acquireProgram(gl, vertex, compositeFragment)
-    const programs = [scene, composite]
-    yield* awaitLinks(gl, maybeParallel, programs)
-    const isLinked = Array.every(programs, program =>
-      Boolean(gl.getProgramParameter(program, gl.LINK_STATUS)),
+    const scene = yield* resources.acquireProgram(gl, vertex, sceneFragment)
+    const composite = yield* resources.acquireProgram(
+      gl,
+      vertex,
+      compositeFragment,
     )
-    if (!isLinked) {
-      reportLinkFailure(
-        gl,
-        [vertex, sceneFragment, compositeFragment],
-        programs,
-      )
-      return yield* unavailable(
-        gl.isContextLost() ? 'ContextLost' : 'ProgramFailed',
-      )
-    }
+    yield* resources.awaitLinked(
+      gl,
+      parallel,
+      [vertex, sceneFragment, compositeFragment],
+      [scene, composite],
+    )
     return { scene, composite }
   })
 
@@ -219,17 +112,13 @@ const acquireTarget = (
   gl: WebGL2RenderingContext,
 ): Effect.Effect<SeaTarget, SeaUnavailable, Scope.Scope> =>
   Effect.gen(function* () {
-    const texture = yield* Effect.acquireRelease(
-      Effect.sync(() => gl.createTexture()).pipe(
-        Effect.flatMap(value => requireNonNull(value, 'ResourceFailed')),
-      ),
-      value => Effect.sync(() => gl.deleteTexture(value)),
+    const texture = yield* resources.acquire(
+      () => gl.createTexture(),
+      value => gl.deleteTexture(value),
     )
-    const framebuffer = yield* Effect.acquireRelease(
-      Effect.sync(() => gl.createFramebuffer()).pipe(
-        Effect.flatMap(value => requireNonNull(value, 'ResourceFailed')),
-      ),
-      value => Effect.sync(() => gl.deleteFramebuffer(value)),
+    const framebuffer = yield* resources.acquire(
+      () => gl.createFramebuffer(),
+      value => gl.deleteFramebuffer(value),
     )
     allocateTexture(gl, texture, 1, 1)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
@@ -247,7 +136,7 @@ const acquireTarget = (
     const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     if (status !== gl.FRAMEBUFFER_COMPLETE) {
-      return yield* unavailable('ResourceFailed')
+      return yield* resources.fail('ResourceFailed')
     }
     return { texture, framebuffer }
   })

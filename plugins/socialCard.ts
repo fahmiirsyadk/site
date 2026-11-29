@@ -1,6 +1,5 @@
 import { identifyFrames, runMagick } from './imageMagick.ts'
 import type { SocialAsset } from './socialAsset.ts'
-import { type CardField, SocialCardError } from './socialCardError.ts'
 
 import { socialCardHeight, socialCardWidth } from '#ps/Site.Ffi.SocialCard'
 import {
@@ -9,6 +8,21 @@ import {
   hasPlaceholders,
   undrawableProblem,
 } from '#ps/Site.SocialCard'
+
+export type CardField = 'title' | 'banner' | 'ogImage' | 'card'
+
+export class SocialCardError extends Error {
+  override readonly name = 'SocialCardError'
+
+  constructor(
+    readonly slug: string,
+    readonly field: CardField,
+    readonly problem: string,
+    options?: ErrorOptions,
+  ) {
+    super(`${slug}: ${field} ${problem}`, options)
+  }
+}
 
 const GEOMETRY = `${socialCardWidth}x${socialCardHeight}`
 const COVER_INK = [255, 75, 38] as const
