@@ -13,6 +13,6 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "include": ["app/**/*", "ffi/src/**/*.ts", "plugins/**/*", "vite.config.ts", "vitest.config.ts"],
+  "include": ["app/**/*", "ffi/src/**/*.ts", "plugins/**/*", "vite.config.ts"],
   "exclude": ["ffi/src/**/*.ffi.ts"]
 }
