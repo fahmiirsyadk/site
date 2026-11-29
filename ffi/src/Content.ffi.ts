@@ -1,33 +1,36 @@
-import { type Option } from 'effect'
-
+import { Option, Schema } from 'effect'
 import {
-  findLoadedPost as appFindLoadedPost,
-  findPost as appFindPost,
-  loadPost as appLoadPost,
-  neighboringPosts as appNeighboringPosts,
-  postsInSection as appPostsInSection,
-} from '#app/content.ts'
-import { type Post, type PostSummary, type Section } from '#app/post.ts'
+  loadPostModule,
+  postSummaries as indexedSummaries,
+} from 'virtual:post-index'
 
-export { publishedPosts } from '#app/content.ts'
+import { Post, PostSummary } from '#app/post.ts'
 
-export const postsInSection = (section: Section): ReadonlyArray<PostSummary> =>
-  appPostsInSection(section)
+export const postSummaries: ReadonlyArray<PostSummary> =
+  Schema.decodeUnknownSync(Schema.Array(PostSummary))(indexedSummaries)
 
-export const findPost =
-  (section: Section) =>
-  (slug: string): Option.Option<PostSummary> =>
-    appFindPost(section, slug)
-
-export const neighboringPosts = (
-  post: PostSummary,
-): Readonly<{
-  older: Option.Option<PostSummary>
-  newer: Option.Option<PostSummary>
-}> => appNeighboringPosts(post)
+const loadedPosts = new Map<string, Post>()
 
 export const findLoadedPost = (slug: string): Option.Option<Post> =>
-  appFindLoadedPost(slug)
+  Option.fromUndefinedOr(loadedPosts.get(slug))
+
+export const loadPost = async (slug: string): Promise<void> => {
+  if (loadedPosts.has(slug)) {
+    return
+  }
+  const loader = loadPostModule[slug]
+  if (loader === undefined) {
+    throw new Error(`no published post with slug "${slug}"`)
+  }
+  const module = await loader()
+  loadedPosts.set(slug, Schema.decodeUnknownSync(Post)(module.post))
+}
 
 export const loadPostPromise = (slug: string) => (): Promise<void> =>
-  appLoadPost(slug)
+  loadPost(slug)
+
+export const prefetchPosts = (posts: ReadonlyArray<PostSummary>): void => {
+  posts.forEach(post => {
+    loadPost(post.slug).catch(() => undefined)
+  })
+}

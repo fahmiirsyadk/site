@@ -1,6 +1,3 @@
-import type { PostSummary } from '#app/post.ts'
-import { canonicalForRoute, postRoute, siteRoutes } from '#app/route.ts'
-
 export {
   feedPath,
   siteDescription,
@@ -8,13 +5,6 @@ export {
   siteUrl,
   sitemapPath,
 } from '#app/config.ts'
-
-export const postCanonical = (section: PostSummary['section'], slug: string) =>
-  canonicalForRoute(postRoute(section, slug))
-
-export const siteCanonicals = (
-  posts: ReadonlyArray<PostSummary>,
-): ReadonlyArray<string> => siteRoutes(posts).map(canonicalForRoute)
 
 export const feedDate = (slug: string, date: string): string => {
   const parsed = new Date(date)

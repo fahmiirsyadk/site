@@ -3,13 +3,9 @@ import { type Schema } from 'effect'
 import { Command, type Component, Router, type Subscription } from '@effect/ui'
 
 import { type Section } from '#app/post.ts'
-import {
-  AppRoute,
-  postRoute as appPostRoute,
-  homeRoute as appHomeRoute,
-  routePath as appRoutePath,
-  sectionRoute as appSectionRoute,
-} from '#app/route.ts'
+import { AppRoute, postRoute as appPostRoute } from '#app/route.ts'
+
+export { homeRoute, routePath, sectionRoute } from '#app/route.ts'
 
 type RouteCase =
   | { readonly _tag: 'Home' }
@@ -19,17 +15,10 @@ type RouteCase =
 
 export const routeSchema: Schema.Codec<AppRoute, unknown> = AppRoute
 
-export const homeRoute: AppRoute = appHomeRoute
-
-export const sectionRoute = (section: Section): AppRoute =>
-  appSectionRoute(section)
-
 export const postRoute =
   (section: Section) =>
   (slug: string): AppRoute =>
     appPostRoute(section, slug)
-
-export const routePath = (route: AppRoute): string => appRoutePath(route)
 
 export const routeCase = (route: AppRoute): RouteCase =>
   AppRoute.match(route, {

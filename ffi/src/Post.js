@@ -1,4 +1,5 @@
 export {
+  allSections,
   parseDate,
   siteName,
   socialDirectory,

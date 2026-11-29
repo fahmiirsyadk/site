@@ -20,13 +20,7 @@ type Article =
 
 type Neighbors = { older :: Option Summary, newer :: Option Summary }
 
-foreign import publishedPosts :: Array Summary
-
-foreign import postsInSection :: Section -> Array Summary
-
-foreign import findPost :: Section -> String -> Option Summary
-
-foreign import neighboringPosts :: Summary -> Neighbors
+foreign import postSummaries :: Array Summary
 
 foreign import findLoadedPost :: String -> Option Article
 

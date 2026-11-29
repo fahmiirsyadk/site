@@ -25,6 +25,8 @@ type Summary =
 
 foreign import summarySchema :: Schema Summary
 
+foreign import allSections :: Array Section
+
 foreign import socialDirectory :: String
 
 foreign import siteName :: String

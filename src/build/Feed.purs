@@ -11,7 +11,9 @@ import Data.Function.Uncurried (runFn2)
 import Site.Markup (escapeMarkup)
 import Site.Post (firstPresent, newestSorted)
 import Site.Ffi.Post (Summary)
-import Site.Ffi.Feed (feedDate, feedPath, postCanonical, siteCanonicals, siteDescription, siteName, siteUrl, sitemapPath)
+import Site.Ffi.Feed (feedDate, feedPath, siteDescription, siteName, siteUrl, sitemapPath)
+import Site.Ffi.Route (postRoute)
+import Site.Route (canonicalFor, siteRoutes)
 
 xmlDeclaration :: String
 xmlDeclaration = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
@@ -25,7 +27,7 @@ lines = Array.intercalate "\n"
 feedItem :: Summary -> String
 feedItem post =
   let
-    url = runFn2 postCanonical post.section post.slug
+    url = canonicalFor (postRoute post.section post.slug)
   in
     lines
       [ "<item>"
@@ -64,7 +66,7 @@ sitemapXml posts =
       , "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">"
       ]
         <> map (\url -> "<url>" <> textElement "loc" url <> "</url>")
-          (siteCanonicals (newestSorted posts))
+          (map canonicalFor (siteRoutes (newestSorted posts)))
         <>
           [ "</urlset>"
           , ""

@@ -3,13 +3,13 @@ import { describe, expect, test } from 'vitest'
 
 import {
   AppRoute,
-  canonicalForRoute,
   homeRoute,
-  notFoundPathOf,
   postRoute,
   routePath,
   sectionRoute,
 } from './route'
+
+import { canonicalFor, notFoundPathOf } from '#ps/Site.Route'
 
 const parsed = (path: string): AppRoute =>
   Option.getOrThrow(AppRoute.parse(path))
@@ -28,7 +28,7 @@ describe('routes', () => {
   test('prints paths without a trailing slash', () => {
     expect(routePath(sectionRoute('lab'))).toBe('/lab')
     expect(routePath(postRoute('lab', 'reconstruct'))).toBe('/lab/reconstruct')
-    expect(canonicalForRoute(postRoute('lab', 'reconstruct'))).toBe(
+    expect(canonicalFor(postRoute('lab', 'reconstruct'))).toBe(
       'https://faah.me/lab/reconstruct',
     )
   })

@@ -5,9 +5,10 @@ import { afterEach, beforeAll, vi } from 'vitest'
 import { Story } from '@effect/ui/testing'
 import { assert, describe, it } from '@effect/vitest'
 
-import { findLoadedPost, findPost, loadPost as loadPostBody } from '../content'
-import { canonicalForRoute, postRoute, sectionRoute } from '../route'
+import { postRoute, sectionRoute } from '../route'
 
+import { findLoadedPost, loadPost as loadPostBody } from '#ffi/Content.ffi.ts'
+import { findPost } from '#ps/Site.Content'
 import {
   type PostPageMessage,
   copyLink,
@@ -18,12 +19,13 @@ import {
   scrollToReadingProgress,
   waitBeforeCopyReset,
 } from '#ps/Site.PostPage'
+import { canonicalFor } from '#ps/Site.Route'
 
-const chaotic = Option.getOrThrow(findPost('thought', 'chaotic-pendulum'))
+const chaotic = Option.getOrThrow(findPost('thought')('chaotic-pendulum'))
 const unloaded = Option.getOrThrow(
-  findPost('thought', 'reverse-engineering-grok-build-cli'),
+  findPost('thought')('reverse-engineering-grok-build-cli'),
 )
-const copyUrl = canonicalForRoute(postRoute('thought', 'chaotic-pendulum'))
+const copyUrl = canonicalFor(postRoute('thought', 'chaotic-pendulum'))
 
 const isTicking = (s: { readonly subscriptions: ReadonlyArray<string> }) =>
   s.subscriptions.some(key => key.startsWith('postReveal'))

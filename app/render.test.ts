@@ -6,9 +6,9 @@ import { ssr } from '@effect/ui/html/testing'
 import { TestHost } from '@effect/ui/testing'
 import { assert, describe, it } from '@effect/vitest'
 
-import { findLoadedPost, loadPost as loadPostBody } from './content'
 import { AppRoute } from './route'
 
+import { findLoadedPost, loadPost as loadPostBody } from '#ffi/Content.ffi.ts'
 import { app } from '#ps/Site.App'
 
 const postPath = '/thought/chaotic-pendulum'

@@ -3,6 +3,7 @@ module Site.Route
   , canonicalFor
   , notFoundPathOf
   , isSameRoute
+  , siteRoutes
   ) where
 
 import Prelude
@@ -11,8 +12,8 @@ import Data.Maybe (Maybe(..))
 import EffectTS.Schema (equivalence)
 import EffectTS.TaggedUnion (case_, on)
 import Site.Ffi.Meta (siteUrl)
-import Site.Ffi.Post (Section)
-import Site.Ffi.Route (Route, routeCase, routePath, routeSchema)
+import Site.Ffi.Post (Section, Summary, allSections)
+import Site.Ffi.Route (Route, homeRoute, postRoute, routeCase, routePath, routeSchema, sectionRoute)
 
 activeSection :: Route -> Maybe Section
 activeSection route = sectionOf (routeCase route)
@@ -39,3 +40,7 @@ notFoundPathOf route = pathOf (routeCase route)
 
 isSameRoute :: Route -> Route -> Boolean
 isSameRoute = equivalence routeSchema
+
+siteRoutes :: Array Summary -> Array Route
+siteRoutes posts =
+  [ homeRoute ] <> map sectionRoute allSections <> map (\post -> postRoute post.section post.slug) posts

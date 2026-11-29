@@ -3,17 +3,18 @@ import { Effect, Layer, Option } from 'effect'
 import { Router } from '@effect/ui'
 import { BrowserRouter, HtmlHydrate } from '@effect/ui/html'
 
-import { findPost, loadPost, prefetchPosts } from './content'
 import { AppRoute } from './route'
 
+import { loadPost, prefetchPosts } from '#ffi/Content.ffi.ts'
 import { app } from '#ps/Site.App'
+import { findPost, publishedPosts } from '#ps/Site.Content'
 
 const bootPost = AppRoute.parse(window.location.pathname).pipe(
   Option.flatMap(route =>
     AppRoute.match(route, {
       Home: () => Option.none(),
       Section: () => Option.none(),
-      Post: ({ params }) => findPost(params.section, params.slug),
+      Post: ({ params }) => findPost(params.section)(params.slug),
       NotFound: () => Option.none(),
     }),
   ),
@@ -39,7 +40,10 @@ Layer.launch(Main).pipe(Effect.runFork)
 
 const idleFallbackMilliseconds = 1000
 if ('requestIdleCallback' in window) {
-  window.requestIdleCallback(prefetchPosts)
+  window.requestIdleCallback(() => prefetchPosts(publishedPosts))
 } else {
-  globalThis.setTimeout(prefetchPosts, idleFallbackMilliseconds)
+  globalThis.setTimeout(
+    () => prefetchPosts(publishedPosts),
+    idleFallbackMilliseconds,
+  )
 }

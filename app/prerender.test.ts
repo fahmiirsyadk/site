@@ -1,10 +1,11 @@
 import { Option } from 'effect'
 import { describe, expect, test } from 'vitest'
 
-import { findPost, publishedPosts } from './content'
 import { allSections } from './post'
 import { pageStatus, prerenderPaths, prerenderRoutes } from './prerender'
 import { AppRoute, postRoute, routePath } from './route'
+
+import { findPost, publishedPosts } from '#ps/Site.Content'
 
 describe('prerendered paths', () => {
   test('cover the home page, every section, and every published post', () => {
@@ -22,7 +23,7 @@ describe('prerendered paths', () => {
         Section: () => undefined,
         NotFound: () => undefined,
         Post: ({ params }) =>
-          expect(Option.isSome(findPost(params.section, params.slug))).toBe(
+          expect(Option.isSome(findPost(params.section)(params.slug))).toBe(
             true,
           ),
       }),

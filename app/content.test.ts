@@ -1,7 +1,8 @@
 import { Option } from 'effect'
 import { describe, expect, test } from 'vitest'
 
-import { findPost, loadPost, neighboringPosts, publishedPosts } from './content'
+import { loadPost } from '#ffi/Content.ffi.ts'
+import { findPost, neighboringPosts, publishedPosts } from '#ps/Site.Content'
 
 describe('published posts', () => {
   test('lists only published posts, newest first', () => {
@@ -13,12 +14,12 @@ describe('published posts', () => {
   })
 
   test('finds a published post only under its own section', () => {
-    expect(Option.isSome(findPost('thought', 'chaotic-pendulum'))).toBe(true)
-    expect(Option.isNone(findPost('lab', 'chaotic-pendulum'))).toBe(true)
+    expect(Option.isSome(findPost('thought')('chaotic-pendulum'))).toBe(true)
+    expect(Option.isNone(findPost('lab')('chaotic-pendulum'))).toBe(true)
   })
 
   test('pairs each post with its older and newer neighbours in the same section', () => {
-    const chaotic = Option.getOrThrow(findPost('thought', 'chaotic-pendulum'))
+    const chaotic = Option.getOrThrow(findPost('thought')('chaotic-pendulum'))
     const { older, newer } = neighboringPosts(chaotic)
 
     expect(Option.getOrThrow(older).slug).toBe('should-we-rely-on-llm')
@@ -29,7 +30,7 @@ describe('published posts', () => {
 
   test('has no older neighbour for the oldest post in its section', () => {
     const oldest = Option.getOrThrow(
-      findPost('thought', 'should-we-rely-on-llm'),
+      findPost('thought')('should-we-rely-on-llm'),
     )
 
     expect(Option.isNone(neighboringPosts(oldest).older)).toBe(true)
