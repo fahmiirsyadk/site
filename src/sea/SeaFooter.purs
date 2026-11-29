@@ -17,8 +17,8 @@ import EffectTS (Eff, catchAll, never, optional, retry, spaced, tapError, timeou
 import EffectTS.Scope (Scoped, fiberRunner, scoped)
 import Site.Config (darkClassName, labInteractionHovered, labInteractionKey, reducedMotionQuery)
 import Site.Ffi.Browser (matchesMedia)
-import Site.Dom (acquireFrameLoop, attribute, listen, listenCapture, observeAttributes, observeIntersection, observeResize, toCanvas, waitForIdle)
-import Site.Ffi.Dom (Canvas, boundingSize, devicePixelRatio, documentElement, documentTarget, isDocumentVisible, now)
+import Site.Dom (acquireFrameLoop, attribute, listen, listenCapture, observeAttributes, observeIntersection, observeResize, toCanvas, waitForIdle, boundingSize, isDocumentVisible)
+import Site.Ffi.Dom (Canvas, devicePixelRatio, documentElement, documentTarget, now)
 import Web.HTML.HTMLCanvasElement as HTMLCanvasElement
 import Web.DOM.Element as Element
 import Web.Event.Event as Event

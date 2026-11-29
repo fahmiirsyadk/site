@@ -1,10 +1,6 @@
 export const matchesMedia = (query: string) => (): boolean =>
   window.matchMedia(query).matches
 
-export const toggleRootClass = (name: string, on: boolean) => (): void => {
-  document.documentElement.classList.toggle(name, on)
-}
-
 export const scrollToTop = (selector: string) => (): void => {
   document
     .querySelector<HTMLElement>(selector)

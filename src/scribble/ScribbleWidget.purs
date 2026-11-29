@@ -17,12 +17,13 @@ import Effect.Ref as Ref
 import EffectTS (Eff, callback, forever)
 import EffectTS.Option (Option, none, some)
 import EffectTS.Scope (Scoped, forkScoped)
+import Effect.Random (randomInt)
 import Site.Config (reducedMotionQuery)
 import Site.Ffi.Browser (matchesMedia)
 import Site.Dom (waitForIdle)
 import Web.DOM.Element (Element)
 import Site.Scribble.Plan (scribbleCycleMilliseconds, scribbleEasing, scribbleKeyframes, scribbleVariantCount, scribblePathAt, selectScribble)
-import Site.Ffi.ScribbleWidget (Path, animatePath, findPathImpl, pathLengthOf, randomBelow, revealPath, setPathData)
+import Site.Ffi.ScribbleWidget (Path, animatePath, findPathImpl, pathLengthOf, revealPath, setPathData)
 
 scribbleKey :: String
 scribbleKey = "random-scribble"
@@ -32,7 +33,7 @@ scribblePathKey = "random-scribble-path"
 
 stageVariant :: Path -> Ref.Ref (Option Number) -> Boolean -> Effect Number
 stageVariant path previousRef reduceMotion = do
-  candidate <- randomBelow scribbleVariantCount
+  candidate <- randomInt 0 (scribbleVariantCount - 1)
   previous <- Ref.read previousRef
   let index = runFn2 selectScribble previous (toNumber candidate)
   Ref.write (some index) previousRef

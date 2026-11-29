@@ -1,17 +1,14 @@
 export {
   addListener,
-  boundingSize,
   cancelFrame,
   devicePixelRatio,
   documentElement,
   documentTarget,
   isConnected,
-  isDocumentVisible,
   now,
-  observeAttributesImpl,
   observeIntersectionImpl,
   observeResizeImpl,
-  querySelectorImpl,
   requestFrame,
   requestIdle,
+  windowTarget,
 } from '#ffi/Dom.ffi.ts'

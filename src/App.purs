@@ -28,8 +28,8 @@ import EffectTS.TaggedUnion (TaggedUnion, case_, on, tagged)
 import Site.Browser (attemptOr, setStorageItem, storageItem)
 import EffectUI.Component (run, stay)
 import Site.Config (contentScrollSelector, darkClassName, prefersDarkQuery, reducedMotionQuery, routeLeaveMilliseconds, themeStorageKey)
-import Site.Dom (afterPaint)
-import Site.Ffi.Browser (matchesMedia, scrollToTop, toggleRootClass)
+import Site.Dom (afterPaint, toggleRootClass)
+import Site.Ffi.Browser (matchesMedia, scrollToTop)
 import EffectUI.Component (CommandDef, Component, Current, Next, command, component, issue, issuePlain, keyedChild, child, plainCommand, silent)
 import Site.Content (findPost, postsInSection)
 import EffectUI.Html (Child, H)
@@ -121,7 +121,7 @@ bootTheme =
 applyTheme :: CommandDef { theme :: Theme } Unit
 applyTheme =
   command "ApplyTheme" (struct { theme: themeSchema }) \{ theme } -> do
-    liftEffect (runFn2 toggleRootClass darkClassName (theme == literal @"dark"))
+    liftEffect (toggleRootClass darkClassName (theme == literal @"dark"))
     attemptOr unit (setStorageItem themeStorageKey (literalLabel theme))
 
 type Step = Next AppModel AppMessage {}

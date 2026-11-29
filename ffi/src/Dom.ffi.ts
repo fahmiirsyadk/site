@@ -3,24 +3,14 @@ export const documentElement = (): Element => document.documentElement
 export const documentTarget: EventTarget =
   typeof document === 'undefined' ? new EventTarget() : document
 
+export const windowTarget: EventTarget =
+  typeof window === 'undefined' ? new EventTarget() : window
+
 export const isConnected = (node: Node) => (): boolean => node.isConnected
 
 export const now = (): number => performance.now()
 
 export const devicePixelRatio = (): number => window.devicePixelRatio
-
-export const isDocumentVisible = (): boolean =>
-  document.visibilityState === 'visible'
-
-export const boundingSize =
-  (element: Element) =>
-  (): { readonly width: number; readonly height: number } => {
-    const { width, height } = element.getBoundingClientRect()
-    return { width, height }
-  }
-
-export const querySelectorImpl = (selector: string) => (): Element | null =>
-  document.querySelector(selector)
 
 export const requestFrame =
   (callback: (timestamp: number) => () => void) => (): number =>
@@ -57,16 +47,6 @@ export const observeResizeImpl =
   (element: Element) => (onResize: () => void) => (): (() => void) => {
     const observer = new ResizeObserver(() => onResize())
     observer.observe(element)
-    return () => observer.disconnect()
-  }
-
-export const observeAttributesImpl =
-  (element: Element) =>
-  (names: ReadonlyArray<string>) =>
-  (onChange: () => void) =>
-  (): (() => void) => {
-    const observer = new MutationObserver(() => onChange())
-    observer.observe(element, { attributeFilter: [...names] })
     return () => observer.disconnect()
   }
 

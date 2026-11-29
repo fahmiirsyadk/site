@@ -2,7 +2,12 @@ module Site.Dom
   ( FrameLoop
   , toCanvas
   , attribute
+  , Size
   , querySelector
+  , boundingSize
+  , isDocumentVisible
+  , toggleRootClass
+  , attributeObserver
   , listen
   , listenCapture
   , listenPassiveCapture
@@ -18,9 +23,8 @@ module Site.Dom
 
 import Prelude
 
-import Data.Foldable (traverse_)
+import Data.Foldable (for_, traverse_)
 import Data.Maybe (Maybe(..), isNothing)
-import Data.Nullable (toMaybe)
 import Effect (Effect)
 import Effect.Class (liftEffect)
 import Effect.Ref as Ref
@@ -28,7 +32,16 @@ import EffectTS (Eff, callback)
 import EffectTS.Scope (Scoped, acquireRelease)
 import EffectTS.Stream (Stream)
 import EffectTS.Stream as Stream
-import Site.Ffi.Dom (Canvas, Target, addListener, cancelFrame, isConnected, observeAttributesImpl, observeIntersectionImpl, observeResizeImpl, querySelectorImpl, requestFrame, requestIdle)
+import Site.Ffi.Dom (Canvas, Target, addListener, cancelFrame, isConnected, observeIntersectionImpl, observeResizeImpl, requestFrame, requestIdle)
+import Web.DOM.Document as Document
+import Web.DOM.DOMTokenList as DOMTokenList
+import Web.DOM.MutationObserver as MutationObserver
+import Web.DOM.ParentNode (QuerySelector(..))
+import Web.DOM.ParentNode as ParentNode
+import Web.HTML (window)
+import Web.HTML.HTMLDocument as HTMLDocument
+import Web.HTML.HTMLDocument.VisibilityState (VisibilityState(..))
+import Web.HTML.Window as Window
 import Web.Event.Event (Event)
 import Web.DOM.Node (Node)
 import Web.DOM.Element as Element
@@ -43,8 +56,31 @@ toCanvas = HTMLCanvasElement.fromElement
 attribute :: String -> Element -> Effect (Maybe String)
 attribute = Element.getAttribute
 
+type Size = { width :: Number, height :: Number }
+
 querySelector :: String -> Effect (Maybe Element)
-querySelector selector = toMaybe <$> querySelectorImpl selector
+querySelector selector =
+  window >>= Window.document >>= (HTMLDocument.toParentNode >>> ParentNode.querySelector (QuerySelector selector))
+
+boundingSize :: Element -> Effect Size
+boundingSize element = do
+  { width, height } <- Element.getBoundingClientRect element
+  pure { width, height }
+
+isDocumentVisible :: Effect Boolean
+isDocumentVisible = window >>= Window.document >>= HTMLDocument.visibilityState <#> (_ == Visible)
+
+toggleRootClass :: String -> Boolean -> Effect Unit
+toggleRootClass name on = do
+  document <- window >>= Window.document
+  root <- Document.documentElement (HTMLDocument.toDocument document)
+  for_ root \element -> Element.classList element >>= \classes -> void (DOMTokenList.toggleForce classes name on)
+
+attributeObserver :: Element -> Array String -> Effect Unit -> Effect (Effect Unit)
+attributeObserver element names onChange = do
+  observer <- MutationObserver.mutationObserver \_ _ -> onChange
+  MutationObserver.observe (Element.toNode element) { attributeFilter: names } observer
+  pure (MutationObserver.disconnect observer)
 
 released :: forall e r. Effect (Effect Unit) -> Eff e (Scoped r) Unit
 released acquire = void (acquireRelease (liftEffect acquire) liftEffect)
@@ -62,7 +98,7 @@ observeResize :: forall e r. Element -> Effect Unit -> Eff e (Scoped r) Unit
 observeResize element onResize = released (observeResizeImpl element onResize)
 
 observeAttributes :: forall e r. Element -> Array String -> Effect Unit -> Eff e (Scoped r) Unit
-observeAttributes element names onChange = released (observeAttributesImpl element names onChange)
+observeAttributes element names onChange = released (attributeObserver element names onChange)
 
 observeIntersection :: forall e r. Element -> String -> (Array Boolean -> Effect Unit) -> Eff e (Scoped r) Unit
 observeIntersection element margin onChange = released (observeIntersectionImpl element margin onChange)

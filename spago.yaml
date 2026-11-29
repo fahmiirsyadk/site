@@ -13,6 +13,7 @@ package:
     - nullable
     - numbers
     - prelude
+    - random
     - refs
     - site-ffi
     - strings
@@ -26,8 +27,8 @@ workspace:
   extraPackages:
     effect-ts-ui:
       git: https://github.com/fahmiirsyadk/purescript-effect.git
-      ref: a86dd45756c8edd1ae87dc55b57c6cc3ccdf1e26
+      ref: 332977586b714d8047322548f7cfc419f1e800ad
       subdir: ui
     effect-ts:
       git: https://github.com/fahmiirsyadk/purescript-effect.git
-      ref: a86dd45756c8edd1ae87dc55b57c6cc3ccdf1e26
+      ref: 332977586b714d8047322548f7cfc419f1e800ad

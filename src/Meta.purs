@@ -20,7 +20,8 @@ import EffectTS.Option (Option, none, some, toMaybe)
 import Site.Config (defaultSocialImage, githubDisplayName, githubProfileUrl, siteDescription, siteName, siteUrl, socialCardHeight, socialCardMime, socialCardWidth)
 import Site.Post (firstPresent, socialCardAlt, socialCardPath)
 import Site.Ffi.Post (Section, Summary)
-import Site.Ffi.Meta (BlogPosting, ImageLd, ImageObject, JsonLd, Person, WebSite, blogPostingLd, imageObjectLd, imageUrlLd, webSiteLd)
+import EffectUI.Head (JsonLd, toJsonLd)
+import Site.Ffi.Meta (BlogPosting, ImageLd, ImageObject, Person, WebSite, imageObjectLd, imageUrlLd)
 
 type ImageDetails =
   { width :: Number
@@ -98,6 +99,12 @@ imageOf meta = case toMaybe meta.imageDetails of
       , encodingFormat: mime
       , caption: alt
       }
+
+webSiteLd :: WebSite -> JsonLd
+webSiteLd = toJsonLd
+
+blogPostingLd :: BlogPosting -> JsonLd
+blogPostingLd = toJsonLd
 
 jsonLdOf :: String -> Meta -> JsonLd
 jsonLdOf canonical meta = case toMaybe meta.publishedAt of

@@ -17,6 +17,7 @@
             "nullable",
             "numbers",
             "prelude",
+            "random",
             "refs",
             "site-ffi",
             "strings",
@@ -41,6 +42,7 @@
             "functions",
             "nullable",
             "prelude",
+            "unsafe-coerce",
             "web-dom",
             "web-events",
             "web-html",
@@ -719,11 +721,11 @@
     "extra_packages": {
       "effect-ts": {
         "git": "https://github.com/fahmiirsyadk/purescript-effect.git",
-        "ref": "a86dd45756c8edd1ae87dc55b57c6cc3ccdf1e26"
+        "ref": "332977586b714d8047322548f7cfc419f1e800ad"
       },
       "effect-ts-ui": {
         "git": "https://github.com/fahmiirsyadk/purescript-effect.git",
-        "ref": "a86dd45756c8edd1ae87dc55b57c6cc3ccdf1e26",
+        "ref": "332977586b714d8047322548f7cfc419f1e800ad",
         "subdir": "ui"
       }
     }
@@ -839,7 +841,7 @@
     "effect-ts": {
       "type": "git",
       "url": "https://github.com/fahmiirsyadk/purescript-effect.git",
-      "rev": "a86dd45756c8edd1ae87dc55b57c6cc3ccdf1e26",
+      "rev": "332977586b714d8047322548f7cfc419f1e800ad",
       "dependencies": [
         "effect",
         "foreign",
@@ -851,7 +853,7 @@
     "effect-ts-ui": {
       "type": "git",
       "url": "https://github.com/fahmiirsyadk/purescript-effect.git",
-      "rev": "a86dd45756c8edd1ae87dc55b57c6cc3ccdf1e26",
+      "rev": "332977586b714d8047322548f7cfc419f1e800ad",
       "subdir": "ui",
       "dependencies": [
         "effect-ts",
@@ -1188,6 +1190,16 @@
         "newtype",
         "prelude",
         "tuples"
+      ]
+    },
+    "random": {
+      "type": "registry",
+      "version": "6.0.1",
+      "integrity": "sha256-ouP2PmeKqGlRwoy7KTDK4zb+dMZ+F4CyqtwCbzU4zpE=",
+      "dependencies": [
+        "effect",
+        "integers",
+        "prelude"
       ]
     },
     "refs": {

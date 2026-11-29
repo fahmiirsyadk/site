@@ -21,8 +21,8 @@ import EffectTS.Option (toMaybe) as Opt
 import EffectTS.Scope (Scoped, acquireRelease, fiberRunner, scoped)
 import Site.Config (hollowMarkClass, hollowMeshPath, labInteractionHovered, labInteractionKey, reducedMotionQuery)
 import Site.Ffi.Browser (matchesMedia)
-import Site.Dom (acquireFrameLoop, attribute, listen, listenCapture, observeAttributes, observeIntersection, observeResize, querySelector, toCanvas, waitForIdle)
-import Site.Ffi.Dom (Canvas, Image, boundingSize, devicePixelRatio, documentTarget, isDocumentVisible, now, observeAttributesImpl)
+import Site.Dom (acquireFrameLoop, attribute, listen, listenCapture, observeAttributes, observeIntersection, observeResize, querySelector, toCanvas, waitForIdle, boundingSize, isDocumentVisible, attributeObserver)
+import Site.Ffi.Dom (Canvas, Image, devicePixelRatio, documentTarget, now)
 import Web.HTML.HTMLCanvasElement as HTMLCanvasElement
 import Web.DOM.Element as Element
 import Web.HTML.HTMLImageElement as HTMLImageElement
@@ -63,7 +63,7 @@ waitForHollowSetup = callback \resume -> do
   case found of
     Just canvas | starting -> do
       stopRef <- Ref.new (pure unit)
-      stop <- observeAttributesImpl canvas [ hollowStateAttribute ] do
+      stop <- attributeObserver canvas [ hollowStateAttribute ] do
         still <- isHollowStarting canvas
         unless still do
           join (Ref.read stopRef)

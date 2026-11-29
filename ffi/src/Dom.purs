@@ -2,7 +2,6 @@ module Site.Ffi.Dom where
 
 import Prelude
 
-import Data.Nullable (Nullable)
 import Effect (Effect)
 import Web.DOM.Element (Element)
 import Web.DOM.Node (Node)
@@ -17,23 +16,17 @@ type Image = HTMLImageElement
 
 type Target = EventTarget
 
-type Size = { width :: Number, height :: Number }
-
 foreign import documentElement :: Effect Element
 
 foreign import documentTarget :: Target
+
+foreign import windowTarget :: Target
 
 foreign import isConnected :: Node -> Effect Boolean
 
 foreign import now :: Effect Number
 
 foreign import devicePixelRatio :: Effect Number
-
-foreign import isDocumentVisible :: Effect Boolean
-
-foreign import boundingSize :: Element -> Effect Size
-
-foreign import querySelectorImpl :: String -> Effect (Nullable Element)
 
 foreign import requestFrame :: (Number -> Effect Unit) -> Effect Int
 
@@ -44,7 +37,5 @@ foreign import requestIdle :: Number -> Effect Unit -> Effect (Effect Unit)
 foreign import addListener :: Target -> String -> { capture :: Boolean, passive :: Boolean } -> (Event -> Effect Unit) -> Effect (Effect Unit)
 
 foreign import observeResizeImpl :: Element -> Effect Unit -> Effect (Effect Unit)
-
-foreign import observeAttributesImpl :: Element -> Array String -> Effect Unit -> Effect (Effect Unit)
 
 foreign import observeIntersectionImpl :: Element -> String -> (Array Boolean -> Effect Unit) -> Effect (Effect Unit)

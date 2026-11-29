@@ -35,7 +35,7 @@ import EffectTS.TaggedUnion (TaggedUnion, case_, on, tagged)
 import Site.Config (siteName, socialDirectory)
 import Safe.Coerce (coerce)
 import Site.Ffi.BodyNode (BodyNode(..), BodyTag, BodyTags)
-import Site.Ffi.Post (Post, Section, Summary, TocEntry, parseDate, sortedCopy)
+import Site.Ffi.Post (Post, Section, Summary, TocEntry, parseDate)
 
 sectionSchema :: Schema Section
 sectionSchema = literals @( thought :: Unit, lab :: Unit )
@@ -128,12 +128,10 @@ newestFirst :: Fn2 { date :: String } { date :: String } Number
 newestFirst = mkFn2 \left right -> publishedAt right - publishedAt left
 
 oldestSorted :: Array Summary -> Array Summary
-oldestSorted =
-  runFn2 sortedCopy (mkFn2 \left right -> runFn2 oldestFirst { date: left.date } { date: right.date })
+oldestSorted = Array.sortBy \left right -> compare (publishedAt { date: left.date }) (publishedAt { date: right.date })
 
 newestSorted :: Array Summary -> Array Summary
-newestSorted =
-  runFn2 sortedCopy (mkFn2 \left right -> runFn2 newestFirst { date: left.date } { date: right.date })
+newestSorted = Array.sortBy \left right -> compare (publishedAt { date: right.date }) (publishedAt { date: left.date })
 
 firstPresent :: Fn2 (Array (Option String)) String String
 firstPresent = mkFn2 \candidates fallback ->

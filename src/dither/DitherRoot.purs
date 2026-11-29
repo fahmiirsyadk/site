@@ -22,8 +22,8 @@ import Site.Config (ditheredCanvasSelector, ditheredSourceSelector, fallbackAttr
 import Site.Ffi.Browser (matchesMedia)
 import Site.Dither.Layout (coverCrop, ditherGrid, inkFromProperty, isSameGrid, revealProgress, shouldDrawFrame)
 import Site.Ffi.DitherRoot (DitherGrid, Ink)
-import Site.Dom (FrameLoop, acquireFrameLoop, attribute, listen, observeAttributes, observeResize)
-import Site.Ffi.Dom (Image, boundingSize, devicePixelRatio, documentElement)
+import Site.Dom (FrameLoop, acquireFrameLoop, attribute, listen, observeAttributes, observeResize, boundingSize)
+import Site.Ffi.Dom (Image, devicePixelRatio, documentElement)
 import Web.HTML.HTMLImageElement as HTMLImageElement
 import Web.DOM.Element as Element
 import Web.DOM.Element (Element)

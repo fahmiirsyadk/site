@@ -1,6 +1,5 @@
 module Site.Ffi.Post where
 
-import Data.Function.Uncurried (Fn2)
 import Data.Unit (Unit)
 import EffectTS.Literal (Literal)
 import EffectTS.Option (Option)
@@ -42,5 +41,3 @@ type Post =
   }
 
 foreign import parseDate :: String -> Number
-
-foreign import sortedCopy :: forall a. Fn2 (Fn2 a a Number) (Array a) (Array a)

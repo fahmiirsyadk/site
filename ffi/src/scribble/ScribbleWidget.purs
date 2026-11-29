@@ -19,5 +19,3 @@ foreign import pathLengthOf :: Path -> Effect Number
 foreign import revealPath :: String -> String -> Path -> Effect Unit
 
 foreign import animatePath :: Path -> Array ScribbleKeyframe -> Number -> String -> Effect Unit -> Effect (Effect Unit)
-
-foreign import randomBelow :: Int -> Effect Int

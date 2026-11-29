@@ -1,1 +1,1 @@
-export { parseDate, sortedCopy } from '#ffi/Post.ffi.ts'
+export { parseDate } from '#ffi/Post.ffi.ts'

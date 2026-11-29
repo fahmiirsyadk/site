@@ -5,6 +5,7 @@ package:
     - effect-ts
     - effect-ts-ui
     - foreign
+    - unsafe-coerce
     - functions
     - nullable
     - prelude

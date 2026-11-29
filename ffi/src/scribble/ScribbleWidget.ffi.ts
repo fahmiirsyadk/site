@@ -42,6 +42,3 @@ export const animatePath =
       animation.cancel()
     }
   }
-
-export const randomBelow = (count: number) => (): number =>
-  Math.floor(Math.random() * count)

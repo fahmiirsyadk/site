@@ -1,6 +1,6 @@
 module Site.Ffi.Meta where
 
-foreign import data JsonLd :: Type
+import Unsafe.Coerce (unsafeCoerce)
 
 foreign import data ImageLd :: Type
 
@@ -38,10 +38,8 @@ type BlogPosting =
   , datePublished :: String
   }
 
-foreign import webSiteLd :: WebSite -> JsonLd
+imageUrlLd :: String -> ImageLd
+imageUrlLd = unsafeCoerce
 
-foreign import blogPostingLd :: BlogPosting -> JsonLd
-
-foreign import imageUrlLd :: String -> ImageLd
-
-foreign import imageObjectLd :: ImageObject -> ImageLd
+imageObjectLd :: ImageObject -> ImageLd
+imageObjectLd = unsafeCoerce
