@@ -4,7 +4,7 @@ import { extname, resolve, sep } from 'node:path'
 import { identifyFrames, runProgram } from './imageMagick.ts'
 import { SocialCardError } from './socialCard.ts'
 
-import { socialDirectory } from '#app/config.ts'
+import { socialDirectory } from '#ps/Site.Config'
 
 export type AssetField = 'banner' | 'ogImage'
 

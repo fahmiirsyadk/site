@@ -18,8 +18,6 @@ type Geometry =
   , headings :: Array HeadingGeometry
   }
 
-foreign import contentScrollSelector :: String
-
 foreign import closestImpl :: String -> Element -> Effect (Nullable Element)
 
 foreign import descendantImpl :: String -> Element -> Effect (Nullable Element)

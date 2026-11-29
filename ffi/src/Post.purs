@@ -27,10 +27,6 @@ foreign import summarySchema :: Schema Summary
 
 foreign import allSections :: Array Section
 
-foreign import socialDirectory :: String
-
-foreign import siteName :: String
-
 foreign import parseDate :: String -> Number
 
 foreign import sortedCopy :: forall a. Fn2 (Fn2 a a Number) (Array a) (Array a)

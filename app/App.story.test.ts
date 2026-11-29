@@ -8,7 +8,6 @@ import { Router } from '@effect/ui'
 import { Story } from '@effect/ui/testing'
 import { assert, describe, it } from '@effect/vitest'
 
-import { routeLeaveMilliseconds } from './config'
 import { AppRoute, homeRoute, postRoute, sectionRoute } from './route'
 
 import {
@@ -19,6 +18,7 @@ import {
   resetContentScroll,
   waitBeforeNavigation,
 } from '#ps/Site.App'
+import { routeLeaveMilliseconds } from '#ps/Site.Config'
 import { type Navigation } from '#ps/Site.View.Shell'
 
 const thoughtRoute = sectionRoute('thought')

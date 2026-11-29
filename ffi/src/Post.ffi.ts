@@ -4,8 +4,6 @@ import { PostSummary } from '#app/post.ts'
 
 export { allSections } from '#app/post.ts'
 
-export { siteName, socialDirectory } from '#app/config.ts'
-
 export const summarySchema: Schema.Codec<PostSummary, unknown> = PostSummary
 
 export const parseDate = (value: string): number => Date.parse(value)

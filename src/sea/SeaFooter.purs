@@ -15,7 +15,7 @@ import Effect.Class (liftEffect)
 import Effect.Ref as Ref
 import EffectTS (Eff, catchAll, never, optional, retry, spaced, tapError, timeoutOption)
 import EffectTS.Scope (Scoped, fiberRunner, scoped)
-import Site.Ffi.Config (reducedMotionQuery)
+import Site.Config (darkClassName, labInteractionHovered, labInteractionKey, reducedMotionQuery)
 import Site.Ffi.Browser (matchesMedia)
 import Site.Dom (acquireFrameLoop, attribute, listen, listenCapture, observeAttributes, observeIntersection, observeResize, toCanvas, waitForIdle)
 import Site.Ffi.Dom (Canvas, boundingSize, devicePixelRatio, documentElement, documentTarget, isDocumentVisible, now)
@@ -24,9 +24,8 @@ import Web.DOM.Element as Element
 import Web.Event.Event as Event
 import Web.DOM.Element (Element)
 import Site.HollowMark (waitForHollowSetup)
-import Site.Ffi.HollowMark (labInteractionHovered, labInteractionKey)
 import Site.Sea.Simulation (PointerKind(..), applyPointer, initialSeaState, isSameUniforms, renderLayout, seaFrame)
-import Site.Ffi.SeaFooter (GL, Renderer, SeaUnavailable, acquireSeaContext, acquireSeaRenderer, capturePointer, darkClassName, hasRootClass, isContextLost, parentElementImpl, pointerOf, setCanvasSize)
+import Site.Ffi.SeaFooter (GL, Renderer, SeaUnavailable, acquireSeaContext, acquireSeaRenderer, capturePointer, hasRootClass, isContextLost, parentElementImpl, pointerOf, setCanvasSize)
 
 seaStateAttribute :: String
 seaStateAttribute = "data-sea"

@@ -17,7 +17,7 @@ import Effect.Ref as Ref
 import EffectTS (Eff, callback, forever)
 import EffectTS.Option (Option, none, some)
 import EffectTS.Scope (Scoped, forkScoped)
-import Site.Ffi.Config (reducedMotionQuery)
+import Site.Config (reducedMotionQuery)
 import Site.Ffi.Browser (matchesMedia)
 import Site.Dom (waitForIdle)
 import Web.DOM.Element (Element)

@@ -8,10 +8,11 @@ import Prelude
 
 import Data.Array as Array
 import Data.Function.Uncurried (runFn2)
+import Site.Config (feedPath, siteDescription, siteName, siteUrl, sitemapPath)
 import Site.Markup (escapeMarkup)
 import Site.Post (firstPresent, newestSorted)
 import Site.Ffi.Post (Summary)
-import Site.Ffi.Feed (feedDate, feedPath, siteDescription, siteName, siteUrl, sitemapPath)
+import Site.Ffi.Feed (feedDate)
 import Site.Ffi.Route (postRoute)
 import Site.Route (canonicalFor, siteRoutes)
 

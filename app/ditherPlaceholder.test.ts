@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
 
-import { fallbackAttribute, readyAttribute } from '#ffi/dither/contract.ts'
+import { fallbackAttribute, readyAttribute } from '#ps/Site.Config'
 
 const styles = readFileSync(join(process.cwd(), 'app/styles.css'), 'utf8')
 

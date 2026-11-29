@@ -1,12 +1,3 @@
-export {
-  ditheredCanvasSelector,
-  ditheredSourceSelector,
-  fallbackAttribute,
-  initializedAttribute,
-  inkProperty,
-  readyAttribute,
-  reducedMotionQuery,
-} from '#ffi/dither/contract.ts'
 export { acquireDitherRenderer } from '#ffi/dither/webgl.ts'
 export {
   closeBitmap,

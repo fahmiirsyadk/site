@@ -10,7 +10,7 @@ import Data.Array as Array
 import Data.Number.Format as Number
 import Data.Void (Void)
 import EffectTS.TaggedUnion as Tagged
-import Site.Ffi.Config (emailAddress, githubAvatarUrl, githubDisplayName, githubLocation, githubProfileUrl, githubUsername)
+import Site.Config (emailAddress, githubAvatarUrl, githubDisplayName, githubLocation, githubProfileUrl, githubUsername)
 import Site.Dom (attachedStream)
 import Site.GitHub (Activity, Status)
 import EffectUI.Html (attr, attrs, children, class_, element, issueSilent, key, mountStream, node, on, onMount, text, (:=))

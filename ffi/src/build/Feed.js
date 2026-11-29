@@ -1,8 +1,1 @@
-export {
-  feedPath,
-  siteDescription,
-  siteName,
-  siteUrl,
-  sitemapPath,
-  feedDate,
-} from '#ffi/build/Feed.ffi.ts'
+export { feedDate } from '#ffi/build/Feed.ffi.ts'

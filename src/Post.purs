@@ -24,7 +24,8 @@ import Data.Maybe (Maybe(..), fromMaybe)
 import EffectTS.Option (Option, toMaybe)
 import EffectTS.Schema (Schema, int, struct, taggedUnion)
 import EffectTS.TaggedUnion (TaggedUnion, case_, on, tagged)
-import Site.Ffi.Post (parseDate, siteName, socialDirectory, sortedCopy, Summary)
+import Site.Config (siteName, socialDirectory)
+import Site.Ffi.Post (parseDate, sortedCopy, Summary)
 
 type PostReveal = TaggedUnion
   ( "Complete" :: {}

@@ -4,7 +4,6 @@ import { describe, expect, test } from 'vitest'
 import { Router } from '@effect/ui'
 import { HtmlServer } from '@effect/ui/html'
 
-import { siteDescription, siteUrl } from './config'
 import {
   AppRoute,
   homeRoute,
@@ -15,6 +14,7 @@ import {
 import { staticHeadMarkup } from './staticHead'
 
 import { app } from '#ps/Site.App'
+import { siteDescription, siteUrl } from '#ps/Site.Config'
 import { metaForRoute, pageHeadFor, pageHeadOf } from '#ps/Site.Head'
 
 const chaoticPendulum = postRoute('thought', 'chaotic-pendulum')

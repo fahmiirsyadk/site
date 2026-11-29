@@ -9,8 +9,8 @@ import {
   summaryJson,
 } from './post.ts'
 
-import { feedPath, sitemapPath } from '#app/config.ts'
 import type { Post } from '#app/post.ts'
+import { feedPath, sitemapPath } from '#ps/Site.Config'
 import { feedXml, robotsTxt, sitemapXml } from '#ps/Site.Feed'
 
 const INDEX_ID = 'virtual:post-index'

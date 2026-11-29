@@ -12,13 +12,15 @@ module Site.Meta
 import Prelude
 
 import Data.Function.Uncurried (runFn2)
+import Data.Int (toNumber)
 import Data.Maybe (Maybe(..))
 import Data.Unit (Unit)
 import EffectTS.Literal (Literal, literal, literalLabel)
 import EffectTS.Option (Option, none, some, toMaybe)
+import Site.Config (defaultSocialImage, githubDisplayName, githubProfileUrl, siteDescription, siteName, siteUrl, socialCardHeight, socialCardMime, socialCardWidth)
 import Site.Post (firstPresent, socialCardAlt, socialCardPath)
 import Site.Ffi.Post (Section, Summary)
-import Site.Ffi.Meta (BlogPosting, ImageLd, ImageObject, JsonLd, Person, WebSite, blogPostingLd, defaultSocialImage, githubDisplayName, githubProfileUrl, imageObjectLd, imageUrlLd, siteDescription, siteName, siteUrl, socialCardHeight, socialCardMime, socialCardWidth, webSiteLd)
+import Site.Ffi.Meta (BlogPosting, ImageLd, ImageObject, JsonLd, Person, WebSite, blogPostingLd, imageObjectLd, imageUrlLd, webSiteLd)
 
 type ImageDetails =
   { width :: Number
@@ -45,7 +47,7 @@ absoluteAsset path = siteUrl <> path
 
 cardDetails :: String -> Option ImageDetails
 cardDetails alt =
-  some { width: socialCardWidth, height: socialCardHeight, mime: socialCardMime, alt }
+  some { width: toNumber socialCardWidth, height: toNumber socialCardHeight, mime: socialCardMime, alt }
 
 websiteMeta :: String -> String -> Meta
 websiteMeta title description =

@@ -14,11 +14,12 @@ import Effect.Ref (Ref)
 import Effect.Ref as Ref
 import EffectTS (Eff, optional, runSync)
 import EffectTS.Scope (Closeable, Scoped, acquireRelease, addFinalizer, closeScope, forkScope, provideScope)
+import Site.Config (contentScrollSelector, ditheredImageSelector)
 import Site.Dom (querySelector)
 import Web.DOM.Element (Element)
 import Site.DitherRoot (DitheredRoot, acquireDitheredRoot)
 import Site.Ffi.DitherRoot (Renderer, acquireDitherRenderer)
-import Site.Ffi.DitherArticle (Entry, Observer, clearTimer, contentScrollSelector, ditheredImageSelector, newReachObserver, newSubtreeObserver, newVisibilityObserver, queryAllWithin, sameElement, setTimer)
+import Site.Ffi.DitherArticle (Entry, Observer, clearTimer, newReachObserver, newSubtreeObserver, newVisibilityObserver, queryAllWithin, sameElement, setTimer)
 
 type Mounted = { element :: Element, root :: DitheredRoot, scope :: Closeable }
 

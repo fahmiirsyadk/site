@@ -10,7 +10,7 @@ import { socialCards } from './plugins/socialCards.ts'
 import { staticFiles } from './plugins/staticFiles.ts'
 import { staticHead } from './plugins/staticHead.ts'
 
-import { siteUrl } from '#app/config.ts'
+import { siteUrl } from '#ps/Site.Config'
 
 const contentDirectory = fileURLToPath(new URL('./content', import.meta.url))
 const staticDirectory = fileURLToPath(new URL('./static', import.meta.url))

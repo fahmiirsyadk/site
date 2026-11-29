@@ -17,7 +17,7 @@ import Data.Void (Void)
 import EffectTS.Literal (Literal, literal)
 import EffectTS.TaggedUnion (TaggedUnion)
 import EffectTS.TaggedUnion as Tagged
-import Site.Ffi.Config (brandMark, contentScrollId, hollowMarkClass, labInteractionHovered, labInteractionIdle, labInteractionKey, pageViewId, routeMotionIdle, routeMotionKey, routeMotionLeaving, seaCanvasId, seaFooterId)
+import Site.Config (brandMark, contentScrollId, hollowMarkClass, labInteractionHovered, labInteractionIdle, labInteractionKey, pageViewId, routeMotionIdle, routeMotionKey, routeMotionLeaving, seaCanvasId, seaFooterId)
 import Site.Dom (attachedStream)
 import Site.HollowMark (attachHollowMark, hollowStateAttribute)
 import EffectUI.Html (attr, attrs, children, class_, element, id, issueSilent, mountStream, node, on, onMount, text, (:=))

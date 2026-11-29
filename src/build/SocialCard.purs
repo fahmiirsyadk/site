@@ -23,8 +23,8 @@ import Data.String.CodePoints as CodePoints
 import Data.String.Regex (Regex, match, regex, replace', split)
 import Data.String.Regex.Flags (global, noFlags, unicode)
 import Data.String.Regex.Unsafe (unsafeRegex)
+import Site.Config (siteName)
 import Site.Markup (escapeMarkup)
-import Site.Ffi.SocialCard (siteName)
 
 edgeFadeWidth :: Number
 edgeFadeWidth = 0.08

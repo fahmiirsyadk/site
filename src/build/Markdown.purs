@@ -21,8 +21,9 @@ import Data.String.CodeUnits as CodeUnits
 import Data.String.Regex (Regex, regex, replace, split)
 import Data.String.Regex.Flags (global, unicode)
 import Data.String.Regex.Unsafe (unsafeRegex)
+import Site.Config (contentScrollId, pageViewId, postOpeningSliceBlocks, postSliceBlocks, seaCanvasId, seaFooterId)
 import Site.Markup (escapeHtml)
-import Site.Ffi.Markdown (contentScrollId, normalizeLabel, pageViewId, postOpeningSliceBlocks, postSliceBlocks, seaCanvasId, seaFooterId)
+import Site.Ffi.Markdown (normalizeLabel)
 
 type BlockScan t = { closed :: Array (Array t), open :: Array t, depth :: Int }
 

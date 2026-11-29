@@ -1,23 +1,5 @@
 module Site.Ffi.Meta where
 
-foreign import defaultSocialImage :: String
-
-foreign import githubDisplayName :: String
-
-foreign import githubProfileUrl :: String
-
-foreign import siteDescription :: String
-
-foreign import siteName :: String
-
-foreign import siteUrl :: String
-
-foreign import socialCardHeight :: Number
-
-foreign import socialCardMime :: String
-
-foreign import socialCardWidth :: Number
-
 foreign import data JsonLd :: Type
 
 foreign import data ImageLd :: Type

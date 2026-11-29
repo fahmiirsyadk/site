@@ -1,4 +1,3 @@
-export { contentScrollSelector } from '#app/config.ts'
 export {
   closestImpl,
   containsTarget,

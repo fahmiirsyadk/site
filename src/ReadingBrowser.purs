@@ -16,14 +16,14 @@ import Effect.Ref as Ref
 import EffectTS (Eff, never)
 import EffectTS.Stream (Stream)
 import EffectTS.Stream as Stream
-import Site.Ffi.Config (reducedMotionQuery)
+import Site.Config (contentScrollSelector, reducedMotionQuery)
 import Site.Ffi.Browser (matchesMedia)
 import Site.Dom (acquireFrameLoop, listen, listenCapture, listenPassiveCapture, observeResize, querySelector, whenConnected)
 import Site.Ffi.Dom (documentTarget)
 import Web.DOM.Element as Element
 import Web.DOM.Element (Element)
 import Site.Reading (ReadingProgress, progressScrollTarget, readingProgressOf, scrollPercentage)
-import Site.Ffi.ReadingBrowser (closestImpl, containsTarget, contentScrollSelector, descendantImpl, measureGeometry, scrollElementTo, scrollRangeOf, scrollTopOf, targetContains, windowTarget)
+import Site.Ffi.ReadingBrowser (closestImpl, containsTarget, descendantImpl, measureGeometry, scrollElementTo, scrollRangeOf, scrollTopOf, targetContains, windowTarget)
 
 postProseSelector :: String
 postProseSelector = ".post-prose"

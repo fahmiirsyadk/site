@@ -1,7 +1,7 @@
 import { identifyFrames, runMagick } from './imageMagick.ts'
 import type { SocialAsset } from './socialAsset.ts'
 
-import { socialCardHeight, socialCardWidth } from '#ps/Site.Ffi.SocialCard'
+import { socialCardHeight, socialCardWidth } from '#ps/Site.Config'
 import {
   cardSvg,
   ditherAlpha,

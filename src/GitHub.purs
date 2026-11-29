@@ -20,7 +20,7 @@ import Data.Maybe (Maybe(..))
 import EffectTS.Option (Option, toMaybe)
 import EffectTS.Schema (Schema, array, number, struct)
 import EffectTS.TaggedUnion (TaggedUnion, tagged)
-import Site.Ffi.Config (githubUsername)
+import Site.Config (githubUsername)
 
 type Profile = { followers :: Number }
 

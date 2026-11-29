@@ -1,8 +1,4 @@
 export {
-  contentScrollSelector,
-  ditheredImageSelector,
-} from '#ffi/dither/contract.ts'
-export {
   clearTimer,
   newReachObserver,
   newSubtreeObserver,

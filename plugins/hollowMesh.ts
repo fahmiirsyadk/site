@@ -1,8 +1,8 @@
 import { Effect, Option } from 'effect'
 import type { Plugin } from 'vite'
 
-import { hollowMeshPath } from '#app/config.ts'
 import { packHollowMesh } from '#ffi/hollow/mesh.ts'
+import { hollowMeshPath } from '#ps/Site.Config'
 import { hollowVertices } from '#ps/Site.Hollow.Geometry'
 
 export const hollowMeshBytes = (): Uint8Array =>

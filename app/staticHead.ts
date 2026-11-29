@@ -5,7 +5,7 @@ import {
   prefersDarkQuery,
   siteName,
   themeStorageKey,
-} from './config.ts'
+} from '#ps/Site.Config'
 
 const antiFlashScript = [
   '(function(){',

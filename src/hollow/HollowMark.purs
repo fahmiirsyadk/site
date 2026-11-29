@@ -19,7 +19,7 @@ import Effect.Ref as Ref
 import EffectTS (Eff, callback, catchAll, never, optional, retry, spaced, tapError)
 import EffectTS.Option (toMaybe) as Opt
 import EffectTS.Scope (Scoped, acquireRelease, fiberRunner, scoped)
-import Site.Ffi.Config (reducedMotionQuery)
+import Site.Config (hollowMarkClass, hollowMeshPath, labInteractionHovered, labInteractionKey, reducedMotionQuery)
 import Site.Ffi.Browser (matchesMedia)
 import Site.Dom (acquireFrameLoop, attribute, listen, listenCapture, observeAttributes, observeIntersection, observeResize, querySelector, toCanvas, waitForIdle)
 import Site.Ffi.Dom (Canvas, Image, boundingSize, devicePixelRatio, documentTarget, isDocumentVisible, now, observeAttributesImpl)
@@ -30,7 +30,7 @@ import Web.Event.Event as Event
 import Web.DOM.Element (Element)
 import Site.Hollow.Simulation (applyPointer, hollowFrame, initialHollowState, isSameUniforms, rasterLayout)
 import Site.Sea.Simulation (PointerKind(..))
-import Site.Ffi.HollowMark (Bytes, GL, HollowUnavailable, Renderer, Vertices, acquireHollowContext, acquireHollowRenderer, capturePointer, clearImageSource, createImage, decodeHollowMesh, fetchBytes, hollowMarkClass, hollowMeshPath, isContextLost, isImageLoaded, labInteractionHovered, labInteractionKey, pointerOf, setCanvasSize)
+import Site.Ffi.HollowMark (Bytes, GL, HollowUnavailable, Renderer, Vertices, acquireHollowContext, acquireHollowRenderer, capturePointer, clearImageSource, createImage, decodeHollowMesh, fetchBytes, isContextLost, isImageLoaded, pointerOf, setCanvasSize)
 
 hollowStateAttribute :: String
 hollowStateAttribute = "data-hollow"

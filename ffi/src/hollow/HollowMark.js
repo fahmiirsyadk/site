@@ -1,10 +1,4 @@
 export {
-  hollowMarkClass,
-  hollowMeshPath,
-  labInteractionHovered,
-  labInteractionKey,
-} from '#app/config.ts'
-export {
   acquireHollowContext,
   acquireHollowRenderer,
 } from '#ffi/hollow/webgl.ts'

@@ -12,10 +12,6 @@ type Observer = { observe :: Element -> Effect Unit, unobserve :: Element -> Eff
 
 type SubtreeObserver = { observe :: Element -> Effect Unit, disconnect :: Effect Unit }
 
-foreign import ditheredImageSelector :: String
-
-foreign import contentScrollSelector :: String
-
 foreign import sameElement :: Element -> Element -> Boolean
 
 foreign import queryAllWithin :: String -> Element -> Effect (Array Element)

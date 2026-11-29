@@ -18,6 +18,7 @@ import Effect.Ref as Ref
 import EffectTS (Eff, optional, tryPromise, trySync)
 import EffectTS.Option as Opt
 import EffectTS.Scope (Scoped, acquireRelease, fiberRunner, scoped)
+import Site.Config (ditheredCanvasSelector, ditheredSourceSelector, fallbackAttribute, initializedAttribute, inkProperty, readyAttribute, reducedMotionQuery)
 import Site.Ffi.Browser (matchesMedia)
 import Site.Dither.Layout (coverCrop, ditherGrid, inkFromProperty, isSameGrid, revealProgress, shouldDrawFrame)
 import Site.Ffi.DitherRoot (DitherGrid, Ink)
@@ -26,7 +27,7 @@ import Site.Ffi.Dom (Image, boundingSize, devicePixelRatio, documentElement)
 import Web.HTML.HTMLImageElement as HTMLImageElement
 import Web.DOM.Element as Element
 import Web.DOM.Element (Element)
-import Site.Ffi.DitherRoot (Context2D, Renderer, Texture, closeBitmap, computedProperty, context2d, createBitmap, ditheredCanvasSelector, ditheredSourceSelector, fallbackAttribute, findCanvas, findImage, imageFailed, imageNaturalSize, imageReady, initializedAttribute, inkProperty, readyAttribute, reducedMotionQuery, removeAttribute)
+import Site.Ffi.DitherRoot (Context2D, Renderer, Texture, closeBitmap, computedProperty, context2d, createBitmap, findCanvas, findImage, imageFailed, imageNaturalSize, imageReady, removeAttribute)
 
 type DitheredRoot = { setVisible :: Boolean -> Effect Unit }
 

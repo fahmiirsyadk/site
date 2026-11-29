@@ -40,8 +40,6 @@ type Renderer =
   , draw :: RenderLayout -> SeaUniforms -> Effect Unit
   }
 
-foreign import darkClassName :: String
-
 foreign import acquireSeaContext :: forall e r. Canvas -> Eff ( "SeaUnavailable" :: SeaUnavailable | e ) (Scoped r) GL
 
 foreign import acquireSeaRenderer :: forall e r. GL -> Eff ( "SeaUnavailable" :: SeaUnavailable | e ) (Scoped r) Renderer

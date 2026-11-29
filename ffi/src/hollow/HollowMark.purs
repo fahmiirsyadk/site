@@ -36,14 +36,6 @@ type Renderer =
 
 type HollowUnavailable = { reason :: String }
 
-foreign import hollowMarkClass :: String
-
-foreign import hollowMeshPath :: String
-
-foreign import labInteractionKey :: String
-
-foreign import labInteractionHovered :: String
-
 foreign import acquireHollowContext :: forall e r. Canvas -> Eff ( "HollowUnavailable" :: HollowUnavailable | e ) (Scoped r) GL
 
 foreign import acquireHollowRenderer :: forall e r. GL -> Vertices -> Eff ( "HollowUnavailable" :: HollowUnavailable | e ) (Scoped r) Renderer

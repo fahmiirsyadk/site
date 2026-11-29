@@ -41,20 +41,6 @@ type Renderer =
 
 type DitherUnavailable = { reason :: String }
 
-foreign import ditheredCanvasSelector :: String
-
-foreign import ditheredSourceSelector :: String
-
-foreign import fallbackAttribute :: String
-
-foreign import initializedAttribute :: String
-
-foreign import inkProperty :: String
-
-foreign import readyAttribute :: String
-
-foreign import reducedMotionQuery :: String
-
 foreign import acquireDitherRenderer :: forall e r. Eff ( "DitherUnavailable" :: DitherUnavailable ) (Scoped r) Renderer
 
 foreign import removeAttribute :: String -> Element -> Effect Unit
