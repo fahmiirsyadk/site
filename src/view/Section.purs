@@ -6,8 +6,8 @@ import Prelude
 
 import Data.Array as Array
 import EffectTS.Literal (literalLabel)
-import Site.Html (children, class_, element, key, node, text)
-import Site.Ffi.Html (Builder, H)
+import EffectUI.Html (children, class_, element, key, node, text)
+import EffectUI.Html (Builder, H)
 import Site.Ffi.Post (Section, Summary)
 import Site.Ffi.Route (Route, postRoute)
 import Site.View.Link (internalLink)

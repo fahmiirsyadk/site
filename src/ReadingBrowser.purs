@@ -19,7 +19,8 @@ import EffectTS.Stream as Stream
 import Site.Ffi.Config (reducedMotionQuery)
 import Site.Ffi.Browser (matchesMedia)
 import Site.Dom (acquireFrameLoop, listen, listenCapture, listenPassiveCapture, observeResize, querySelector, whenConnected)
-import Site.Ffi.Dom (Element, documentTarget, elementNode, elementTarget)
+import Site.Ffi.Dom (documentTarget, elementNode, elementTarget)
+import Web.DOM.Element (Element)
 import Site.Reading (ReadingProgress, progressScrollTarget, readingProgressOf, scrollPercentage)
 import Site.Ffi.ReadingBrowser (closestImpl, containsTarget, contentScrollSelector, descendantImpl, measureGeometry, scrollElementTo, scrollRangeOf, scrollTopOf, targetContains, windowTarget)
 

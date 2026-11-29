@@ -22,7 +22,8 @@ import Site.Ffi.Browser (matchesMedia)
 import Site.Dither.Layout (coverCrop, ditherGrid, inkFromProperty, isSameGrid, revealProgress, shouldDrawFrame)
 import Site.Ffi.DitherRoot (DitherGrid, Ink)
 import Site.Dom (FrameLoop, acquireFrameLoop, attribute, listen, observeAttributes, observeResize)
-import Site.Ffi.Dom (Element, Image, boundingSize, devicePixelRatio, documentElement, imageTarget, setAttribute)
+import Site.Ffi.Dom (Image, boundingSize, devicePixelRatio, documentElement, imageTarget, setAttribute)
+import Web.DOM.Element (Element)
 import Site.Ffi.DitherRoot (Context2D, Renderer, Texture, closeBitmap, computedProperty, context2d, createBitmap, ditheredCanvasSelector, ditheredSourceSelector, fallbackAttribute, findCanvas, findImage, imageFailed, imageNaturalSize, imageReady, initializedAttribute, inkProperty, readyAttribute, reducedMotionQuery, removeAttribute)
 
 type DitheredRoot = { setVisible :: Boolean -> Effect Unit }

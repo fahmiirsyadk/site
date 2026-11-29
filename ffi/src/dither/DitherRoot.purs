@@ -6,7 +6,8 @@ import Data.Nullable (Nullable)
 import Effect (Effect)
 import EffectTS (Eff, Promise)
 import EffectTS.Scope (Scoped)
-import Site.Ffi.Dom (Canvas, Element, Image)
+import Site.Ffi.Dom (Canvas, Image)
+import Web.DOM.Element (Element)
 
 type Ink = { red :: Number, green :: Number, blue :: Number }
 

@@ -6,8 +6,8 @@ import Prelude
 
 import Data.Maybe (Maybe(..))
 import Site.Ffi.Config (internalLinkKey)
-import Site.Html (attr, element, onPointer)
-import Site.Ffi.Html (Builder, H, Pointer)
+import EffectUI.Html (attr, element, onPointer)
+import EffectUI.Html (Builder, H, Pointer)
 import Site.Ffi.Route (Route, routePath)
 
 isPlainClick :: Pointer -> Boolean

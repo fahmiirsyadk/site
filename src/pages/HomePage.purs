@@ -23,10 +23,10 @@ import Site.Component (emit, run, stay)
 import Site.Ffi.Browser (fetchJson)
 import Site.Ffi.Component (CommandDef, Component, Current, Next, component, issuePlain, plainCommand)
 import Site.Content (publishedPosts)
-import Site.Ffi.Html (Child, H)
+import EffectUI.Html (Child, H)
 import Site.Ffi.Route (Route, routeSchema)
 import Site.GitHub (Contributions, Profile, contributionsSchema, contributionsUrl, profileSchema, profileUrl, statusOf)
-import Site.Html (node)
+import EffectUI.Html (node)
 import Site.View.Home (homeView)
 
 type HomePageModel =

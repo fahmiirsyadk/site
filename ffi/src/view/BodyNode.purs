@@ -1,6 +1,6 @@
 module Site.Ffi.BodyNode where
 
-import Site.Ffi.Html (Attr)
+import EffectUI.Html (Attr)
 
 foreign import data BodyNode :: Type
 

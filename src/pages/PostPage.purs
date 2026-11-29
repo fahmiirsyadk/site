@@ -43,10 +43,10 @@ import Site.Ffi.Component (CommandDef, Component, Current, Next, Subscription, c
 import Site.Ffi.Config (postSliceMilliseconds)
 import Site.Content (neighboringPosts)
 import Site.Ffi.Content (findLoadedPost, loadPostPromise)
-import Site.Ffi.Html (Child, H)
+import EffectUI.Html (Child, H)
 import Site.Ffi.Post (Summary, summarySchema)
 import Site.Ffi.Route (Route, postRoute, routeSchema)
-import Site.Html (node)
+import EffectUI.Html (node)
 import Site.Post (CopyState, CopyStatus, PostReveal, copyStateSchema, isRevealPending, postRevealSchema, revealNextSlice)
 import Site.Reading (ProgressCommand, ReadingProgress, clampPercent, emptyReadingProgress, progressCommandSchema, readingProgressSchema)
 import Site.ReadingBrowser as ReadingBrowser

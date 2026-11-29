@@ -6,8 +6,8 @@ import Prelude
 
 import Data.Array as Array
 import Site.Ffi.BodyNode (BodyElement, BodyNode, matchBodyNode)
-import Site.Html (attrs, children, element, node, text)
-import Site.Ffi.Html (Child, H)
+import EffectUI.Html (attrs, children, element, node, text)
+import EffectUI.Html (Child, H)
 
 voidTags :: Array String
 voidTags = [ "br", "hr", "img" ]

@@ -4,10 +4,9 @@ import Prelude
 
 import Data.Nullable (Nullable)
 import Effect (Effect)
+import Web.DOM.Element (Element)
 
 foreign import data Node :: Type
-
-foreign import data Element :: Type
 
 foreign import data Canvas :: Type
 

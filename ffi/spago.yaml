@@ -3,7 +3,9 @@ package:
   dependencies:
     - effect
     - effect-ts
+    - effect-ts-ui
     - foreign
     - functions
     - nullable
     - prelude
+    - web-dom

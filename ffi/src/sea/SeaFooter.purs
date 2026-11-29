@@ -6,7 +6,8 @@ import Data.Nullable (Nullable)
 import Effect (Effect)
 import EffectTS (Eff)
 import EffectTS.Scope (Scoped)
-import Site.Ffi.Dom (Canvas, Element, Event)
+import Site.Ffi.Dom (Canvas, Event)
+import Web.DOM.Element (Element)
 
 type Point = { x :: Number, y :: Number }
 

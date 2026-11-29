@@ -4,6 +4,7 @@ package:
     - arrays
     - effect
     - effect-ts
+    - effect-ts-ui
     - foreign
     - functions
     - integers
@@ -19,6 +20,8 @@ workspace:
   packageSet:
     registry: 82.0.1
   extraPackages:
+    effect-ts-ui:
+      path: ../purescript-effect/ui
     effect-ts:
       git: https://github.com/fahmiirsyadk/purescript-effect.git
       ref: a94e41cb8f86e368cc0d4021f872cc34065f76fb

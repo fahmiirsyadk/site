@@ -20,7 +20,7 @@ import EffectTS.Scope (Scoped, forkScoped)
 import Site.Ffi.Config (reducedMotionQuery)
 import Site.Ffi.Browser (matchesMedia)
 import Site.Dom (waitForIdle)
-import Site.Ffi.Dom (Element)
+import Web.DOM.Element (Element)
 import Site.Scribble.Plan (scribbleCycleMilliseconds, scribbleEasing, scribbleKeyframes, scribbleVariantCount, scribblePathAt, selectScribble)
 import Site.Ffi.ScribbleWidget (Path, animatePath, findPathImpl, pathLengthOf, randomBelow, revealPath, setPathData)
 

@@ -8,6 +8,7 @@
             "arrays",
             "effect",
             "effect-ts",
+            "effect-ts-ui",
             "foreign",
             "functions",
             "integers",
@@ -31,10 +32,12 @@
           "dependencies": [
             "effect",
             "effect-ts",
+            "effect-ts-ui",
             "foreign",
             "functions",
             "nullable",
-            "prelude"
+            "prelude",
+            "web-dom"
           ]
         },
         "test": {
@@ -710,6 +713,9 @@
       "effect-ts": {
         "git": "https://github.com/fahmiirsyadk/purescript-effect.git",
         "ref": "a94e41cb8f86e368cc0d4021f872cc34065f76fb"
+      },
+      "effect-ts-ui": {
+        "path": "../purescript-effect/ui"
       }
     }
   },
@@ -778,6 +784,29 @@
         "prelude"
       ]
     },
+    "datetime": {
+      "type": "registry",
+      "version": "6.1.1",
+      "integrity": "sha256-lUN7Y1DaYEz8xsnX3vTNHiKPklC268LsW2SX6UoVxHE=",
+      "dependencies": [
+        "bifunctors",
+        "control",
+        "either",
+        "enums",
+        "foldable-traversable",
+        "functions",
+        "gen",
+        "integers",
+        "lists",
+        "maybe",
+        "newtype",
+        "numbers",
+        "ordered-collections",
+        "partial",
+        "prelude",
+        "tuples"
+      ]
+    },
     "distributive": {
       "type": "registry",
       "version": "6.0.1",
@@ -808,6 +837,16 @@
         "maybe",
         "nullable",
         "prelude"
+      ]
+    },
+    "effect-ts-ui": {
+      "type": "local",
+      "path": "../purescript-effect/ui",
+      "dependencies": [
+        "effect-ts",
+        "nullable",
+        "prelude",
+        "web-dom"
       ]
     },
     "either": {
@@ -1059,6 +1098,27 @@
         "prelude"
       ]
     },
+    "ordered-collections": {
+      "type": "registry",
+      "version": "3.3.0",
+      "integrity": "sha256-trasEWonNO3WyIiH/ZHBWbqMi7miz68KMavwSvyI+zk=",
+      "dependencies": [
+        "arrays",
+        "control",
+        "foldable-traversable",
+        "functions",
+        "gen",
+        "lists",
+        "maybe",
+        "newtype",
+        "partial",
+        "prelude",
+        "safe-coerce",
+        "tailrec",
+        "tuples",
+        "unfoldable"
+      ]
+    },
     "orders": {
       "type": "registry",
       "version": "6.0.1",
@@ -1217,6 +1277,38 @@
       "version": "6.0.1",
       "integrity": "sha256-EWQVn1FKBk8WggRQhs+5oYkj5r9BNmb2j1gDITxhH6o=",
       "dependencies": []
+    },
+    "web-dom": {
+      "type": "registry",
+      "version": "6.0.0",
+      "integrity": "sha256-rVeqkxChkjqisDvOujy9BMEgGqJkwX3t6g21bXfiG5o=",
+      "dependencies": [
+        "effect",
+        "enums",
+        "maybe",
+        "newtype",
+        "nullable",
+        "prelude",
+        "unsafe-coerce",
+        "web-events"
+      ]
+    },
+    "web-events": {
+      "type": "registry",
+      "version": "4.0.0",
+      "integrity": "sha256-wZNeldG0OU+8qGycUJ9e6vxf1/GC4Ep4OlRMhvjs9LA=",
+      "dependencies": [
+        "datetime",
+        "effect",
+        "enums",
+        "foreign",
+        "functions",
+        "maybe",
+        "newtype",
+        "nullable",
+        "prelude",
+        "unsafe-coerce"
+      ]
     }
   }
 }

@@ -10,8 +10,8 @@ module Site.View.Icons
 
 import Prelude
 
-import Site.Html (attrs, children, element, node, (:=))
-import Site.Ffi.Html (Attr, Builder, H)
+import EffectUI.Html (attrs, children, element, node, (:=))
+import EffectUI.Html (Attr, Builder, H)
 
 svg :: forall m. H m -> Array Attr -> Array (Builder m) -> Builder m
 svg h entries shapes = element "svg" h # attrs entries # children (map node shapes)

@@ -28,7 +28,8 @@ import EffectTS (Eff, callback)
 import EffectTS.Scope (Scoped, acquireRelease)
 import EffectTS.Stream (Stream)
 import EffectTS.Stream as Stream
-import Site.Ffi.Dom (Canvas, Element, Event, Node, Target, addListener, attributeImpl, cancelFrame, elementNode, isConnected, observeAttributesImpl, observeIntersectionImpl, observeResizeImpl, querySelectorImpl, requestFrame, requestIdle, toCanvasImpl)
+import Site.Ffi.Dom (Canvas, Event, Node, Target, addListener, attributeImpl, cancelFrame, elementNode, isConnected, observeAttributesImpl, observeIntersectionImpl, observeResizeImpl, querySelectorImpl, requestFrame, requestIdle, toCanvasImpl)
+import Web.DOM.Element (Element)
 
 type FrameLoop = { invalidate :: Effect Unit, setVisible :: Boolean -> Effect Unit }
 

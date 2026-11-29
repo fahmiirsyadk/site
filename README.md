@@ -55,8 +55,9 @@ The repository is organised in three trees.
 - **Views.** `Site.View.*` draws every page: the shell, the home, section and
   post pages, the reading rail and the post body. A view is generic in its
   message type and receives the message constructors as a record from the
-  component that draws it. `Site.Html`
-  composes the Effect UI element builders, events and mounts.
+  component that draws it. `EffectUI.Html`, from the `effect-ts-ui` package
+  of purescript-effect, composes the Effect UI element builders, events and
+  mounts.
 - **Runtime.** `Site.HollowMark`, `Site.SeaFooter`, `Site.DitherRoot`,
   `Site.DitherArticle`, `Site.ReadingBrowser` and `Site.ScribbleWidget` run
   the interactive widgets as scoped Effects over `Site.Dom`.

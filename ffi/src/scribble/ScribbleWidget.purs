@@ -4,7 +4,7 @@ import Prelude
 
 import Data.Nullable (Nullable)
 import Effect (Effect)
-import Site.Ffi.Dom (Element)
+import Web.DOM.Element (Element)
 
 type ScribbleKeyframe = { strokeDashoffset :: String, offset :: Number }
 

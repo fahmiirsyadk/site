@@ -5,7 +5,7 @@ import EffectTS (Eff)
 import EffectTS.Schema (Schema)
 import EffectTS.Stream (Stream)
 import Site.Ffi.Head (HeadEntry)
-import Site.Ffi.Html (Child, H)
+import EffectUI.Html (Child, H)
 
 foreign import data Component :: Type -> Type -> Type -> Type -> Type
 
