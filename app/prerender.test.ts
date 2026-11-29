@@ -1,11 +1,11 @@
 import { Option } from 'effect'
 import { describe, expect, test } from 'vitest'
 
-import { allSections } from './post'
 import { pageStatus, prerenderPaths, prerenderRoutes } from './prerender'
 import { AppRoute, postRoute, routePath } from './route'
 
 import { findPost, publishedPosts } from '#ps/Site.Content'
+import { allSections } from '#ps/Site.Post'
 
 describe('prerendered paths', () => {
   test('cover the home page, every section, and every published post', () => {

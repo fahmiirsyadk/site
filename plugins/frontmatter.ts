@@ -1,7 +1,7 @@
 import { Schema } from 'effect'
 import { parse } from 'yaml'
 
-import { Section } from '#app/post.ts'
+import { sectionSchema } from '#ps/Site.Post'
 import { splitSource } from '#ps/Site.PostSource'
 
 const Slug = Schema.String.check(Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/))
@@ -16,7 +16,7 @@ export const Frontmatter = Schema.Struct({
   title: Schema.String.check(Schema.isNonEmpty()),
   date: IsoDateTime,
   slug: Schema.optionalKey(Slug),
-  section: Section,
+  section: sectionSchema,
   status: Schema.Literals(['published', 'draft']),
   tags: Schema.optionalKey(Schema.Array(Schema.String)),
   excerpt: Schema.optionalKey(Schema.String),

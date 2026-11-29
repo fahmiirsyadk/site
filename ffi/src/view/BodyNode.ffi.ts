@@ -1,4 +1,11 @@
-import { type BodyNode } from '#app/postBody.ts'
+import { type Schema } from 'effect'
+
+import { type BodyNode, BodySlice } from '#app/postBody.ts'
+
+export const bodySliceSchema: Schema.Codec<
+  ReadonlyArray<BodyNode>,
+  unknown
+> = BodySlice
 
 type Attr = { readonly name: string; readonly value: string }
 

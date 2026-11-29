@@ -8,7 +8,8 @@ import {
 import { htmlToSlice } from './htmlTree.ts'
 import { renderMarkdown } from './markdown.ts'
 
-import { Post, PostSummary } from '#app/post.ts'
+import { type Post } from '#ps/Site.Ffi.Post'
+import { postSchema, summarySchema } from '#ps/Site.Post'
 import { dateLabel, slugFromPath } from '#ps/Site.PostSource'
 
 export type CompiledPost = Readonly<{
@@ -40,7 +41,7 @@ export const compilePost = (path: string, source: string): CompiledPost => {
 }
 
 export const postModuleSource = (post: Post): string =>
-  `export const post = ${JSON.stringify(Schema.encodeSync(Post)(post))}\n`
+  `export const post = ${JSON.stringify(Schema.encodeSync(postSchema)(post))}\n`
 
 export const summaryJson = (post: Post): unknown =>
-  Schema.encodeSync(PostSummary)(post)
+  Schema.encodeSync(summarySchema)(post)

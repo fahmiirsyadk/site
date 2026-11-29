@@ -12,7 +12,8 @@ import Data.Maybe (Maybe(..))
 import EffectTS.Schema (equivalence)
 import EffectTS.TaggedUnion (case_, on)
 import Site.Config (siteUrl)
-import Site.Ffi.Post (Section, Summary, allSections)
+import Site.Ffi.Post (Section, Summary)
+import Site.Post (allSections)
 import Site.Ffi.Route (Route, homeRoute, postRoute, routeCase, routePath, routeSchema, sectionRoute)
 
 activeSection :: Route -> Maybe Section

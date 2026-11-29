@@ -2,6 +2,11 @@ module Site.Post
   ( PostReveal
   , CopyStatus
   , CopyState
+  , sectionSchema
+  , allSections
+  , tocEntrySchema
+  , summarySchema
+  , postSchema
   , postRevealSchema
   , copyStateSchema
   , socialCardPath
@@ -22,10 +27,54 @@ import Data.Array as Array
 import Data.Function.Uncurried (Fn2, mkFn2, runFn2)
 import Data.Maybe (Maybe(..), fromMaybe)
 import EffectTS.Option (Option, toMaybe)
-import EffectTS.Schema (Schema, int, struct, taggedUnion)
+import EffectTS.Literal (literal)
+import EffectTS.Schema (Schema, array, int, literals, optionFromNullOr, string, struct, taggedUnion)
 import EffectTS.TaggedUnion (TaggedUnion, case_, on, tagged)
 import Site.Config (siteName, socialDirectory)
-import Site.Ffi.Post (parseDate, sortedCopy, Summary)
+import Site.Ffi.BodyNode (bodySliceSchema)
+import Site.Ffi.Post (Post, Section, Summary, TocEntry, parseDate, sortedCopy)
+
+sectionSchema :: Schema Section
+sectionSchema = literals @( thought :: Unit, lab :: Unit )
+
+allSections :: Array Section
+allSections = [ literal @"thought", literal @"lab" ]
+
+tocEntrySchema :: Schema TocEntry
+tocEntrySchema = struct { id: string, label: string, level: int }
+
+summarySchema :: Schema Summary
+summarySchema = struct
+  { slug: string
+  , title: string
+  , section: sectionSchema
+  , date: string
+  , dateLabel: string
+  , tags: array string
+  , excerpt: optionFromNullOr string
+  , banner: optionFromNullOr string
+  , ogTitle: optionFromNullOr string
+  , ogDescription: optionFromNullOr string
+  , ogImage: optionFromNullOr string
+  , toc: array tocEntrySchema
+  }
+
+postSchema :: Schema Post
+postSchema = struct
+  { slug: string
+  , title: string
+  , section: sectionSchema
+  , date: string
+  , dateLabel: string
+  , tags: array string
+  , excerpt: optionFromNullOr string
+  , banner: optionFromNullOr string
+  , ogTitle: optionFromNullOr string
+  , ogDescription: optionFromNullOr string
+  , ogImage: optionFromNullOr string
+  , toc: array tocEntrySchema
+  , slices: array bodySliceSchema
+  }
 
 type PostReveal = TaggedUnion
   ( "Complete" :: {}

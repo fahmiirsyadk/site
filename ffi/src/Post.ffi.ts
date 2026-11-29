@@ -1,11 +1,3 @@
-import { type Schema } from 'effect'
-
-import { PostSummary } from '#app/post.ts'
-
-export { allSections } from '#app/post.ts'
-
-export const summarySchema: Schema.Codec<PostSummary, unknown> = PostSummary
-
 export const parseDate = (value: string): number => Date.parse(value)
 
 export const sortedCopy = <A>(

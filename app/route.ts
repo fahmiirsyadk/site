@@ -2,13 +2,14 @@ import { Schema } from 'effect'
 
 import { Route } from '@effect/ui'
 
-import { Section } from './post.ts'
+import { type Section } from '#ps/Site.Ffi.Post'
+import { sectionSchema } from '#ps/Site.Post'
 
 export const AppRoute = Route.union({
   Home: Route.make('/'),
-  Section: Route.make('/:section', { params: { section: Section } }),
+  Section: Route.make('/:section', { params: { section: sectionSchema } }),
   Post: Route.make('/:section/:slug', {
-    params: { section: Section, slug: Schema.String },
+    params: { section: sectionSchema, slug: Schema.String },
   }),
   NotFound: Route.make('/*'),
 })

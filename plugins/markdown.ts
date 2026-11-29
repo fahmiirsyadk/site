@@ -2,7 +2,7 @@ import hljs from 'highlight.js'
 import MarkdownIt from 'markdown-it'
 import footnote from 'markdown-it-footnote'
 
-import { type TocEntry } from '#app/post.ts'
+import { type TocEntry } from '#ps/Site.Ffi.Post'
 import {
   headingIdLevel,
   headingIds,

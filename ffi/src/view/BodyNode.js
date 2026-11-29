@@ -1,1 +1,1 @@
-export { matchBodyNode } from '#ffi/view/BodyNode.ffi.ts'
+export { bodySliceSchema, matchBodyNode } from '#ffi/view/BodyNode.ffi.ts'

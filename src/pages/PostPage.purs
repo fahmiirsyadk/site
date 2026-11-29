@@ -44,10 +44,10 @@ import EffectUI.Component (CommandDef, Component, Current, Next, Subscription, c
 import Site.Content (neighboringPosts)
 import Site.Ffi.Content (findLoadedPost, loadPostPromise)
 import EffectUI.Html (Child, H)
-import Site.Ffi.Post (Summary, summarySchema)
+import Site.Ffi.Post (Summary)
 import Site.Ffi.Route (Route, postRoute, routeSchema)
 import EffectUI.Html (node)
-import Site.Post (CopyState, CopyStatus, PostReveal, copyStateSchema, isRevealPending, postRevealSchema, revealNextSlice)
+import Site.Post (CopyState, CopyStatus, PostReveal, copyStateSchema, isRevealPending, postRevealSchema, revealNextSlice, summarySchema)
 import Site.Reading (ProgressCommand, ReadingProgress, clampPercent, emptyReadingProgress, progressCommandSchema, readingProgressSchema)
 import Site.ReadingBrowser as ReadingBrowser
 import Site.Route (canonicalFor)

@@ -1,9 +1,8 @@
 import { Option } from 'effect'
 import { describe, expect, test } from 'vitest'
 
-import { type PostSummary } from './post'
-
 import { feedXml, robotsTxt, sitemapXml } from '#ps/Site.Feed'
+import { type Summary as PostSummary } from '#ps/Site.Ffi.Post'
 
 const post = (fields: Partial<PostSummary>): PostSummary => ({
   slug: 'a-post',

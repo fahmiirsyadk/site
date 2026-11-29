@@ -2,8 +2,8 @@ import { type Schema } from 'effect'
 
 import { Command, type Component, Router, type Subscription } from '@effect/ui'
 
-import { type Section } from '#app/post.ts'
 import { AppRoute, postRoute as appPostRoute } from '#app/route.ts'
+import { type Section } from '#ps/Site.Ffi.Post'
 
 export { homeRoute, routePath, sectionRoute } from '#app/route.ts'
 
