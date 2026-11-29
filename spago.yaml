@@ -26,8 +26,8 @@ workspace:
   extraPackages:
     effect-ts-ui:
       git: https://github.com/fahmiirsyadk/purescript-effect.git
-      ref: 56e01c6d2c0d2084b64491f0dd7d5361fc7a53bb
+      ref: a86dd45756c8edd1ae87dc55b57c6cc3ccdf1e26
       subdir: ui
     effect-ts:
       git: https://github.com/fahmiirsyadk/purescript-effect.git
-      ref: 56e01c6d2c0d2084b64491f0dd7d5361fc7a53bb
+      ref: a86dd45756c8edd1ae87dc55b57c6cc3ccdf1e26

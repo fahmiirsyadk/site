@@ -13,8 +13,7 @@ import Site.Markup (escapeMarkup)
 import Site.Post (firstPresent, newestSorted)
 import Site.Ffi.Post (Summary)
 import Site.Ffi.Feed (feedDate)
-import Site.Ffi.Route (postRoute)
-import Site.Route (canonicalFor, siteRoutes)
+import Site.Route (canonicalFor, postRoute, siteRoutes)
 
 xmlDeclaration :: String
 xmlDeclaration = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"

@@ -45,12 +45,11 @@ import Site.Content (neighboringPosts)
 import Site.Ffi.Content (findLoadedPost, loadPostPromise)
 import EffectUI.Html (Child, H)
 import Site.Ffi.Post (Summary)
-import Site.Ffi.Route (Route, postRoute, routeSchema)
+import Site.Route (Route, canonicalFor, postRoute, routeSchema)
 import EffectUI.Html (node)
 import Site.Post (CopyState, CopyStatus, PostReveal, copyStateSchema, isRevealPending, postRevealSchema, revealNextSlice, summarySchema)
 import Site.Reading (ProgressCommand, ReadingProgress, clampPercent, emptyReadingProgress, progressCommandSchema, readingProgressSchema)
 import Site.ReadingBrowser as ReadingBrowser
-import Site.Route (canonicalFor)
 import Site.View.Post (postView)
 
 type PostPageProps = { summary :: Summary, initialReveal :: Boolean }

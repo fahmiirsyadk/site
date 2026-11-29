@@ -8,7 +8,7 @@ import Data.Maybe (Maybe(..))
 import EffectUI.Html (attr, element, onPointer)
 import EffectUI.Html (Builder, H, Pointer)
 import Site.Config (internalLinkKey)
-import Site.Ffi.Route (Route, routePath)
+import Site.Route (Route, routePath)
 
 isPlainClick :: Pointer -> Boolean
 isPlainClick click = click.button == 0 && not click.shift && not click.ctrl && not click.alt && not click.meta

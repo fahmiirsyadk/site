@@ -33,12 +33,11 @@ import Site.Ffi.Browser (matchesMedia, scrollToTop, toggleRootClass)
 import EffectUI.Component (CommandDef, Component, Current, Next, command, component, issue, issuePlain, keyedChild, child, plainCommand, silent)
 import Site.Content (findPost, postsInSection)
 import EffectUI.Html (Child, H)
-import Site.Ffi.Route (Route, pushRoute, routeCase, routePath, routeSchema, routeSubscription)
+import Site.Route (Route, isSameRoute, notFoundPathOf, pushRoute, routePath, routeSchema, routeSubscription)
 import Site.Head (headEntries)
 import Site.HomePage (homePage)
 import EffectUI.Html (node)
 import Site.PostPage (postPage)
-import Site.Route (isSameRoute, notFoundPathOf)
 import Site.Theme (Theme, themeOf, themeSchema, toggleTheme)
 import Site.View.Section (sectionView)
 import Site.View.Shell (LabLink, Navigation, notFoundBody, standardBody)
@@ -213,10 +212,10 @@ view :: H AppMessage -> Here -> Child AppMessage
 view h { model } =
   ( case_
       # on @"Home" (\_ -> body (child homePage h forwarded))
-      # on @"Section" (\{ section } -> body (node (sectionView h requested section (postsInSection section))))
-      # on @"Post" (\{ section, slug } -> post (Option.toMaybe (findPost section slug)))
+      # on @"Section" (\{ params: { section } } -> body (node (sectionView h requested section (postsInSection section))))
+      # on @"Post" (\{ params: { section, slug } } -> post (Option.toMaybe (findPost section slug)))
       # on @"NotFound" (\_ -> notFound)
-  ) (routeCase model.route)
+  ) model.route
   where
   shell =
     { route: model.route

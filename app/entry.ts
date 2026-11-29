@@ -3,22 +3,12 @@ import { Effect, Layer, Option } from 'effect'
 import { Router } from '@effect/ui'
 import { BrowserRouter, HtmlHydrate } from '@effect/ui/html'
 
-import { AppRoute } from './route'
-
 import { loadPost, prefetchPosts } from '#ffi/Content.ffi.ts'
 import { app } from '#ps/Site.App'
-import { findPost, publishedPosts } from '#ps/Site.Content'
+import { postAtPath, publishedPosts } from '#ps/Site.Content'
+import { appRoutes } from '#ps/Site.Route'
 
-const bootPost = AppRoute.parse(window.location.pathname).pipe(
-  Option.flatMap(route =>
-    AppRoute.match(route, {
-      Home: () => Option.none(),
-      Section: () => Option.none(),
-      Post: ({ params }) => findPost(params.section)(params.slug),
-      NotFound: () => Option.none(),
-    }),
-  ),
-)
+const bootPost = postAtPath(window.location.pathname)
 if (Option.isSome(bootPost)) {
   await loadPost(bootPost.value.slug)
 }
@@ -31,10 +21,10 @@ if (root === null || state === undefined || state === null) {
 
 const Main = HtmlHydrate.hydrate(
   app,
-  Router.props(AppRoute),
+  Router.props(appRoutes),
   root,
   JSON.parse(state),
-).pipe(Layer.provide(BrowserRouter.layer({ routes: AppRoute })))
+).pipe(Layer.provide(BrowserRouter.layer({ routes: appRoutes })))
 
 Layer.launch(Main).pipe(Effect.runFork)
 

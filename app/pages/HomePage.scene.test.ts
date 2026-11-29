@@ -4,13 +4,12 @@ import { HtmlLocator, HtmlScene } from '@effect/ui/html/testing'
 import { Locator } from '@effect/ui/testing'
 import { describe, it } from '@effect/vitest'
 
-import { postRoute } from '../route'
-
 import {
   homePage,
   loadGitHubContributions,
   loadGitHubProfile,
 } from '#ps/Site.HomePage'
+import { postRoute } from '#ps/Site.Route'
 import { randomScribble } from '#ps/Site.View.Home'
 
 const gitHubLink = HtmlLocator.role('link', { name: 'GitHub' })
@@ -54,7 +53,7 @@ describe('home page', () => {
       const s = yield* shown()
       s.click(HtmlLocator.role('link', { name: /Chaotic pendulum/ })).emitted({
         _tag: 'RequestedNavigation',
-        route: postRoute('thought', 'chaotic-pendulum'),
+        route: postRoute('thought')('chaotic-pendulum'),
       })
     }),
   )

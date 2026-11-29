@@ -8,8 +8,6 @@ import { Router } from '@effect/ui'
 import { Story } from '@effect/ui/testing'
 import { assert, describe, it } from '@effect/vitest'
 
-import { AppRoute, homeRoute, postRoute, sectionRoute } from './route'
-
 import {
   type AppMessage,
   app,
@@ -19,13 +17,20 @@ import {
   waitBeforeNavigation,
 } from '#ps/Site.App'
 import { routeLeaveMilliseconds } from '#ps/Site.Config'
+import {
+  type Route,
+  appRoutes,
+  homeRoute,
+  postRoute,
+  sectionRoute,
+} from '#ps/Site.Route'
 import { type Navigation } from '#ps/Site.View.Shell'
 
 const thoughtRoute = sectionRoute('thought')
 const labRoute = sectionRoute('lab')
-const postOnThought = postRoute('thought', 'chaotic-pendulum')
+const postOnThought = postRoute('thought')('chaotic-pendulum')
 
-const booted = (route: AppRoute = homeRoute) =>
+const booted = (route: Route = homeRoute) =>
   Effect.map(Story.make(app, { route }), s =>
     s
       .expectExact(bootTheme)
@@ -38,7 +43,7 @@ const routeKey = (s: { readonly subscriptions: ReadonlyArray<string> }) => {
   return key ?? ''
 }
 
-const leavingFor = (route: AppRoute, revision: number): Navigation => ({
+const leavingFor = (route: Route, revision: number): Navigation => ({
   _tag: 'Leaving',
   route,
   revision,
@@ -84,7 +89,7 @@ describe('leaving a page', () => {
             route: thoughtRoute,
             revision: 1,
           })
-          .expectExact(Router.push(AppRoute, thoughtRoute))
+          .expectExact(Router.push(appRoutes, thoughtRoute))
           .resolve(Router.Push, 'navigated')
           .subscription(routeKey(s), {
             _tag: 'ChangedRoute',
@@ -129,7 +134,7 @@ describe('leaving a page', () => {
           route: labRoute,
           revision: 2,
         })
-          .expectExact(Router.push(AppRoute, labRoute))
+          .expectExact(Router.push(appRoutes, labRoute))
           .resolve(Router.Push, 'navigated')
       }),
   )
@@ -166,7 +171,7 @@ describe('leaving a page', () => {
 
         s.expectExact(
           waitBeforeNavigation,
-          Router.push(AppRoute, homeRoute),
+          Router.push(appRoutes, homeRoute),
           resetContentScroll,
         )
           .resolve(Router.Push, 'navigated')

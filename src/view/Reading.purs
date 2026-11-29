@@ -16,7 +16,7 @@ import EffectUI.Html (attr, attrs, children, class_, element, node, on, onKey, s
 import EffectUI.Html (Builder, H)
 import Site.Ffi.Post (Section)
 import Site.Reading (HeadingPosition, ProgressCommand, ReadingProgress, progressCommandOf)
-import Site.Ffi.Route (Route, sectionRoute)
+import Site.Route (Route, sectionRoute)
 import Site.View.Icons (chainLinkIcon, checkIcon, homeArrowIcon)
 import Site.View.Link (internalLink)
 

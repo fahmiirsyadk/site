@@ -4,13 +4,12 @@ import { afterEach, vi } from 'vitest'
 import { Story } from '@effect/ui/testing'
 import { assert, describe, it } from '@effect/vitest'
 
-import { sectionRoute } from '../route'
-
 import {
   homePage,
   loadGitHubContributions,
   loadGitHubProfile,
 } from '#ps/Site.HomePage'
+import { sectionRoute } from '#ps/Site.Route'
 
 const profile = { followers: 7 }
 const contributions = { total: { lastYear: 3 }, contributions: [] }

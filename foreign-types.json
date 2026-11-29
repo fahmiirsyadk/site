@@ -13,7 +13,6 @@
   "Site.Ffi.DitherRoot.Bitmap": "ImageBitmap",
   "Site.Ffi.DitherRoot.Context2D": "CanvasRenderingContext2D",
   "EffectUI.Html.MountDef": "import(\"@effect/ui\").Mount.Factory<{}, T0, any, never>",
-  "Site.Ffi.Route.Route": "import(\"#app/route.ts\").AppRoute",
   "EffectUI.Component.Component": "import(\"@effect/ui\").Component.Component<string, T0, T1, T2, T3, import(\"@effect/ui\").Router.Push | import(\"@effect/ui\").Router.Router, import(\"@effect/ui/html\").Html.Elements>",
   "EffectUI.Component.Command": "import(\"@effect/ui\").Command.Command<T0 | import(\"@effect/ui\").Component.Noop, import(\"@effect/ui\").Router.Push | import(\"@effect/ui\").Router.Router>",
   "EffectUI.Component.CommandDef": "import(\"@effect/ui\").Command.Factory<T0, T1>",
@@ -23,5 +22,7 @@
   "Web.HTML.HTMLCanvasElement.HTMLCanvasElement": "HTMLCanvasElement",
   "Web.HTML.HTMLImageElement.HTMLImageElement": "HTMLImageElement",
   "Web.Event.Internal.Types.EventTarget": "EventTarget",
-  "Web.Event.Internal.Types.Event": "Event"
+  "Web.Event.Internal.Types.Event": "Event",
+  "EffectUI.Route.RouteDef": "import(\"@effect/ui\").Route.Any",
+  "EffectUI.Route.Routes": "import(\"@effect/ui\").Router.Routes & { readonly Type: T0 } & import(\"effect\").Schema.Codec<T0, unknown>"
 }

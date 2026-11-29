@@ -23,9 +23,8 @@ import Site.Content (findPost)
 import EffectUI.Head (HeadEntry, canonicalLink, lang, namedMeta, propertyMeta, title)
 import Site.Ffi.Head (jsonLd)
 import Site.Ffi.Meta (JsonLd)
-import Site.Ffi.Route (Route, routeCase)
+import Site.Route (Route, canonicalFor)
 import Site.Meta (Meta, homeMeta, jsonLdOf, notFoundMeta, postMeta, sectionMeta)
-import Site.Route (canonicalFor)
 
 type MetaAttribute = Literal ( name :: Unit, property :: Unit )
 
@@ -76,14 +75,12 @@ presentMetaTags meta =
 type PageHead = { meta :: Array MetaTag, structuredData :: JsonLd }
 
 metaForRoute :: Route -> Meta
-metaForRoute route = metaOf (routeCase route)
-  where
-  metaOf =
-    case_
-      # on @"Home" (\_ -> homeMeta)
-      # on @"Section" (\{ section } -> sectionMeta section)
-      # on @"Post" (\{ section, slug } -> maybe notFoundMeta postMeta (toMaybe (findPost section slug)))
-      # on @"NotFound" (\_ -> notFoundMeta)
+metaForRoute =
+  case_
+    # on @"Home" (\_ -> homeMeta)
+    # on @"Section" (\{ params: { section } } -> sectionMeta section)
+    # on @"Post" (\{ params: { section, slug } } -> maybe notFoundMeta postMeta (toMaybe (findPost section slug)))
+    # on @"NotFound" (\_ -> notFoundMeta)
 
 pageHeadFor :: Route -> Meta -> PageHead
 pageHeadFor route meta =

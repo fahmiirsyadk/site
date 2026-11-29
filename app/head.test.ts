@@ -4,32 +4,34 @@ import { describe, expect, test } from 'vitest'
 import { Router } from '@effect/ui'
 import { HtmlServer } from '@effect/ui/html'
 
-import {
-  AppRoute,
-  homeRoute,
-  postRoute,
-  routePath,
-  sectionRoute,
-} from './route'
 import { staticHeadMarkup } from './staticHead'
 
 import { app } from '#ps/Site.App'
 import { siteDescription, siteUrl } from '#ps/Site.Config'
 import { metaForRoute, pageHeadFor, pageHeadOf } from '#ps/Site.Head'
+import {
+  type Route,
+  appRoutes,
+  homeRoute,
+  parseRoute,
+  postRoute,
+  routePath,
+  sectionRoute,
+} from '#ps/Site.Route'
 
-const chaoticPendulum = postRoute('thought', 'chaotic-pendulum')
+const chaoticPendulum = postRoute('thought')('chaotic-pendulum')
 
-const structuredDataOf = (route: AppRoute): unknown =>
+const structuredDataOf = (route: Route): unknown =>
   pageHeadOf(route).structuredData
 
-const renderedHead = (route: AppRoute): Promise<string> =>
-  HtmlServer.renderToHtml(app, Router.props(AppRoute)).pipe(
+const renderedHead = (route: Route): Promise<string> =>
+  HtmlServer.renderToHtml(app, Router.props(appRoutes)).pipe(
     Effect.map(rendered => rendered.head),
-    Effect.provide(Router.memory({ routes: AppRoute, url: routePath(route) })),
+    Effect.provide(Router.memory({ routes: appRoutes, url: routePath(route) })),
     Effect.runPromise,
   )
 
-const contentOf = (route: AppRoute, key: string): string | undefined =>
+const contentOf = (route: Route, key: string): string | undefined =>
   pageHeadOf(route).meta.find(tag => tag.key === key)?.content
 
 describe('post head', () => {
@@ -46,7 +48,7 @@ describe('post head', () => {
   })
 
   test('gives a post without an ogImage the card at its section and slug, described', () => {
-    const route = postRoute('thought', 'should-we-rely-on-llm')
+    const route = postRoute('thought')('should-we-rely-on-llm')
     const card = `${siteUrl}/assets/social/thought/should-we-rely-on-llm.png`
 
     expect(contentOf(route, 'og:image')).toBe(card)
@@ -64,7 +66,7 @@ describe('post head', () => {
   })
 
   test('writes the structured data image as an ImageObject describing the card', () => {
-    const route = postRoute('thought', 'should-we-rely-on-llm')
+    const route = postRoute('thought')('should-we-rely-on-llm')
     const card = `${siteUrl}/assets/social/thought/should-we-rely-on-llm.png`
 
     expect(structuredDataOf(route)).toMatchObject({
@@ -165,7 +167,7 @@ describe('site head', () => {
   })
 
   test('gives an unknown path the not-found description and no article metadata', () => {
-    const route = Option.getOrThrow(AppRoute.parse('/about'))
+    const route = Option.getOrThrow(parseRoute('/about'))
 
     expect(contentOf(route, 'description')).toBe(
       'There is nothing at this address.',

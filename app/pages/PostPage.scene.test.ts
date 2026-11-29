@@ -5,8 +5,6 @@ import { HtmlLocator, HtmlScene } from '@effect/ui/html/testing'
 import { Locator } from '@effect/ui/testing'
 import { describe, it } from '@effect/vitest'
 
-import { postRoute } from '../route'
-
 import { findLoadedPost, loadPost as loadPostBody } from '#ffi/Content.ffi.ts'
 import { findPost } from '#ps/Site.Content'
 import {
@@ -17,12 +15,13 @@ import {
   scrollToReadingProgress,
   waitBeforeCopyReset,
 } from '#ps/Site.PostPage'
+import { postRoute } from '#ps/Site.Route'
 import { canonicalFor } from '#ps/Site.Route'
 import { ditherImages, trackReadingProgress } from '#ps/Site.View.Post'
 
 const chaotic = Option.getOrThrow(findPost('thought')('chaotic-pendulum'))
 const reconstruct = Option.getOrThrow(findPost('lab')('reconstruct'))
-const copyUrl = canonicalFor(postRoute('thought', 'chaotic-pendulum'))
+const copyUrl = canonicalFor(postRoute('thought')('chaotic-pendulum'))
 
 const sliceAt = (index: number) =>
   Locator.attr('data-post-slice', String(index))

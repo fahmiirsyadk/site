@@ -9,7 +9,7 @@ import EffectTS.Literal (literalLabel)
 import EffectUI.Html (children, class_, element, key, node, text)
 import EffectUI.Html (Builder, H)
 import Site.Ffi.Post (Section, Summary)
-import Site.Ffi.Route (Route, postRoute)
+import Site.Route (Route, postRoute)
 import Site.View.Link (internalLink)
 
 postPreview :: forall m. H m -> (Route -> m) -> Summary -> Builder m

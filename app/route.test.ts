@@ -2,33 +2,33 @@ import { Option } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import {
-  AppRoute,
+  type Route,
+  canonicalFor,
   homeRoute,
+  notFoundPathOf,
+  parseRoute,
   postRoute,
   routePath,
   sectionRoute,
-} from './route'
+} from '#ps/Site.Route'
 
-import { canonicalFor, notFoundPathOf } from '#ps/Site.Route'
-
-const parsed = (path: string): AppRoute =>
-  Option.getOrThrow(AppRoute.parse(path))
+const parsed = (path: string): Route => Option.getOrThrow(parseRoute(path))
 
 describe('routes', () => {
   test.each([
     homeRoute,
     sectionRoute('thought'),
     sectionRoute('lab'),
-    postRoute('thought', 'chaotic-pendulum'),
-    postRoute('lab', 'reconstruct'),
+    postRoute('thought')('chaotic-pendulum'),
+    postRoute('lab')('reconstruct'),
   ])('parses the path that %o prints back to the same route', route => {
     expect(parsed(routePath(route))).toEqual(route)
   })
 
   test('prints paths without a trailing slash', () => {
     expect(routePath(sectionRoute('lab'))).toBe('/lab')
-    expect(routePath(postRoute('lab', 'reconstruct'))).toBe('/lab/reconstruct')
-    expect(canonicalFor(postRoute('lab', 'reconstruct'))).toBe(
+    expect(routePath(postRoute('lab')('reconstruct'))).toBe('/lab/reconstruct')
+    expect(canonicalFor(postRoute('lab')('reconstruct'))).toBe(
       'https://faah.me/lab/reconstruct',
     )
   })

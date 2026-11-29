@@ -6,15 +6,14 @@ import { ssr } from '@effect/ui/html/testing'
 import { TestHost } from '@effect/ui/testing'
 import { assert, describe, it } from '@effect/vitest'
 
-import { AppRoute } from './route'
-
 import { findLoadedPost, loadPost as loadPostBody } from '#ffi/Content.ffi.ts'
 import { app } from '#ps/Site.App'
+import { appRoutes } from '#ps/Site.Route'
 
 const postPath = '/thought/chaotic-pendulum'
 
 const RenderTest = (url: string) =>
-  Router.memory({ routes: AppRoute, url }).pipe(
+  Router.memory({ routes: appRoutes, url }).pipe(
     Layer.provideMerge(TestHost.layer()),
   )
 
@@ -32,7 +31,7 @@ describe('rendered post page', () => {
   it.effect('puts the post body into the server markup with heading ids', () =>
     Effect.gen(function* () {
       yield* Effect.promise(() => loadPostBody('chaotic-pendulum'))
-      const result = yield* ssr(app, Router.props(AppRoute))
+      const result = yield* ssr(app, Router.props(appRoutes))
 
       assert.include(result.html, 'There is a particular kind of exhaustion')
       assert.include(
@@ -47,7 +46,7 @@ describe('rendered post page', () => {
     Effect.gen(function* () {
       yield* Effect.promise(() => loadPostBody('chaotic-pendulum'))
       const post = Option.getOrThrow(findLoadedPost('chaotic-pendulum'))
-      const result = yield* ssr(app, Router.props(AppRoute))
+      const result = yield* ssr(app, Router.props(appRoutes))
 
       assert.isAbove(post.slices.length, 1)
       post.slices.forEach((_, index) => {

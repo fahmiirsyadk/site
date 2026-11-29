@@ -1,11 +1,10 @@
 import { Option } from 'effect'
 import { describe, expect, test } from 'vitest'
 
-import { pageStatus, prerenderPaths, prerenderRoutes } from './prerender'
-import { AppRoute, postRoute, routePath } from './route'
-
 import { findPost, publishedPosts } from '#ps/Site.Content'
 import { allSections } from '#ps/Site.Post'
+import { pageStatus, prerenderPaths, prerenderRoutes } from '#ps/Site.Prerender'
+import { parseRoute, postRoute, routePath } from '#ps/Site.Route'
 
 describe('prerendered paths', () => {
   test('cover the home page, every section, and every published post', () => {
@@ -17,22 +16,18 @@ describe('prerendered paths', () => {
   })
 
   test('name only published posts, so a draft has no page of its own', () => {
-    prerenderRoutes.forEach(route =>
-      AppRoute.match(route, {
-        Home: () => undefined,
-        Section: () => undefined,
-        NotFound: () => undefined,
-        Post: ({ params }) =>
-          expect(Option.isSome(findPost(params.section)(params.slug))).toBe(
-            true,
-          ),
-      }),
-    )
+    prerenderRoutes.forEach(route => {
+      if (route._tag === 'Post') {
+        expect(
+          Option.isSome(findPost(route.params.section)(route.params.slug)),
+        ).toBe(true)
+      }
+    })
   })
 
   test('parses each path back to the route it was built from', () => {
     expect(
-      prerenderPaths.map(path => Option.getOrThrow(AppRoute.parse(path))),
+      prerenderPaths.map(path => Option.getOrThrow(parseRoute(path))),
     ).toEqual(prerenderRoutes)
     expect(prerenderRoutes.map(routePath)).toEqual([...prerenderPaths])
   })
@@ -46,10 +41,10 @@ describe('page status', () => {
   })
 
   test('is 404 for a post slug that was never published', () => {
-    expect(pageStatus(postRoute('thought', 'no-such-post'))).toBe(404)
+    expect(pageStatus(postRoute('thought')('no-such-post'))).toBe(404)
   })
 
   test('is 404 for a path no route matches', () => {
-    expect(pageStatus(Option.getOrThrow(AppRoute.parse('/about')))).toBe(404)
+    expect(pageStatus(Option.getOrThrow(parseRoute('/about')))).toBe(404)
   })
 })

@@ -1,14 +1,19 @@
-import { Effect } from 'effect'
+import { Effect, Option } from 'effect'
 
 import { Router } from '@effect/ui'
 import { HtmlLocator, HtmlScene } from '@effect/ui/html/testing'
 import { Locator } from '@effect/ui/testing'
 import { describe, it } from '@effect/vitest'
 
-import { AppRoute, homeRoute, postRoute, sectionRoute } from './route'
-
 import { app, bootTheme, waitBeforeNavigation } from '#ps/Site.App'
 import { homePage } from '#ps/Site.HomePage'
+import {
+  type Route,
+  homeRoute,
+  parseRoute,
+  postRoute,
+  sectionRoute,
+} from '#ps/Site.Route'
 import { type Theme } from '#ps/Site.Theme'
 import { drawHollowMark, drawSeaFooter } from '#ps/Site.View.Shell'
 
@@ -20,7 +25,7 @@ const hollowMark = Locator.attr('data-hollow')
 const pageView = Locator.attr('id', 'page-view')
 const labLink = HtmlLocator.role('link', { name: 'lab' })
 
-const shown = (route: AppRoute = homeRoute, theme: Theme = 'light') =>
+const shown = (route: Route = homeRoute, theme: Theme = 'light') =>
   Effect.map(HtmlScene.make(app, { route }), s =>
     s
       .resolve(bootTheme, { _tag: 'CompletedBootTheme', theme })
@@ -106,7 +111,7 @@ describe('pages without the shell', () => {
     () =>
       Effect.gen(function* () {
         const s = yield* HtmlScene.make(app, {
-          route: AppRoute.NotFound({ params: { '*': 'about' } }),
+          route: Option.getOrThrow(parseRoute('/about')),
         })
         s.resolve(bootTheme, { _tag: 'CompletedBootTheme', theme: 'light' })
           .expect(Locator.text('Not found'))
@@ -125,7 +130,7 @@ describe('pages without the shell', () => {
   it.effect('a post that is not published in that section is not found', () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(app, {
-        route: postRoute('lab', 'chaotic-pendulum'),
+        route: postRoute('lab')('chaotic-pendulum'),
       })
       s.resolve(bootTheme, { _tag: 'CompletedBootTheme', theme: 'light' })
         .expect(Locator.text('Not found'))
@@ -138,7 +143,7 @@ describe('pages without the shell', () => {
   it.effect('a draft has no address of its own', () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(app, {
-        route: postRoute('thought', 'everyone-is-narcissistic-today'),
+        route: postRoute('thought')('everyone-is-narcissistic-today'),
       })
       s.resolve(bootTheme, { _tag: 'CompletedBootTheme', theme: 'light' })
         .expect(Locator.text('Not found'))
