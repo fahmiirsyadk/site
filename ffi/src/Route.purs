@@ -2,7 +2,7 @@ module Site.Ffi.Route where
 
 import EffectTS.Schema (Schema)
 import EffectTS.TaggedUnion (TaggedUnion)
-import Site.Ffi.Component (Command, Subscription)
+import EffectUI.Component (Command, Subscription)
 import Site.Ffi.Post (Section)
 
 foreign import data Route :: Type

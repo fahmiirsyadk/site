@@ -49,9 +49,9 @@ The repository is organised in three trees.
   module defines its model, message and event Schemas, its Commands, its
   `init` and `update`, its subscriptions, its head entries and its view.
   `update` maps the current model and a message to the next model together
-  with the Commands to run and the events to emit. `Site.Ffi.Component`
-  turns such a definition into an Effect UI component, and `Site.Component`
-  provides the step helpers `stay`, `run` and `emit`.
+  with the Commands to run and the events to emit. `EffectUI.Component`
+  (from `effect-ts-ui`) turns such a definition into an Effect UI component
+  and provides the step helpers `stay`, `run` and `emit`.
 - **Views.** `Site.View.*` draws every page: the shell, the home, section and
   post pages, the reading rail and the post body. A view is generic in its
   message type and receives the message constructors as a record from the

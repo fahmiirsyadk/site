@@ -719,11 +719,11 @@
     "extra_packages": {
       "effect-ts": {
         "git": "https://github.com/fahmiirsyadk/purescript-effect.git",
-        "ref": "96c43aeb0074a7f0e50b92117eec4e3e19896017"
+        "ref": "e0079bccd68f6d7d7dd49addf2d18c1d094338e7"
       },
       "effect-ts-ui": {
         "git": "https://github.com/fahmiirsyadk/purescript-effect.git",
-        "ref": "96c43aeb0074a7f0e50b92117eec4e3e19896017",
+        "ref": "e0079bccd68f6d7d7dd49addf2d18c1d094338e7",
         "subdir": "ui"
       }
     }
@@ -839,7 +839,7 @@
     "effect-ts": {
       "type": "git",
       "url": "https://github.com/fahmiirsyadk/purescript-effect.git",
-      "rev": "96c43aeb0074a7f0e50b92117eec4e3e19896017",
+      "rev": "e0079bccd68f6d7d7dd49addf2d18c1d094338e7",
       "dependencies": [
         "effect",
         "foreign",
@@ -851,7 +851,7 @@
     "effect-ts-ui": {
       "type": "git",
       "url": "https://github.com/fahmiirsyadk/purescript-effect.git",
-      "rev": "96c43aeb0074a7f0e50b92117eec4e3e19896017",
+      "rev": "e0079bccd68f6d7d7dd49addf2d18c1d094338e7",
       "subdir": "ui",
       "dependencies": [
         "effect-ts",
