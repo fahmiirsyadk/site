@@ -16,6 +16,10 @@ package:
     - refs
     - site-ffi
     - strings
+    - web-dom
+    - web-events
+    - web-html
+    - web-storage
 workspace:
   packageSet:
     registry: 82.0.1

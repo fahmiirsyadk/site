@@ -22,7 +22,9 @@ import Site.Ffi.Browser (matchesMedia)
 import Site.Dither.Layout (coverCrop, ditherGrid, inkFromProperty, isSameGrid, revealProgress, shouldDrawFrame)
 import Site.Ffi.DitherRoot (DitherGrid, Ink)
 import Site.Dom (FrameLoop, acquireFrameLoop, attribute, listen, observeAttributes, observeResize)
-import Site.Ffi.Dom (Image, boundingSize, devicePixelRatio, documentElement, imageTarget, setAttribute)
+import Site.Ffi.Dom (Image, boundingSize, devicePixelRatio, documentElement)
+import Web.HTML.HTMLImageElement as HTMLImageElement
+import Web.DOM.Element as Element
 import Web.DOM.Element (Element)
 import Site.Ffi.DitherRoot (Context2D, Renderer, Texture, closeBitmap, computedProperty, context2d, createBitmap, ditheredCanvasSelector, ditheredSourceSelector, fallbackAttribute, findCanvas, findImage, imageFailed, imageNaturalSize, imageReady, initializedAttribute, inkProperty, readyAttribute, reducedMotionQuery, removeAttribute)
 
@@ -58,7 +60,7 @@ inertRoot :: DitheredRoot
 inertRoot = { setVisible: \_ -> pure unit }
 
 acquireMarker :: forall e r. Element -> Eff e (Scoped r) Unit
-acquireMarker element = acquireRelease (liftEffect (setAttribute initializedAttribute "true" element)) \_ -> liftEffect do
+acquireMarker element = acquireRelease (liftEffect (Element.setAttribute initializedAttribute "true" element)) \_ -> liftEffect do
   removeAttribute initializedAttribute element
   removeAttribute readyAttribute element
   removeAttribute fallbackAttribute element
@@ -66,14 +68,14 @@ acquireMarker element = acquireRelease (liftEffect (setAttribute initializedAttr
 showSource :: Element -> Effect Unit
 showSource element = do
   removeAttribute readyAttribute element
-  setAttribute fallbackAttribute "true" element
+  Element.setAttribute fallbackAttribute "true" element
 
 showCanvas :: Element -> Effect Unit
 showCanvas element = do
   fallback <- attribute fallbackAttribute element
   when (isJust fallback) (removeAttribute fallbackAttribute element)
   ready <- attribute readyAttribute element
-  when (isNothing ready) (setAttribute readyAttribute "true" element)
+  when (isNothing ready) (Element.setAttribute readyAttribute "true" element)
 
 measureGrid :: Element -> Effect (Maybe DitherGrid)
 measureGrid element = do
@@ -230,11 +232,11 @@ activate element image target renderer texture = do
   loop <- acquireFrameLoop (tick surface)
   run <- fiberRunner
   let ctx = { surface, loop, run }
-  listen (imageTarget image) "load" \_ -> do
+  listen (HTMLImageElement.toEventTarget image) "load" \_ -> do
     grid <- measureGrid element
     Ref.modify_ (\current -> current { hasFailed = false, maybeGrid = grid }) state
     prepare ctx
-  listen (imageTarget image) "error" \_ -> failRoot surface
+  listen (HTMLImageElement.toEventTarget image) "error" \_ -> failRoot surface
   observeResize element (resize ctx)
   root <- liftEffect documentElement
   observeAttributes root [ "class" ] (themeChanged ctx)

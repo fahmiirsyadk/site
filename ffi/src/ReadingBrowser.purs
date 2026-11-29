@@ -4,7 +4,8 @@ import Prelude
 
 import Data.Nullable (Nullable)
 import Effect (Effect)
-import Site.Ffi.Dom (Event, Target)
+import Site.Ffi.Dom (Target)
+import Web.Event.Event (Event)
 import Web.DOM.Element (Element)
 
 type HeadingGeometry = { id :: String, level :: Int, top :: Number }

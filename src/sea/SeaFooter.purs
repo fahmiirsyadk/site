@@ -18,7 +18,10 @@ import EffectTS.Scope (Scoped, fiberRunner, scoped)
 import Site.Ffi.Config (reducedMotionQuery)
 import Site.Ffi.Browser (matchesMedia)
 import Site.Dom (acquireFrameLoop, attribute, listen, listenCapture, observeAttributes, observeIntersection, observeResize, toCanvas, waitForIdle)
-import Site.Ffi.Dom (Canvas, boundingSize, canvasElement, devicePixelRatio, documentElement, documentTarget, elementTarget, isDocumentVisible, now, preventDefault, setAttribute)
+import Site.Ffi.Dom (Canvas, boundingSize, devicePixelRatio, documentElement, documentTarget, isDocumentVisible, now)
+import Web.HTML.HTMLCanvasElement as HTMLCanvasElement
+import Web.DOM.Element as Element
+import Web.Event.Event as Event
 import Web.DOM.Element (Element)
 import Site.HollowMark (waitForHollowSetup)
 import Site.Ffi.HollowMark (labInteractionHovered, labInteractionKey)
@@ -44,7 +47,7 @@ hollowSetupWaitLimit :: Number
 hollowSetupWaitLimit = 3000.0
 
 markStatus :: Canvas -> String -> Effect Unit
-markStatus canvas status = setAttribute seaStateAttribute status (canvasElement canvas)
+markStatus canvas status = Element.setAttribute seaStateAttribute status (HTMLCanvasElement.toElement canvas)
 
 parentElementOf :: Element -> Effect (Maybe Element)
 parentElementOf element = toMaybe <$> parentElementImpl element
@@ -67,7 +70,7 @@ pointerKinds =
 
 animate :: forall e r. Canvas -> Renderer -> Eff e (Scoped r) Unit
 animate canvas renderer = do
-  let element = canvasElement canvas
+  let element = HTMLCanvasElement.toElement canvas
   startedAt <- liftEffect now
   reduceMotion <- liftEffect (matchesMedia reducedMotionQuery)
   parent <- liftEffect (parentElementOf element)
@@ -129,12 +132,12 @@ animate canvas renderer = do
       loop.setVisible (isIntersecting && visible)
 
   for_ pointerKinds \(Tuple type_ kind) ->
-    listenCapture (elementTarget element) type_ \event ->
+    listenCapture (Element.toEventTarget element) type_ \event ->
       for_ (toMaybe (pointerOf event)) \pointer -> do
         case kind of
           Down -> capturePointer pointer.pointerId element
           _ -> pure unit
-        preventDefault event
+        Event.preventDefault event
         size <- boundingSize element
         Ref.modify_ (\current -> runFn2 applyPointer current { kind, position: { x: pointer.clientX, y: pointer.clientY }, size }) state
         loop.invalidate
@@ -188,9 +191,9 @@ attachSeaFooter element = for_ (toCanvas element) \canvas -> do
     Nothing -> liftEffect (markStatus canvas "failed")
     Just gl -> do
       run <- fiberRunner
-      listen (elementTarget element) "webglcontextlost" \event -> do
-        preventDefault event
+      listen (Element.toEventTarget element) "webglcontextlost" \event -> do
+        Event.preventDefault event
         run (liftEffect (markStatus canvas "lost"))
-      listen (elementTarget element) "webglcontextrestored" \_ ->
+      listen (Element.toEventTarget element) "webglcontextrestored" \_ ->
         run (generation canvas gl)
       liftEffect (run (generation canvas gl))

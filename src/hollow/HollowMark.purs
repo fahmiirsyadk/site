@@ -22,7 +22,11 @@ import EffectTS.Scope (Scoped, acquireRelease, fiberRunner, scoped)
 import Site.Ffi.Config (reducedMotionQuery)
 import Site.Ffi.Browser (matchesMedia)
 import Site.Dom (acquireFrameLoop, attribute, listen, listenCapture, observeAttributes, observeIntersection, observeResize, querySelector, toCanvas, waitForIdle)
-import Site.Ffi.Dom (Canvas, Image, boundingSize, canvasElement, devicePixelRatio, documentTarget, elementTarget, imageTarget, isDocumentVisible, now, observeAttributesImpl, preventDefault, setAttribute)
+import Site.Ffi.Dom (Canvas, Image, boundingSize, devicePixelRatio, documentTarget, isDocumentVisible, now, observeAttributesImpl)
+import Web.HTML.HTMLCanvasElement as HTMLCanvasElement
+import Web.DOM.Element as Element
+import Web.HTML.HTMLImageElement as HTMLImageElement
+import Web.Event.Event as Event
 import Web.DOM.Element (Element)
 import Site.Hollow.Simulation (applyPointer, hollowFrame, initialHollowState, isSameUniforms, rasterLayout)
 import Site.Sea.Simulation (PointerKind(..))
@@ -69,11 +73,11 @@ waitForHollowSetup = callback \resume -> do
     _ -> resume unit $> pure unit
 
 markStatus :: Canvas -> String -> Effect Unit
-markStatus canvas status = setAttribute hollowStateAttribute status (canvasElement canvas)
+markStatus canvas status = Element.setAttribute hollowStateAttribute status (HTMLCanvasElement.toElement canvas)
 
 readLabHover :: Canvas -> Effect Number
 readLabHover canvas = do
-  value <- attribute labInteractionAttribute (canvasElement canvas)
+  value <- attribute labInteractionAttribute (HTMLCanvasElement.toElement canvas)
   pure (if value == Just labInteractionHovered then 1.0 else 0.0)
 
 pointerKinds :: Array (Tuple String PointerKind)
@@ -96,7 +100,7 @@ isMove = case _ of
 
 animate :: forall e r. Canvas -> Renderer -> Image -> Eff e (Scoped r) Unit
 animate canvas renderer moon = do
-  let element = canvasElement canvas
+  let element = HTMLCanvasElement.toElement canvas
   startedAt <- liftEffect now
   reduceMotion <- liftEffect (matchesMedia reducedMotionQuery)
   initialHover <- liftEffect (readLabHover canvas)
@@ -160,21 +164,21 @@ animate canvas renderer moon = do
       visible <- isDocumentVisible
       loop.setVisible (isIntersecting && visible)
 
-  listen (imageTarget moon) "load" (\_ -> uploadMoon)
+  listen (HTMLImageElement.toEventTarget moon) "load" (\_ -> uploadMoon)
   loaded <- liftEffect (isImageLoaded moon)
   when loaded (liftEffect uploadMoon)
 
   for_ pointerKinds \(Tuple type_ kind) ->
-    listenCapture (elementTarget element) type_ \event ->
+    listenCapture (Element.toEventTarget element) type_ \event ->
       for_ (toMaybe (pointerOf event)) \pointer -> do
         when (isDown kind) (capturePointer pointer.pointerId canvas)
-        preventDefault event
+        Event.preventDefault event
         time <- now
         size <- boundingSize element
         Ref.modify_ (\current -> runFn2 applyPointer current { kind, x: pointer.clientX, now: time, width: size.width }) state
         unless (isMove kind) do
           dragging <- _.isDragging <$> Ref.read state
-          setAttribute hollowDraggingAttribute (if dragging then "true" else "false") element
+          Element.setAttribute hollowDraggingAttribute (if dragging then "true" else "false") element
         loop.invalidate
 
   observeResize element applyLayout
@@ -227,9 +231,9 @@ attachHollowMark element = for_ (toCanvas element) \canvas -> do
         Nothing -> liftEffect (markStatus canvas "failed")
         Just gl -> do
           run <- fiberRunner
-          listen (elementTarget element) "webglcontextlost" \event -> do
-            preventDefault event
+          listen (Element.toEventTarget element) "webglcontextlost" \event -> do
+            Event.preventDefault event
             run (liftEffect (markStatus canvas "lost"))
-          listen (elementTarget element) "webglcontextrestored" \_ ->
+          listen (Element.toEventTarget element) "webglcontextrestored" \_ ->
             run (generation canvas gl vertices moon)
           liftEffect (run (generation canvas gl vertices moon))

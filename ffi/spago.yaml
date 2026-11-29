@@ -9,3 +9,6 @@ package:
     - nullable
     - prelude
     - web-dom
+    - web-events
+    - web-html
+    - web-storage

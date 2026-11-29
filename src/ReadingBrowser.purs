@@ -19,7 +19,8 @@ import EffectTS.Stream as Stream
 import Site.Ffi.Config (reducedMotionQuery)
 import Site.Ffi.Browser (matchesMedia)
 import Site.Dom (acquireFrameLoop, listen, listenCapture, listenPassiveCapture, observeResize, querySelector, whenConnected)
-import Site.Ffi.Dom (documentTarget, elementNode, elementTarget)
+import Site.Ffi.Dom (documentTarget)
+import Web.DOM.Element as Element
 import Web.DOM.Element (Element)
 import Site.Reading (ReadingProgress, progressScrollTarget, readingProgressOf, scrollPercentage)
 import Site.Ffi.ReadingBrowser (closestImpl, containsTarget, contentScrollSelector, descendantImpl, measureGeometry, scrollElementTo, scrollRangeOf, scrollTopOf, targetContains, windowTarget)
@@ -29,7 +30,7 @@ postProseSelector = ".post-prose"
 
 readingProgressStream :: Element -> Stream () () ReadingProgress
 readingProgressStream layout = Stream.callback \emit -> do
-  whenConnected (elementNode layout)
+  whenConnected (Element.toNode layout)
   measuredRef <- liftEffect (Ref.new Nothing)
   measuredRange <- liftEffect (Ref.new 0.0)
   emittedRef <- liftEffect (Ref.new Nothing)
@@ -75,7 +76,7 @@ readingProgressStream layout = Stream.callback \emit -> do
   observeResize layout invalidateLayout
   listenCapture documentTarget "load" \event ->
     when (containsTarget layout event) invalidateLayout
-  listen (elementTarget layout) "transitionend" \_ -> invalidateLayout
+  listen (Element.toEventTarget layout) "transitionend" \_ -> invalidateLayout
   listen windowTarget "resize" \_ -> invalidateLayout
 
   liftEffect (frame.setVisible true)

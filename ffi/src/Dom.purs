@@ -5,32 +5,23 @@ import Prelude
 import Data.Nullable (Nullable)
 import Effect (Effect)
 import Web.DOM.Element (Element)
+import Web.DOM.Node (Node)
+import Web.Event.Event (Event)
+import Web.Event.EventTarget (EventTarget)
+import Web.HTML.HTMLCanvasElement (HTMLCanvasElement)
+import Web.HTML.HTMLImageElement (HTMLImageElement)
 
-foreign import data Node :: Type
+type Canvas = HTMLCanvasElement
 
-foreign import data Canvas :: Type
+type Image = HTMLImageElement
 
-foreign import data Image :: Type
-
-foreign import data Target :: Type
-
-foreign import data Event :: Type
+type Target = EventTarget
 
 type Size = { width :: Number, height :: Number }
-
-foreign import elementNode :: Element -> Node
-
-foreign import elementTarget :: Element -> Target
-
-foreign import canvasElement :: Canvas -> Element
-
-foreign import imageTarget :: Image -> Target
 
 foreign import documentElement :: Effect Element
 
 foreign import documentTarget :: Target
-
-foreign import toCanvasImpl :: Element -> Nullable Canvas
 
 foreign import isConnected :: Node -> Effect Boolean
 
@@ -42,13 +33,7 @@ foreign import isDocumentVisible :: Effect Boolean
 
 foreign import boundingSize :: Element -> Effect Size
 
-foreign import attributeImpl :: String -> Element -> Effect (Nullable String)
-
-foreign import setAttribute :: String -> String -> Element -> Effect Unit
-
 foreign import querySelectorImpl :: String -> Effect (Nullable Element)
-
-foreign import preventDefault :: Event -> Effect Unit
 
 foreign import requestFrame :: (Number -> Effect Unit) -> Effect Int
 

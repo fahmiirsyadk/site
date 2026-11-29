@@ -28,16 +28,20 @@ import EffectTS (Eff, callback)
 import EffectTS.Scope (Scoped, acquireRelease)
 import EffectTS.Stream (Stream)
 import EffectTS.Stream as Stream
-import Site.Ffi.Dom (Canvas, Event, Node, Target, addListener, attributeImpl, cancelFrame, elementNode, isConnected, observeAttributesImpl, observeIntersectionImpl, observeResizeImpl, querySelectorImpl, requestFrame, requestIdle, toCanvasImpl)
+import Site.Ffi.Dom (Canvas, Target, addListener, cancelFrame, isConnected, observeAttributesImpl, observeIntersectionImpl, observeResizeImpl, querySelectorImpl, requestFrame, requestIdle)
+import Web.Event.Event (Event)
+import Web.DOM.Node (Node)
+import Web.DOM.Element as Element
+import Web.HTML.HTMLCanvasElement as HTMLCanvasElement
 import Web.DOM.Element (Element)
 
 type FrameLoop = { invalidate :: Effect Unit, setVisible :: Boolean -> Effect Unit }
 
 toCanvas :: Element -> Maybe Canvas
-toCanvas = toCanvasImpl >>> toMaybe
+toCanvas = HTMLCanvasElement.fromElement
 
 attribute :: String -> Element -> Effect (Maybe String)
-attribute name element = toMaybe <$> attributeImpl name element
+attribute = Element.getAttribute
 
 querySelector :: String -> Effect (Maybe Element)
 querySelector selector = toMaybe <$> querySelectorImpl selector
@@ -127,4 +131,4 @@ acquireFrameLoop draw =
   _.loop <$> acquireRelease (liftEffect (makeFrameLoop draw)) (\made -> liftEffect made.dispose)
 
 attachedStream :: forall a. (Element -> Eff () (Scoped ()) Unit) -> Element -> Stream () () a
-attachedStream attach element = Stream.callback \_ -> whenConnected (elementNode element) *> attach element
+attachedStream attach element = Stream.callback \_ -> whenConnected (Element.toNode element) *> attach element

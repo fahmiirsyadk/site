@@ -1,18 +1,9 @@
 export const matchesMedia = (query: string) => (): boolean =>
   window.matchMedia(query).matches
 
-export const storageItem = (key: string) => (): string | null =>
-  localStorage.getItem(key)
-
-export const setStorageItem = (key: string, value: string) => (): void => {
-  localStorage.setItem(key, value)
-}
-
 export const toggleRootClass = (name: string, on: boolean) => (): void => {
   document.documentElement.classList.toggle(name, on)
 }
-
-export const locationHash = (): string => window.location.hash
 
 export const scrollToTop = (selector: string) => (): void => {
   document

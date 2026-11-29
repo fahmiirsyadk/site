@@ -25,10 +25,10 @@ import EffectTS.Literal (literal, literalLabel)
 import EffectTS.Option as Option
 import EffectTS.Schema (Schema, boolean, int, literals, struct, taggedUnion)
 import EffectTS.TaggedUnion (TaggedUnion, case_, on, tagged)
-import Site.Browser (attemptOr)
+import Site.Browser (attemptOr, setStorageItem, storageItem)
 import Site.Component (run, stay)
 import Site.Dom (afterPaint)
-import Site.Ffi.Browser (matchesMedia, scrollToTop, setStorageItem, storageItem, toggleRootClass)
+import Site.Ffi.Browser (matchesMedia, scrollToTop, toggleRootClass)
 import Site.Ffi.Component (CommandDef, Component, Current, Next, command, component, issue, issuePlain, keyedChild, child, plainCommand, silent)
 import Site.Ffi.Config (contentScrollSelector, darkClassName, prefersDarkQuery, reducedMotionQuery, routeLeaveMilliseconds, themeStorageKey)
 import Site.Content (findPost, postsInSection)
@@ -111,8 +111,8 @@ resetContentScroll =
 bootTheme :: CommandDef {} AppMessage
 bootTheme =
   plainCommand "BootTheme" do
-    stored <- attemptOr null (storageItem themeStorageKey)
-    theme <- case themeOf =<< toMaybe stored of
+    stored <- attemptOr Nothing (storageItem themeStorageKey)
+    theme <- case themeOf =<< stored of
       Just theme -> pure theme
       Nothing -> do
         dark <- attemptOr false (matchesMedia prefersDarkQuery)
@@ -123,7 +123,7 @@ applyTheme :: CommandDef { theme :: Theme } Unit
 applyTheme =
   command "ApplyTheme" (struct { theme: themeSchema }) \{ theme } -> do
     liftEffect (runFn2 toggleRootClass darkClassName (theme == literal @"dark"))
-    attemptOr unit (runFn2 setStorageItem themeStorageKey (literalLabel theme))
+    attemptOr unit (setStorageItem themeStorageKey (literalLabel theme))
 
 type Step = Next AppModel AppMessage {}
 

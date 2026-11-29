@@ -7,7 +7,8 @@ import Effect (Effect)
 import EffectTS (Eff)
 import EffectTS.Option (Option) as Opt
 import EffectTS.Scope (Scoped)
-import Site.Ffi.Dom (Canvas, Event, Image)
+import Site.Ffi.Dom (Canvas, Image)
+import Web.Event.Event (Event)
 
 type HollowUniforms =
   { angle :: Number

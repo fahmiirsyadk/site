@@ -1,18 +1,7 @@
-export const elementNode = (element: Element): Node => element
-
-export const elementTarget = (element: Element): EventTarget => element
-
-export const canvasElement = (canvas: HTMLCanvasElement): Element => canvas
-
-export const imageTarget = (image: HTMLImageElement): EventTarget => image
-
 export const documentElement = (): Element => document.documentElement
 
 export const documentTarget: EventTarget =
   typeof document === 'undefined' ? new EventTarget() : document
-
-export const toCanvasImpl = (element: Element): HTMLCanvasElement | null =>
-  element instanceof HTMLCanvasElement ? element : null
 
 export const isConnected = (node: Node) => (): boolean => node.isConnected
 
@@ -30,21 +19,8 @@ export const boundingSize =
     return { width, height }
   }
 
-export const attributeImpl =
-  (name: string) => (element: Element) => (): string | null =>
-    element.getAttribute(name)
-
-export const setAttribute =
-  (name: string) => (value: string) => (element: Element) => (): void => {
-    element.setAttribute(name, value)
-  }
-
 export const querySelectorImpl = (selector: string) => (): Element | null =>
   document.querySelector(selector)
-
-export const preventDefault = (event: Event) => (): void => {
-  event.preventDefault()
-}
 
 export const requestFrame =
   (callback: (timestamp: number) => () => void) => (): number =>

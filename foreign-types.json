@@ -1,10 +1,5 @@
 {
-  "Site.Ffi.Dom.Node": "Node",
   "Web.DOM.Internal.Types.Element": "Element",
-  "Site.Ffi.Dom.Canvas": "HTMLCanvasElement",
-  "Site.Ffi.Dom.Image": "HTMLImageElement",
-  "Site.Ffi.Dom.Target": "EventTarget",
-  "Site.Ffi.Dom.Event": "Event",
   "Site.Ffi.HollowMark.GL": "WebGL2RenderingContext",
   "Site.Ffi.HollowMark.Vertices": "Float32Array",
   "Site.Ffi.HollowMark.Bytes": "Uint8Array",
@@ -24,5 +19,10 @@
   "Site.Ffi.Component.Command": "import(\"@effect/ui\").Command.Command<T0 | import(\"@effect/ui\").Component.Noop, import(\"@effect/ui\").Router.Push | import(\"@effect/ui\").Router.Router>",
   "Site.Ffi.Component.CommandDef": "import(\"@effect/ui\").Command.Factory<T0, T1>",
   "Site.Ffi.Component.Subscription": "import(\"@effect/ui\").Subscription.Subscription<T0, import(\"@effect/ui\").Router.Push | import(\"@effect/ui\").Router.Router>",
-  "Site.Ffi.Head.HeadEntry": "import(\"@effect/ui\").View.HeadEntry<import(\"@effect/ui/html\").Html.Elements>"
+  "Site.Ffi.Head.HeadEntry": "import(\"@effect/ui\").View.HeadEntry<import(\"@effect/ui/html\").Html.Elements>",
+  "Web.DOM.Internal.Types.Node": "Node",
+  "Web.HTML.HTMLCanvasElement.HTMLCanvasElement": "HTMLCanvasElement",
+  "Web.HTML.HTMLImageElement.HTMLImageElement": "HTMLImageElement",
+  "Web.Event.Internal.Types.EventTarget": "EventTarget",
+  "Web.Event.Internal.Types.Event": "Event"
 }
