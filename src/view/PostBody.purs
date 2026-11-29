@@ -5,7 +5,9 @@ module Site.View.PostBody
 import Prelude
 
 import Data.Array as Array
-import Site.Ffi.BodyNode (BodyElement, BodyNode, matchBodyNode)
+import EffectTS.Literal (literalLabel)
+import EffectTS.TaggedUnion (case_, on)
+import Site.Ffi.BodyNode (BodyElement, BodyNode(..))
 import EffectUI.Html (attrs, children, element, node, text)
 import EffectUI.Html (Child, H)
 
@@ -15,13 +17,18 @@ voidTags = [ "br", "hr", "img" ]
 elementView :: forall m. H m -> BodyElement -> Child m
 elementView h body =
   let
-    builder = element body.tag h # attrs body.attrs
+    tag = literalLabel body.tag
+    builder = element tag h # attrs body.attrs
   in
-    if Array.elem body.tag voidTags then node builder
+    if Array.elem tag voidTags then node builder
     else node (builder # children (map (nodeView h) body.children))
 
 nodeView :: forall m. H m -> BodyNode -> Child m
-nodeView h = matchBodyNode text (elementView h)
+nodeView h (BodyNode body) =
+  ( case_
+      # on @"Text" (\{ text: content } -> text content)
+      # on @"Element" (elementView h)
+  ) body
 
 postSlice :: forall m. H m -> Array BodyNode -> Array (Child m)
 postSlice h = map (nodeView h)

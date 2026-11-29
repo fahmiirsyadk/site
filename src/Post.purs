@@ -7,6 +7,8 @@ module Site.Post
   , tocEntrySchema
   , summarySchema
   , postSchema
+  , bodyTagSchema
+  , bodyNodeSchema
   , postRevealSchema
   , copyStateSchema
   , socialCardPath
@@ -28,10 +30,11 @@ import Data.Function.Uncurried (Fn2, mkFn2, runFn2)
 import Data.Maybe (Maybe(..), fromMaybe)
 import EffectTS.Option (Option, toMaybe)
 import EffectTS.Literal (literal)
-import EffectTS.Schema (Schema, array, int, literals, optionFromNullOr, string, struct, taggedUnion)
+import EffectTS.Schema (Schema, array, int, literals, optionFromNullOr, string, struct, suspend, taggedUnion)
 import EffectTS.TaggedUnion (TaggedUnion, case_, on, tagged)
 import Site.Config (siteName, socialDirectory)
-import Site.Ffi.BodyNode (bodySliceSchema)
+import Safe.Coerce (coerce)
+import Site.Ffi.BodyNode (BodyNode(..), BodyTag, BodyTags)
 import Site.Ffi.Post (Post, Section, Summary, TocEntry, parseDate, sortedCopy)
 
 sectionSchema :: Schema Section
@@ -73,8 +76,23 @@ postSchema = struct
   , ogDescription: optionFromNullOr string
   , ogImage: optionFromNullOr string
   , toc: array tocEntrySchema
-  , slices: array bodySliceSchema
+  , slices: array (array bodyNodeSchema)
   }
+
+bodyTagSchema :: Schema BodyTag
+bodyTagSchema = literals @BodyTags
+
+bodyNodeSchema :: Schema BodyNode
+bodyNodeSchema = coerce
+  ( taggedUnion
+      { "Text": { text: string }
+      , "Element":
+          { tag: bodyTagSchema
+          , attrs: array (struct { name: string, value: string })
+          , children: array (suspend \_ -> bodyNodeSchema)
+          }
+      }
+  )
 
 type PostReveal = TaggedUnion
   ( "Complete" :: {}

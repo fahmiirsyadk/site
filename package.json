@@ -46,7 +46,7 @@
     "oxlint": "1.85.0",
     "oxlint-tsgolint": "7.0.2003",
     "parse5": "8.1.1",
-    "purescript-effect": "git+https://github.com/fahmiirsyadk/purescript-effect.git#e0079bccd68f6d7d7dd49addf2d18c1d094338e7",
+    "purescript-effect": "git+https://github.com/fahmiirsyadk/purescript-effect.git#56e01c6d2c0d2084b64491f0dd7d5361fc7a53bb",
     "spago": "1.0.5",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
